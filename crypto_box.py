@@ -143,6 +143,7 @@ def reencrypt() -> dict:
                 n["tebra" if row.category == tebra.CATEGORY else row.category] += 1
         db.commit()
     n.update(reseal_stores())
+    n.update(seal_patient_columns())
     return n
 
 
@@ -155,6 +156,31 @@ STORES = [
     ("records_intake", "IntakeDoc", "data", "records-intake-file", "PHI_ENC_KEY"),
     ("records_intake", "IntakeLink", "sealed", "records-intake", "PHI_ENC_KEY"),
 ]
+
+
+def seal_patient_columns(batch: int = 200) -> dict:
+    """Encrypt patient names, birthdates, records and notes stored before they were encrypted (auth.SealedPHI), and move
+    older sealed values to the current format. Reads the raw column to decide, re-saves through the model to seal."""
+    from sqlalchemy import select, text
+    from sqlalchemy.orm.attributes import flag_modified
+    from auth import OrgClaim, OrgPatient, SessionLocal
+    out = {}
+    for model, cols in ((OrgPatient, ("name", "dob", "data")), (OrgClaim, ("patient_name", "note", "appeal_letter"))):
+        t = model.__tablename__
+        done = 0
+        with SessionLocal() as db:
+            raw = db.execute(text(f"SELECT id, {', '.join(cols)} FROM {t}")).all()
+            todo = [r[0] for r in raw if any(v and not is_current(v) for v in r[1:])]
+            for i, rid in enumerate(todo):
+                obj = db.get(model, rid)
+                for c in cols:
+                    flag_modified(obj, c)
+                done += 1
+                if (i + 1) % batch == 0:
+                    db.commit()
+            db.commit()
+        out[t] = done
+    return out
 
 
 def reseal_stores(batch: int = 200) -> dict:

@@ -15,6 +15,21 @@ claim + audit trail: every rule's change or warning names the rule and the refer
 (rag_corpus.py), e.g. "[QW] Added modifier QW to 87880 ... (ref: mod-qw)"
 ```
 
+## MDM reasoning and line order
+
+The AI grades the visit's problems, data and risk with a reason for each; claim_rules.py computes the level they
+support (2 of 3, 2021 AMA office E/M) and checks it against the E/M billed: "[MDM] Moderate medical decision making
+(2 of 3: problems moderate (...); data low (...); risk moderate (...)) supports 99214." Procedure lines are ordered by
+the clinic's own contract rate with the payer (Clinic setup), highest first.
+
+## Learning from corrections and payments (code_feedback.py)
+
+Each AI-built claim records the suggested codes and the de-identified note (encrypted). When the claim is submitted,
+the codes that went out are attached and the differences counted; when the 835 answers it, the outcome (paid, partial,
+denied, reason codes). `GET /api/admin/coding-feedback` shows how often billers accept the AI's codes as they are,
+what they add and remove, and how corrected claims were paid. `GET /api/admin/coding-feedback/export` gives the
+finished examples (no names, birth dates, member IDs or claim numbers) for measuring or tuning a model later.
+
 ## Where de-identification applies
 
 - Claim building (`/api/claim-auto`, `/api/claim-build`), code suggestions (`/api/code-note`), the claim check

@@ -232,7 +232,7 @@ def providers(c: C) -> dict:
 
 @router.get("/patients")
 def list_patients(q: str = "", c: C = Depends(need("read"))):
-    rows = c.db.scalars(select(auth.OrgPatient).where(auth.OrgPatient.org_key == c.org).order_by(auth.OrgPatient.name)).all()
+    rows = sorted(c.db.scalars(select(auth.OrgPatient).where(auth.OrgPatient.org_key == c.org)).all(), key=lambda r: (r.name or "").lower())
     s = q.strip().lower()
     bal, last, cov = {}, {}, {}
     for e in c.q(m.LedgerEntry):

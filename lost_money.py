@@ -2033,6 +2033,11 @@ document.open();document.write(t);document.close()}}catch(x){{E.textContent=x.me
                 money_checks.learn(db, org, a)
             except Exception:
                 db.rollback()
+            try:            # payers' answers to claims whose AI coding we recorded (code_feedback.py)
+                import code_feedback
+                code_feedback.record_outcomes(db, org, a)
+            except Exception:
+                db.rollback()
             out = recovery.save_cases(db, org, user.email, a) if save == "1" else None
             if save == "1":
                 try:        # kept, so Althais keeps watching: the next files build on these (monitor.py)

@@ -180,6 +180,11 @@ def analyse(db, org: str, now: Optional[dt.datetime] = None, by: str = "Althais 
     saved = {"created": 0, "recovered": 0, "denied_again": 0, "recovered_dollars": 0.0}
     if a.remits or a.claims:
         money_checks.learn(db, org, a)
+        try:        # payers' answers to claims whose AI coding we recorded (code_feedback.py)
+            import code_feedback
+            code_feedback.record_outcomes(db, org, a)
+        except Exception as e:
+            print(f"[feedback] outcomes skipped: {type(e).__name__}", flush=True)
         saved = recovery.save_cases(db, org, by, a)
     return a, saved
 

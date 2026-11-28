@@ -164,3 +164,38 @@ def test_every_rule_cites_a_real_reference_entry():
     import re
     for ref in re.findall(r'r\.(?:fix|warn)\([^)]*?"([a-z0-9\-]+)"\)', src, re.S):
         assert ref in ids, ref
+
+
+# ── MDM reasoning and line order ──
+MDM = {"problems": {"level": "moderate", "reason": "acute illness with systemic symptoms"},
+       "data": {"level": "low", "reason": "rapid strep ordered"},
+       "risk": {"level": "moderate", "reason": "prescription drug management"}}
+
+
+def test_mdm_level_is_two_of_three():
+    assert cr.mdm_level(MDM) == "moderate"
+    assert cr.mdm_level({**MDM, "risk": {"level": "low", "reason": ""}}) == "low"
+    assert cr.mdm_level({k: {"level": "high", "reason": ""} for k in ("problems", "data", "risk")}) == "high"
+    assert cr.mdm_level({}) is None and cr.mdm_level({"problems": {"level": "x"}}) is None
+
+
+def test_mdm_explains_and_checks_the_level():
+    _, r = cr.apply([{"code": "99214", "type": "CPT"}], "", "payer Aetna", mdm=MDM)
+    assert r.mdm["supports"] == "99214" and r.mdm["billed"] == "99214" and not r.flags
+    assert r.notes[0].startswith("[MDM] Moderate medical decision making (2 of 3:")
+    _, r = cr.apply([{"code": "99215", "type": "CPT"}], "", "payer Aetna", mdm=MDM)
+    assert "supports 99214" in r.flags[0]
+    _, r = cr.apply([{"code": "99203", "type": "CPT"}], "", "payer Aetna", mdm=MDM)
+    assert "supports 99204" in r.flags[0] and "under-coded" in r.flags[0]
+
+
+def test_procedures_ordered_by_contract_rate():
+    from lost_money import ClinicTerms
+    t = ClinicTerms(rates={("AETNA", "87880", ()): 15.0, ("AETNA", "12002", ()): 150.0})
+    codes = [{"code": "99214", "type": "CPT", "modifier": "25"}, {"code": "87880", "type": "CPT"}, {"code": "12002", "type": "CPT"},
+             {"code": "J02.0", "type": "ICD-10"}]
+    out, r = cr.apply(codes, "", "payer AETNA", terms=t)
+    assert [c["code"] for c in out] == ["99214", "12002", "87880", "J02.0"]
+    assert any(n.startswith("[ORDER]") and "12002 ($150.00), 87880 ($15.00)" in n for n in r.notes)
+    out, r = cr.apply(codes, "", "payer AETNA", terms=ClinicTerms())          # no contract rates: order untouched
+    assert [c["code"] for c in out] == ["99214", "87880", "12002", "J02.0"] and not any("[ORDER]" in n for n in r.notes)

@@ -2421,6 +2421,14 @@ async def claims_transmit(request: Request, c: Ctx = Depends(ctx)):
     elif res["status"] == "sent":
         oc.status = "Submitted (Test)" if res.get("test") else "Submitted"
         c.user.claims_submitted = (c.user.claims_submitted or 0) + 1
+        if not res.get("test"):
+            try:            # the codes that went out, against what the AI suggested (code_feedback.py)
+                import code_feedback
+                code_feedback.record_final(c.db, [c.org, ns], str(claim["claimId"])[:64], oc.note or str(claim.get("note") or ""),
+                                           [{"code": x.get("code"), "type": x.get("type"), "modifier": " ".join(x.get("modifiers") or []) if isinstance(x.get("modifiers"), list) else x.get("modifier", "")}
+                                            for x in (claim.get("cpts") or []) + (claim.get("icds") or [])])
+            except Exception as e:
+                print(f"claim feedback skipped: {type(e).__name__}", flush=True)
     audit(c, c.org, c.user, "claim_" + res["status"], f"Claim {claim['claimId']}")
     if res["status"] in ("sent", "held"):
         from auth import record_activity

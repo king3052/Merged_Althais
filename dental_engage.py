@@ -155,7 +155,8 @@ async def book(org: str, request: Request, db: Session = Depends(auth.get_db)):
     pick = next((s for s in slots(db, org, loc_id, kind, 21, limit=200) if s["start"] == b.get("start") and f"{s['provider_id']}.{s['operatory_id']}" == b.get("token")), None)
     if not pick:
         raise HTTPException(409, "That time was just taken. Please pick another.")
-    match = db.scalar(select(auth.OrgPatient).where(auth.OrgPatient.org_key == org, auth.OrgPatient.name.ilike(name), auth.OrgPatient.dob == b["dob"]))
+    match = next((p for p in db.scalars(select(auth.OrgPatient).where(auth.OrgPatient.org_key == org))       # name and DOB are encrypted
+                  if (p.name or "").strip().lower() == name.lower() and p.dob == b["dob"]), None)
     a = m.Appointment(org_key=org, location_id=loc_id, mrn=match.mrn if match else "", provider_id=pick["provider_id"], operatory_id=pick["operatory_id"],
                       start=dt.datetime.fromisoformat(pick["start"]), minutes=pick["minutes"], reason=BOOKABLE[kind][0], status="scheduled", source="recall" if b.get("recall") else "online",
                       request=None if match else {"name": name, "dob": b["dob"], "phone": phone, "email": b.get("email", ""), "insurance": b.get("insurance", ""),

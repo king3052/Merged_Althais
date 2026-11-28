@@ -19,6 +19,19 @@ Cloud KMS key (KEK, never leaves Google; rotates every 90 days; every use logged
 Code: `crypto_box.py` (seal/open), `key_store.py` (data keys, KMS over its REST API), tests in `tests/test_envelope.py`
 (and the whole suite passes with `ENVELOPE_LOCAL=1`, which uses a local test KEK).
 
+## What's encrypted
+
+- Payment files, Recovery cases, clinic records, intake documents, claim attachments, clearinghouse and EMR logins,
+  two-step login secrets, dental records (each with its own data key).
+- Patient names, birth dates and full patient records (`org_patients.name`, `dob`, `data`), and on claims the patient
+  name, the visit note and the appeal letter (`org_claims.patient_name`, `note`, `appeal_letter`): `auth.SealedPHI`.
+  These can't be searched or sorted in SQL; the app sorts and matches them in Python. MRNs, payers and codes stay
+  plain so claims can be looked up.
+- De-identified notes kept for measuring the AI's coding (`coding_examples`, purpose `training`).
+
+Rows saved before a column was encrypted read as they are and are sealed when re-saved, or all at once by
+`POST /api/admin/encryption/reseal`.
+
 ## Turning it on (Cloud Shell, once)
 
 ```bash

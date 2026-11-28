@@ -270,7 +270,7 @@ def _settings(db, org):
 def patients(q: str = "", user=Depends(require_any_role(*STAFF)), db: Session = Depends(get_db)):
     """Patients to file a record to, by name, MRN or date of birth (up to 50)."""
     org = _staff(user, db)
-    rows = db.scalars(select(OrgPatient).where(OrgPatient.org_key == org).order_by(OrgPatient.name)).all()
+    rows = sorted(db.scalars(select(OrgPatient).where(OrgPatient.org_key == org)).all(), key=lambda r: (r.name or "").lower())
     t = q.strip().lower()
     hit = [p for p in rows if not t or t in (p.name or "").lower() or t in (p.mrn or "").lower() or t in (p.dob or "")]
     return [{"mrn": p.mrn, "name": p.name, "dob": p.dob} for p in hit[:50]]

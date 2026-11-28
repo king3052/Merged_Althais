@@ -162,6 +162,35 @@ def _org_namespace(user) -> str:
     return f"org_{safe or 'default'}"
 
 
+from sqlalchemy.types import TypeDecorator as _TypeDecorator
+
+
+class SealedPHI(_TypeDecorator):
+    """Patient identity and clinical text, encrypted (AES-256-GCM, envelope keys under Cloud KMS when KMS_KEY is set)
+    before it reaches the database and decrypted on read. Values stored before this was added are plain text: they read
+    as they are and get sealed the next time the row is saved (or all at once by crypto_box.reencrypt).
+    Encrypted columns can't be searched or sorted in SQL: filter and sort them in Python."""
+    impl = Text
+    cache_ok = True
+    PURPOSE, ENV = "patient", "PHI_ENC_KEY"
+
+    @staticmethod
+    def sealed(value) -> bool:
+        return isinstance(value, str) and value.startswith(("A2:", "A3:", "gAAAA"))
+
+    def process_bind_param(self, value, dialect):
+        if value is None or value == "" or self.sealed(value):
+            return value
+        import crypto_box
+        return crypto_box.seal_text(str(value), self.PURPOSE, self.ENV)
+
+    def process_result_value(self, value, dialect):
+        if not value or not self.sealed(value):
+            return value if value is not None else ""
+        import crypto_box
+        return crypto_box.open_text(value, self.PURPOSE, self.ENV)     # fails loudly: never show or re-save a blank
+
+
 class OrgPatient(Base):
     """Server-side patient records scoped to an org, shared by web + desktop clients.
     Core columns (mrn/name/dob/sex/payer/provider) support simple lookups and
@@ -172,12 +201,12 @@ class OrgPatient(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     org_key: Mapped[str] = mapped_column(String(255), index=True)
     mrn: Mapped[str] = mapped_column(String(64), default="")
-    name: Mapped[str] = mapped_column(String(255), default="")
-    dob: Mapped[str] = mapped_column(String(20), default="")
+    name: Mapped[str] = mapped_column(SealedPHI, default="")        # encrypted: sort and match in Python
+    dob: Mapped[str] = mapped_column(SealedPHI, default="")         # encrypted
     sex: Mapped[str] = mapped_column(String(4), default="")
     payer: Mapped[str] = mapped_column(String(128), default="")
     provider: Mapped[str] = mapped_column(String(255), default="")
-    data: Mapped[str] = mapped_column(Text, default="{}")
+    data: Mapped[str] = mapped_column(SealedPHI, default="{}")      # encrypted: allergies, problems, insurance, contact
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime, default=lambda: dt.datetime.now(timezone.utc)
     )
@@ -194,16 +223,16 @@ class OrgClaim(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     org_key: Mapped[str] = mapped_column(String(255), index=True)
     claim_id: Mapped[str] = mapped_column(String(64), default="")
-    patient_name: Mapped[str] = mapped_column(String(255), default="")
+    patient_name: Mapped[str] = mapped_column(SealedPHI, default="")   # encrypted
     mrn: Mapped[str] = mapped_column(String(64), default="")
     payer: Mapped[str] = mapped_column(String(128), default="")
     codes: Mapped[str] = mapped_column(String(8192), default="[]")
-    note: Mapped[str] = mapped_column(String(32768), default="")
+    note: Mapped[str] = mapped_column(SealedPHI, default="")           # encrypted: the visit note
     amount: Mapped[float] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(32), default="Draft")
     score: Mapped[int] = mapped_column(Integer, nullable=True)
     flags: Mapped[str] = mapped_column(String(4096), default="[]")
-    appeal_letter: Mapped[str] = mapped_column(String(32768), default="")
+    appeal_letter: Mapped[str] = mapped_column(SealedPHI, default="")  # encrypted
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime, default=lambda: dt.datetime.now(timezone.utc)
     )
@@ -331,6 +360,18 @@ try:
         _conn.commit()
 except Exception:
     pass  # column already exists
+
+# patient identity and notes became encrypted (SealedPHI): ciphertext is longer than the old VARCHAR limits, so widen
+# those columns to TEXT on Postgres (SQLite doesn't enforce VARCHAR lengths). Harmless once applied.
+if engine.dialect.name == "postgresql":
+    for _tbl, _col in (("org_patients", "name"), ("org_patients", "dob"), ("org_claims", "patient_name"),
+                       ("org_claims", "note"), ("org_claims", "appeal_letter")):
+        try:
+            with engine.connect() as _conn:
+                _conn.execute(text(f"ALTER TABLE {_tbl} ALTER COLUMN {_col} TYPE TEXT"))
+                _conn.commit()
+        except Exception as _e:
+            print(f"[schema] widening {_tbl}.{_col} skipped: {type(_e).__name__}", flush=True)
 
 # org_claims gained date of service, provider and source (same safe-ALTER pattern)
 for _ddl in ("ALTER TABLE org_claims ADD COLUMN dos VARCHAR(20) DEFAULT ''", "ALTER TABLE org_claims ADD COLUMN provider VARCHAR(255) DEFAULT ''",

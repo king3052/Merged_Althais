@@ -13,6 +13,10 @@ modifier 25 with minor procedures; _em_floor; the NCCI pair edits in the claim c
   EXT-CAUSE  an external cause code (V00-Y99) listed first: moved after the diagnoses it explains
   INJURY-7TH an injury code's 7th character against the note (A for active treatment, D for healing visits)
   DUPLICATE  the same procedure code twice without a repeat modifier
+  MDM        the visit level the AI's grading of problems, data and risk supports (2 of 3), shown with its reasons,
+             against the level billed
+  ORDER      procedure lines in order of what this payer pays this clinic (Clinic setup contract rates), so a
+             payer's reductions for second and later procedures fall on the cheaper ones
 
 Fixes are made only where the rule is mechanical (QW for Medicare and Medicaid, diagnosis order). Everything that
 depends on judgment is a warning for the biller, never a silent change.
@@ -69,8 +73,23 @@ def _payer(header: str) -> str:
     return m.group(1).strip() if m else ""
 
 
+_LEVELS = ["straightforward", "low", "moderate", "high"]
+_EM_FOR = {"est": {"straightforward": "99212", "low": "99213", "moderate": "99214", "high": "99215"},
+           "new": {"straightforward": "99202", "low": "99203", "moderate": "99204", "high": "99205"}}
+
+
+def mdm_level(mdm: dict) -> Optional[str]:
+    """2021 AMA office E/M: the MDM level is the highest level that at least two of the three elements reach."""
+    try:
+        got = [_LEVELS.index(str(mdm[k]["level"]).lower()) for k in ("problems", "data", "risk")]
+    except (KeyError, TypeError, ValueError):
+        return None
+    return _LEVELS[sorted(got)[1]]          # the middle value: two of three are at or above it
+
+
 class Result:
     def __init__(self):
+        self.mdm: dict = {}                # the MDM breakdown and the level it supports
         self.notes: List[str] = []         # what was changed, shown as "Coding rule: ..."
         self.flags: List[str] = []         # what the biller should look at, shown on the claim check
         self.audit: List[dict] = []        # the same, structured: rule, action, detail, ref
@@ -84,7 +103,7 @@ class Result:
         self.audit.append({"rule": rule, "action": "check", "detail": detail, "ref": ref})
 
 
-def apply(codes: List[dict], note: str = "", header: str = "") -> Tuple[List[dict], Result]:
+def apply(codes: List[dict], note: str = "", header: str = "", mdm: Optional[dict] = None, terms=None) -> Tuple[List[dict], Result]:
     """Run every rule. Returns the (possibly fixed) codes, in a new list, and what was changed or flagged."""
     out = [dict(c) for c in codes or []]
     r = Result()
@@ -192,5 +211,43 @@ def apply(codes: List[dict], note: str = "", header: str = "") -> Tuple[List[dic
         if code in seen_codes and not (set(_mods(c)) & REPEAT_MODS):
             r.warn("DUPLICATE", f"{code} appears twice without a repeat modifier (76, 77, 91, or 59/X): the second line will be denied as a duplicate.", "mod-76-77-91")
         seen_codes[code] = True
+
+    # MDM
+    level = mdm_level(mdm or {})
+    if level:
+        em = [c for c in cpts if _code(c) in NEW_EM or _code(c) in EST_EM]
+        kind = "new" if em and _code(em[0]) in NEW_EM else "est"
+        supports = _EM_FOR[kind][level]
+        r.mdm = {k: {"level": mdm[k]["level"], "reason": str(mdm[k].get("reason") or "")[:300]} for k in ("problems", "data", "risk")}
+        r.mdm.update({"level": level, "supports": supports, "billed": _code(em[0]) if em else ""})
+        reasons = "; ".join(f"{k} {mdm[k]['level']}" + (f" ({str(mdm[k].get('reason'))[:120]})" if mdm[k].get("reason") else "") for k in ("problems", "data", "risk"))
+        r.notes.append(f"[MDM] {level.title()} medical decision making (2 of 3: {reasons}) supports {supports}. (ref: em-mdm)")
+        r.audit.append({"rule": "MDM", "action": "explained", "detail": f"{level} supports {supports}", "ref": "em-mdm"})
+        if em:
+            table = NEW_EM if kind == "new" else EST_EM
+            b = _code(em[0])
+            if table[b] > table[supports] and not any(a["rule"] == "TIME" and f"supports {b}" in a["detail"] for a in r.audit):
+                r.warn("MDM", f"{b} is billed, but the documented medical decision making supports {supports}: document the higher complexity or total time, or bill {supports}.", "em-mdm")
+            elif table[b] < table[supports]:
+                r.warn("MDM", f"The documented medical decision making supports {supports}, above the {b} billed: check whether the visit is under-coded.", "em-mdm")
+
+    # ORDER
+    if terms is not None and payer:
+        procs = [c for c in out if _is_cpt(c) and _code(c) not in NEW_EM and _code(c) not in EST_EM]
+        priced = {}
+        for c in procs:
+            try:
+                rate = terms.rate(payer, _code(c), tuple(m for m in _mods(c) if m not in ("25", "59", "QW")))
+            except Exception:
+                rate = None
+            if rate:
+                priced[id(c)] = float(rate) * float(c.get("units") or 1)
+        if len(priced) >= 2:
+            ranked = sorted(procs, key=lambda c: -priced.get(id(c), 0.0))
+            if [id(c) for c in ranked] != [id(c) for c in procs]:
+                it = iter(ranked)
+                out = [next(it) if (_is_cpt(c) and _code(c) not in NEW_EM and _code(c) not in EST_EM) else c for c in out]
+                listing = ", ".join(f"{_code(c)} (${priced[id(c)]:,.2f})" if id(c) in priced else _code(c) for c in ranked)
+                r.fix("ORDER", f"Listed procedures by what {payer} pays this clinic under its contract: {listing}. Reductions for later procedures then fall on the lower-paid ones.", "pay-underpayment")
 
     return out, r

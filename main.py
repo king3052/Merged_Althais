@@ -133,6 +133,8 @@ app.middleware("http")(security.middleware)
 
 import clinic_setup   # a clinic's appeal windows, contract rates, site names, BAA record and setup checklist
 app.include_router(clinic_setup.router)
+import code_feedback  # AI suggestion vs submitted codes vs payer outcome (code_feedback.py)
+app.include_router(code_feedback.router)
 import export_guide   # public help page: how a biller gets the 835 / 837 files (export_guide.py)
 app.include_router(export_guide.router)
 import clinic_data    # /admin: export a clinic's data, and the certificate after deleting it
@@ -1043,7 +1045,7 @@ def api_list_patients(user=Depends(require_user), db: Session = Depends(get_db))
     ensure_product(user, db)   # full suite (the EMR)
     ensure_area(user, "patients", "schedule")
     org = _org_namespace(user)
-    rows = db.scalars(sa_select(OrgPatient).where(OrgPatient.org_key == org).order_by(OrgPatient.name)).all()
+    rows = sorted(db.scalars(sa_select(OrgPatient).where(OrgPatient.org_key == org)).all(), key=lambda r: (r.name or "").lower())   # names are encrypted: sort here
     return [_patient_dict(r) for r in rows]
 
 
@@ -1325,6 +1327,12 @@ async def api_save_claim(request: Request, user=Depends(require_biller), db: Ses
         user.claims_submitted = (user.claims_submitted or 0) + 1
         from auth import record_activity
         record_activity(db, user, "claim_sent")
+        try:                    # the codes that went out, against what the AI suggested (code_feedback.py)
+            import code_feedback
+            import billing_activation as _ba
+            code_feedback.record_final(db, [_ba.org_of(user), org], cid, body.get("note") or (row.note if row else ""), body.get("codes") or [])
+        except Exception as e:
+            print(f"claim feedback skipped: {type(e).__name__}", flush=True)
     db.commit()
     return {"ok": True}
 
@@ -1753,7 +1761,11 @@ _BUILD_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["
         "properties": {"code": {"type": "string"}, "type": {"type": "string", "enum": ["CPT", "ICD-10"]}, "description": {"type": "string"}, "modifier": {"type": "string"}, "units": {"type": "integer"}, "reason": {"type": "string"}}}},
     "note_additions": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["section", "text", "source_quote"],
         "properties": {"section": {"type": "string", "enum": ["subjective", "objective", "assessment", "plan"]}, "text": {"type": "string"}, "source_quote": {"type": "string"}}}},
-    "unresolved": {"type": "array", "items": {"type": "string"}}}}
+    "unresolved": {"type": "array", "items": {"type": "string"}},
+    "mdm": {"type": "object", "additionalProperties": False, "required": ["problems", "data", "risk"], "properties": {
+        k: {"type": "object", "additionalProperties": False, "required": ["level", "reason"], "properties": {
+            "level": {"type": "string", "enum": ["straightforward", "low", "moderate", "high"]}, "reason": {"type": "string"}}}
+        for k in ("problems", "data", "risk")}}}}
 _CHECK_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["score", "flags", "missing"],
     "properties": {"score": {"type": "integer"}, "flags": {"type": "array", "items": {"type": "string"}}, "missing": {"type": "array", "items": {"type": "string"}}}}
 
@@ -1868,6 +1880,8 @@ Rules:
 - Add modifiers only when documented and required.
 - note_additions: short sentences restating facts ALREADY in the note or transcript in the form a payer reviewer needs (e.g. an explicit MDM summary, or an exam stated aloud in the transcript but not written). Each needs source_quote copied exactly from the NOTE or TRANSCRIPT. Never invent findings.
 - unresolved: problems the documentation cannot fix.
+- mdm: grade each MDM element for this visit from the note (straightforward / low / moderate / high) with a one-line reason
+  quoting what the note shows (e.g. problems: "moderate: acute illness with systemic symptoms (strep with fever)").
 The claim will be reviewed against:
 {_CHECK_RULES}
 Claim header: {header}
@@ -1895,7 +1909,8 @@ TRANSCRIPT:
                 res, src = alt, "ai_fast"
         except Exception:
             pass
-    res = {"codes": list(res.get("codes") or []), "note_additions": res.get("note_additions") or [], "unresolved": res.get("unresolved") or []}
+    res = {"codes": list(res.get("codes") or []), "note_additions": res.get("note_additions") or [], "unresolved": res.get("unresolved") or [],
+           "mdm": res.get("mdm") if isinstance(res.get("mdm"), dict) else {}}
     if not has_dx(res):   # the AI coder didn't answer with a diagnosis: code the assessment by the ICD-10-CM index
         _anat = r"(left|right|bilateral|both|ear|ears|eye|eyes|hand|hands|foot|feet|leg|legs|arm|arms|knee|ankle|wrist|finger|toe|face|head|neck|back|chest|skin|lower|upper|side|of|the|and|with|a|an)"
         res["codes"] += [c for c in icd10.from_assessment(note)   # a match on body-part or side words alone ("left ear") isn't a diagnosis
@@ -2114,12 +2129,28 @@ def _claim_auto_work(note, transcript, header, visit, pinned, t0, org=None):
                     best = {"codes": again["codes"], "note_additions": adds, "unresolved": again.get("unresolved", []), "rule_notes": again.get("rule_notes", []), "check": check2, "passes": 2}
         try:                     # deterministic rules with an audit trail (claim_rules.py), on the full note, locally
             import claim_rules
-            best["codes"], cr = claim_rules.apply(best["codes"], note, header)
+            terms = None
+            if org:
+                try:
+                    import clinic_setup
+                    with SessionLocal() as _tdb:
+                        terms = clinic_setup.terms(_tdb, org)
+                except Exception:
+                    terms = None
+            best["codes"], cr = claim_rules.apply(best["codes"], note, header, mdm=built.get("mdm"), terms=terms)
+            best["mdm"] = cr.mdm
             best.setdefault("rule_notes", []).extend(cr.notes)
             best["check"] = dict(best["check"], flags=list(best["check"].get("flags", [])) + cr.flags)
             best["audit"] = cr.audit
         except Exception as e:
             print(f"claim-auto coding rules skipped: {type(e).__name__}: {e}", flush=True)
+        try:                     # what the AI suggested, for comparing with what's sent and paid (code_feedback.py)
+            import code_feedback
+            with SessionLocal() as _fdb:
+                best["example_id"] = code_feedback.record_suggestion(_fdb, org, note, ai_note, best["codes"], _payer_of(header) or "",
+                                                                     best.get("audit"))
+        except Exception as e:
+            print(f"claim-auto feedback skipped: {type(e).__name__}", flush=True)
         if sc:
             for f in ("note_additions", "unresolved", "rule_notes", "check"):
                 best[f] = deid.restore_obj(sc, best.get(f))

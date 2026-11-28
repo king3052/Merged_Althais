@@ -194,7 +194,7 @@ def rewrap() -> int:
     return n
 
 
-PURPOSES = ["payfile", "recovery", "clinic-record", "records-intake", "records-intake-file", "claim-attachment", "phi",
+PURPOSES = ["patient", "training", "payfile", "recovery", "clinic-record", "records-intake", "records-intake-file", "claim-attachment", "phi",
             "clearinghouse", "tebra", "mfa", "opendental", "dental-phi"]
 
 
