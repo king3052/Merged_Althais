@@ -1,0 +1,26 @@
+/* Althais landing page (templates/landing.html, static/landing/landing.js). Most layout is inline in the template. */
+html{scroll-behavior:smooth}body{margin:0;background:#EFE7D8}
+a{color:#141414;text-decoration:none}a:hover{color:#326574}
+.ink{transition:background-color .15s ease}.ink:hover{background-color:#33312D !important;color:#F7F2E8 !important}
+.lift{transition:transform .2s ease}.lift:hover{transform:translateY(-3px)}
+.ph{background-image:repeating-linear-gradient(135deg,rgba(20,20,20,.06) 0 1px,transparent 1px 14px)}
+.navlink{padding:10px 14px;border-radius:999px;font-size:16px}.navlink:hover{background:rgba(20,20,20,.06)}
+h1,h2,h3{font-family:Newsreader,'Times New Roman',serif}
+.page{--ink:#141414;--body:#3A3833;--soft:#4A463E;--card:#F7F2E8;--line-strong:rgba(20,20,20,.24);--btn:#141414;--btn-fg:#F7F2E8;--eyebrow:var(--accent,#326574);background-color:#EFE7D8;color:var(--ink);transition:background-color .8s ease,color .8s ease}
+.page.dark{--ink:#F2EDE3;--body:#D8D2C7;--soft:#C2BCB1;--card:#363B43;--line-strong:rgba(242,237,227,.3);--btn:#F2EDE3;--btn-fg:#141414;--eyebrow:#8DB9C0;background-color:#2B2F36}
+.page section *{transition:color .8s ease,background-color .8s ease,border-color .8s ease,filter .8s ease,transform .2s ease}
+.page a{color:var(--ink)}.dark a:hover{color:#BCD0CB}.dark .ink:hover{background-color:#FFFFFF !important;color:#141414 !important}
+.dark .logo{filter:brightness(0) invert(1) !important}.page .glow{transition:opacity .8s ease}.dark .glow{opacity:0}
+.mark-cream{display:none !important}.dark .mark-cream{display:block !important}.dark .mark-ink{display:none !important}
+.bar a{color:#C9C1B0}.bar a:hover{color:#F7F2E8}
+.foot a{color:#F2EDE3}.foot a:hover{color:#BCD0CB}
+.pill{background:rgba(20,20,20,.07)}.pill:hover{background:rgba(20,20,20,.13)}
+.marquee{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
+.marquee-track{display:flex;align-items:center;width:max-content;animation:marquee 34s linear infinite}
+.marquee:hover .marquee-track{animation-play-state:paused}
+@keyframes marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.wv{transform-origin:50% 50%;animation:wave 1.1s ease-in-out infinite}@keyframes wave{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+.blink{animation:blink 1.2s steps(2) infinite}@keyframes blink{50%{opacity:.2}}
+@media (prefers-reduced-motion:reduce){.marquee-track,.wv,.blink{animation:none}}
+@media (max-width:700px){.mock-bar>div:first-child>span+span{display:none}}
+@media (max-width:900px){.navlinks,.proc{display:none !important}.cardtext{left:24px !important;right:24px;width:auto !important}}
