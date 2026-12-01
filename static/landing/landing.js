@@ -2,7 +2,7 @@
    - Hero: drifting square-grid ribbons drawn on a canvas; squares near the cursor flicker teal, black and a little coral.
    - Scroll: the page turns dark grey once "Trusted by industry leaders" reaches mid-screen, and back to cream once
      half of the last product card has left the screen.
-   - Product cards stack as you scroll; the covered card shrinks and dims slightly.
+   - Product cards stack as you scroll; the covered card stays put, dims slightly, and its label slides up into its tab.
    - The first card's claim animation is driven by the --t custom property (0-15 seconds, looping). */
 (function () {
   var ref = function (name) { return document.querySelector('[data-ref="' + name + '"]'); };
@@ -68,14 +68,24 @@
   }
 
   function updateCards(now) {
-    if (proc) proc.style.setProperty('--t', reduce ? '13.6' : (((now - t0) / 1000) % 15).toFixed(2));
+    var clock = cards[0] || proc; // the card holds the clock so the floating notes outside the window animate too
+    if (clock) clock.style.setProperty('--t', reduce ? '13.6' : (((now - t0) / 1000) % 15).toFixed(2));
     for (var i = 0; i < cards.length - 1; i++) {
       var a = cards[i], b = cards[i + 1];
       if (!a || !b) continue;
       var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
-      var p = Math.min(1, Math.max(0, (ra.top + ra.height - rb.top) / ra.height));
-      a.style.transform = p ? 'scale(' + (1 - 0.04 * p).toFixed(4) + ')' : '';
+      var ov = 24; // cards start overlapping by this much (margin-top:-24px in landing.html)
+      var p = Math.min(1, Math.max(0, (ra.top + ra.height - rb.top - ov) / (ra.height - ov)));
       a.style.filter = p ? 'brightness(' + (1 - 0.4 * p).toFixed(3) + ')' : '';
+      // the label glides from its place above the headline up into the tab strip (21px from the top),
+      // in step with the next card sliding in: it starts as that card starts to cover this one and lands as it settles
+      var lbl = a.querySelector('.cardlabel');
+      if (lbl) {
+        var home = lbl.offsetTop, gap = rb.top - ra.top, full = ra.height - ov, tab = 56;
+        var k = Math.min(1, Math.max(0, (full - gap) / (full - tab)));
+        k = k * k * (3 - 2 * k); // ease in and out
+        lbl.style.transform = k ? 'translateY(' + ((21 - home) * k).toFixed(1) + 'px)' : '';
+      }
     }
   }
 
@@ -113,7 +123,7 @@
       var L = life[j];
       if (L < 0.03 || !vis[j]) { if (L) life[j] = 0; continue; }
       var cq = j % cols, cr = (j - cq) / cols;
-      ctx.fillStyle = (tone[j] === 2 ? 'rgba(232,128,106,' : tone[j] === 1 ? 'rgba(20,20,20,' : 'rgba(' + ACCENT_RGB + ',') + L.toFixed(2) + ')';
+      ctx.fillStyle = (tone[j] === 2 ? 'rgba(170,170,166,' : tone[j] === 1 ? 'rgba(60,60,58,' : 'rgba(118,118,114,') + L.toFixed(2) + ')'; // grays only
       ctx.fillRect(cq * CELL + 1, cr * CELL + 1, CELL - 1, CELL - 1);
       life[j] = Math.random() < 0.03 ? 0 : L * 0.93;
     }
@@ -123,10 +133,12 @@
   var mockPanel = ref('panel'), mockWin = ref('win');
   function fitMock() {
     if (!mockPanel || !mockWin || !mockPanel.offsetWidth) return;
-    var s = Math.min(1, (mockPanel.offsetWidth * 0.9) / 1040);
+    // the window is 1085px wide at full size, fills 76% of the panel and runs off its bottom edge
+    var s = Math.min(1, (mockPanel.offsetWidth * 0.76) / 1085);
+    if (mockPanel.offsetWidth < 700) s = (mockPanel.offsetWidth * 0.92) / 1085;
     mockWin.style.transform = 'translateX(-50%) scale(' + s.toFixed(4) + ')';
-    mockWin.style.top = Math.round(30 + 46 * s) + 'px';
-    mockPanel.style.height = Math.round(30 + 610 * s) + 'px';
+    mockWin.style.top = Math.round(104 * s) + 'px';
+    mockPanel.style.height = Math.round(Math.max(300, 600 * s)) + 'px';
   }
   fitMock();
   window.addEventListener('resize', fitMock);
@@ -140,10 +152,28 @@
   hero.addEventListener('mouseleave', function () { mouse = null; });
 
   function loop(now) {
-    updateTheme();
+    // the page stays light the whole way down (no dark-mode switch on scroll)
     updateCards(now);
     drawGrid(now);
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
+})();
+
+/* "Built for every care setting": clicking a setting opens it and shows its sample Althea answer */
+(function () {
+  var root = document.getElementById('industries');
+  if (!root) return;
+  var items = root.querySelectorAll('.ind-item'), chats = root.querySelectorAll('.ind-chat');
+  items.forEach(function (it) {
+    it.querySelector('.ind-t').addEventListener('click', function () {
+      var k = it.getAttribute('data-ind');
+      items.forEach(function (x) {
+        var on = x === it;
+        x.classList.toggle('on', on);
+        x.querySelector('.ind-t').setAttribute('aria-expanded', on ? 'true' : 'false');
+      });
+      chats.forEach(function (c) { c.hidden = c.getAttribute('data-ind') !== k; });
+    });
+  });
 })();

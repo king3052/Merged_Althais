@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 600" width="1440" height="600" preserveAspectRatio="xMidYMid slice">
+<defs>
+<radialGradient id="halo" cx="0.556" cy="0.508" r="0.36"><stop offset="0" stop-color="#2b2b2b" stop-opacity=".55"/><stop offset=".55" stop-color="#151515" stop-opacity=".3"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+<radialGradient id="corner" cx="0.04" cy="0.08" r="0.5"><stop offset="0" stop-color="#1c1c1c" stop-opacity=".7"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+<pattern id="dg" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".8" fill="#fff" opacity=".07"/></pattern>
+<linearGradient id="fade" x1="0" x2="1"><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset=".8" stop-color="#fff" stop-opacity="1"/></linearGradient>
+<mask id="m"><rect width="1440" height="600" fill="url(#fade)"/></mask>
+</defs>
+<rect width="1440" height="600" fill="#030303"/>
+<rect width="1440" height="600" fill="url(#dg)" mask="url(#m)"/>
+<rect width="1440" height="600" fill="url(#corner)"/>
+<rect width="1440" height="600" fill="url(#halo)"/>
+<ellipse cx="800" cy="305" rx="370" ry="92" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="1" transform="rotate(-14 800 305)"/>
+<ellipse cx="800" cy="305" rx="459" ry="115" fill="none" stroke="#fff" stroke-opacity=".05" stroke-width="1" transform="rotate(-14 800 305)"/>
+</svg>

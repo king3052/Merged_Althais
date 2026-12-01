@@ -17,249 +17,304 @@
   <link rel="icon" type="image/x-icon" href="/static/favicon/althais-tab.ico" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&amp;family=Roboto+Serif:opsz,wght@8..144,400&amp;family=Jost:wght@300;400;500;600&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap" />
   <link rel="stylesheet" href="/static/landing/landing.css?v={{ asset_v }}" />
 </head>
 <body>
-<div id="top" class="page" style="--accent:#326574; font-family:Jost, system-ui, sans-serif; -webkit-font-smoothing:antialiased">
+<div id="top" class="page" style="--accent:#326574; font-family:'Inter', Jost, system-ui, sans-serif; -webkit-font-smoothing:antialiased">
 
-<div class="bar" style="display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px 18px; padding:13px 20px; background:#141414; color:#F7F2E8; font-size:18px">
-<span style="font-weight:500">Althais is backed by Antler</span>
-<a href="#about" style="display:inline-flex; align-items:center; gap:6px">Read more <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
-</div>
-
-<section data-ref="hero" style="position:relative; overflow:hidden; color:#141414">
-<div class="glow" aria-hidden="true" style="position:absolute; inset:0; background-image:radial-gradient(60% 55% at 88% 6%, rgba(236,150,128,.34), rgba(236,150,128,0) 70%), radial-gradient(45% 40% at 4% 40%, rgba(236,150,128,.2), rgba(236,150,128,0) 72%)"></div>
-<canvas data-ref="canvas" aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; display:block"></canvas>
-
-<nav aria-label="Main" style="position:relative; border-bottom:1px solid rgba(20,20,20,.12)">
-<div style="padding:12px 32px; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:24px">
-<a href="#top" aria-label="Althais home" style="justify-self:start; display:flex; align-items:center; gap:12px; min-height:44px">
-<img src="/static/landing/img/althais-mark-ink.png" alt="" style="width:32px; height:32px; display:block">
-<span style="font-weight:500; font-size:16px; letter-spacing:.4em; color:#141414">ALTHAIS</span>
+<nav aria-label="Main" class="topnav">
+<div style="padding:12px 40px; display:flex; align-items:center; gap:40px">
+<a href="#top" aria-label="Althais home" style="display:flex; align-items:center; gap:12px; min-height:44px">
+<img src="/static/landing/img/althais-mark-ink.png" alt="" style="width:26px; height:26px; display:block">
+<span style="font-weight:500; font-size:14px; letter-spacing:.4em; color:#141414">ALTHAIS</span>
 </a>
-<div class="navlinks" style="display:flex; align-items:center; gap:4px">
-<a class="navlink" href="#getting-started">Getting started</a>
-<a class="navlink" href="#about">About us</a>
-<a class="navlink" href="#contact">Contact</a>
-</div>
-<div style="grid-column:3; justify-self:end; display:flex; align-items:center; gap:10px">
-<a class="ink" href="/demo" style="display:inline-flex; align-items:center; min-height:44px; box-sizing:border-box; padding:0 20px; border-radius:999px; background:#141414; color:#F7F2E8; font-size:16px; font-weight:500; white-space:nowrap">Request a demo</a>
+<div style="margin-left:auto; display:flex; align-items:center; gap:14px">
+<a class="navlink signin" href="/login">Sign in</a>
+<a class="ink" href="/demo" style="display:inline-flex; align-items:center; min-height:36px; box-sizing:border-box; padding:0 18px; border-radius:999px; background:#141414; color:#FFFFFF; font-size:14px; font-weight:400; white-space:nowrap">Request a demo</a>
 </div>
 </div>
 </nav>
 
-<div style="position:relative; max-width:1100px; margin:0 auto; padding:96px 32px 64px; text-align:center">
-<h1 style="margin:0; font-weight:400; font-size:clamp(42px, 5.4vw, 80px); line-height:1.02; letter-spacing:-.03em">From encounter,<br>to revenue.</h1>
-<p style="margin:22px auto 0; max-width:600px; font-size:17.5px; line-height:1.55; color:#3A3833">Althais is an AI platform that automates insurance claims end to end, so healthcare teams get paid faster with less manual work.</p>
+<section data-ref="hero" style="position:relative; overflow:hidden; color:#141414">
+<canvas data-ref="canvas" aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; display:block"></canvas>
+
+<div style="position:relative; max-width:1100px; margin:0 auto; padding:104px 32px 80px; text-align:center">
+<h1 style="margin:0; font-weight:400; font-size:clamp(44px, 5.6vw, 84px); line-height:1.02; letter-spacing:-.025em">From encounter.<br>To revenue.</h1>
+<p style="margin:28px auto 0; max-width:580px; font-size:17px; line-height:1.4; color:#141414">Althais is a complete agentic billing platform that gets providers paid without the paperwork.</p>
 </div>
 
-<div data-ref="panel" style="position:relative; margin:0 32px; height:640px; overflow:hidden; border-radius:16px; background:#2B3A55">
-<img src="/static/landing/img/hero-tahoe.jpg" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block">
+<div data-ref="panel" class="hero-panel">
+<img src="/static/landing/img/hero-silk.jpg?v=silk" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 50%; display:block; filter:saturate(.6) brightness(.9) contrast(.88)">
 
-<div class="mock-bar" aria-hidden="true" style="position:absolute; left:0; right:0; top:0; height:30px; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:0 16px; background:rgba(14,18,30,.4); backdrop-filter:blur(18px); color:#FFFFFF; font-size:13.5px">
-<div style="display:flex; align-items:center; gap:20px"><span style="font-weight:600">Althais</span><span>File</span><span>Edit</span><span>View</span><span>History</span><span>Window</span><span>Help</span></div>
-<div style="display:flex; align-items:center; gap:16px">
-<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 8.5a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0"></path><circle cx="12" cy="19" r="1" fill="currentColor"></circle></svg>
-<svg width="26" height="14" viewBox="0 0 26 14" fill="none"><rect x="0.5" y="0.5" width="22" height="13" rx="3.5" stroke="currentColor" opacity=".6"></rect><rect x="2.5" y="2.5" width="15" height="9" rx="2" fill="currentColor"></rect><path d="M24 5v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".6"></path></svg>
-<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
-<span>Tue Dec 1&nbsp;&nbsp;9:41 AM</span>
-</div>
-</div>
+<div data-ref="win" class="app" aria-hidden="true">
+<aside class="app-side">
+<div class="app-brand"><span><img src="/static/landing/img/althais-mark-ink.png" alt="">althais</span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></div>
+<span class="app-nav"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v10H3z"/></svg>Overview</span>
+<span class="app-nav"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Patients</span>
+<span class="app-nav on"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></svg>Claims</span>
+<span class="app-nav"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/></svg>Denials</span>
+<span class="app-nav"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/></svg>Payments</span>
+<span class="app-nav"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Reports</span>
+<div class="app-recent"><span>Queues</span></div>
+<span class="app-q">Ready to submit<b>12</b></span>
+<span class="app-q">Submitted<b>9</b></span>
+<span class="app-q">Awaiting payer<b>37</b></span>
+<span class="app-q">Appeals<b>2</b></span>
+</aside>
 
-<div data-ref="win" style="position:absolute; left:50%; top:76px; transform:translateX(-50%); transform-origin:50% 0; transition:none; width:1040px; height:680px; display:flex; flex-direction:column; border:1px solid rgba(10,15,30,.45); border-radius:10px; background:#FBF8F2; color:#141414; box-shadow:0 40px 90px -30px rgba(10,15,30,.75); overflow:hidden">
+<main class="app-main">
+<div class="app-head"><div><h4>Claims</h4><p>Every claim is checked against payer rules before it goes out.</p></div><span class="app-btn dark">Submit 12 ready</span></div>
+<div class="app-tools"><span class="app-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Search patients or claims</span><span class="app-sort">This month<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span></div>
+<div class="app-tabs"><span class="on">All</span><span>Submitted</span><span>Ready</span><span>With payer</span><span>Paid</span></div>
+<div class="app-grid">
 
-<div style="flex:0 0 auto; display:flex; align-items:flex-end; gap:2px; height:44px; padding:0 12px 0 16px; background:#E2D8C6">
-<div style="align-self:center; display:flex; gap:8px; margin-right:18px"><span style="width:12px; height:12px; border-radius:50%; background:#FF5F57"></span><span style="width:12px; height:12px; border-radius:50%; background:#FEBC2E"></span><span style="width:12px; height:12px; border-radius:50%; background:#28C840"></span></div>
-<div style="display:flex; align-items:center; gap:10px; width:230px; height:36px; box-sizing:border-box; padding:0 12px; background:#FBF8F2; font-size:13px; font-weight:500"><img src="/static/landing/img/althais-mark-ink.png" alt="" style="width:15px; height:15px; display:block"><span style="flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">Claims · Althais</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></div>
-<span style="align-self:center; display:flex; margin-left:6px; color:#4A463E"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></span>
-</div>
+<div class="app-card"><div class="ac-top"><span class="ac-av">EM</span><span class="ac-t"><b>Elena Martinez</b><small>Office visit · Oct 14</small></span></div>
+<p>Sent to the payer this morning.</p>
+<div class="cl-track "><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></div>
+<div class="cl-foot"><span class="cl-st"><i class="blue"></i>Submitted</span><span class="cl-amt">$167.09</span></div></div>
 
-<div style="flex:0 0 auto; display:flex; align-items:center; gap:14px; height:44px; padding:0 14px; background:#FBF8F2; border-bottom:1px solid rgba(20,20,20,.1); color:#5B574E">
-<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
-<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="opacity:.45"><path d="M9 18l6-6-6-6"></path></svg>
-<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"></path></svg>
-<div style="flex:1; min-width:0; display:flex; align-items:center; gap:8px; height:30px; padding:0 12px; background:#EFE7D8; font-size:13.5px; color:#3A3833"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>app.althais.com/claims/submitted</div>
-<span style="width:26px; height:26px; display:flex; align-items:center; justify-content:center; background:#326574; color:#F7F2E8; font-size:11px; font-weight:500">A</span>
-<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"></circle><circle cx="12" cy="12" r="1.7"></circle><circle cx="12" cy="19" r="1.7"></circle></svg>
-</div>
+<div class="app-card"><div class="ac-top"><span class="ac-av">JO</span><span class="ac-t"><b>James Okafor</b><small>Annual wellness · Oct 14</small></span></div>
+<p>All payer checks passed. Ready to send.</p>
+<div class="cl-track "><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></div>
+<div class="cl-foot"><span class="cl-st"><i class="teal"></i>Ready</span><span class="cl-amt">$132.41</span></div></div>
 
-<div style="flex:1; min-height:0; display:flex">
+<div class="app-card"><div class="ac-top"><span class="ac-av">PS</span><span class="ac-t"><b>Priya Shah</b><small>Office visit · Oct 11</small></span></div>
+<p>Accepted by the payer, expected in about 11 days.</p>
+<div class="cl-track "><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></div>
+<div class="cl-foot"><span class="cl-st"><i class="slate"></i>With payer</span><span class="cl-amt">$170.00</span></div></div>
 
-<div style="flex:0 0 232px; box-sizing:border-box; padding:22px 14px; display:flex; flex-direction:column; gap:2px; border-right:1px solid rgba(20,20,20,.08); font-size:15.5px">
-<div style="display:flex; align-items:center; justify-content:space-between; padding:0 8px 18px">
-<span style="display:flex; align-items:center; gap:10px"><img src="/static/landing/img/althais-mark-ink.png" alt="" style="width:26px; height:26px; display:block"><span style="font-weight:500; font-size:13.5px; letter-spacing:.34em">ALTHAIS</span></span>
-<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path></svg>
-</div>
-<span style="display:flex; align-items:center; gap:12px; padding:9px 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v10H3z"></path></svg>Home</span>
-<span style="display:flex; align-items:center; gap:12px; padding:9px 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"></path></svg>Coding</span>
-<span style="display:flex; align-items:center; gap:12px; padding:9px 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"></path><path d="M9 12h7M9 16h5"></path></svg><span style="flex:1; font-weight:500">Claims</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span>
-<span style="padding:8px 10px 8px 40px">Ready to file</span>
-<span style="padding:8px 10px 8px 40px; background:rgba(20,20,20,.06); font-weight:500">Submitted</span>
-<span style="padding:8px 10px 8px 40px">Denials &amp; appeals</span>
-<div style="display:flex; justify-content:space-between; align-items:center; margin-top:18px; padding:14px 10px 0; border-top:1px solid rgba(20,20,20,.08); font-size:13.5px; font-weight:500; color:#5B574E">Recent claims<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg></div>
-</div>
+<div class="app-card"><div class="ac-top"><span class="ac-av">RK</span><span class="ac-t"><b>Robert Kim</b><small>New patient · Oct 4</small></span></div>
+<p>Payment posted to the ledger.</p>
+<div class="cl-track paid"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+<div class="cl-foot"><span class="cl-st"><i class="green"></i>Paid</span><span class="cl-amt">$150.00</span></div></div>
 
-<div style="flex:1; min-width:0; box-sizing:border-box; padding:30px 30px; display:flex; flex-direction:column; gap:18px">
-<div style="display:flex; justify-content:space-between; align-items:center; gap:16px"><span style="font-size:34px; font-weight:500; letter-spacing:-.01em">Submitted claims</span><span style="display:inline-flex; align-items:center; gap:8px; padding:10px 16px; border-radius:0; background:rgba(20,20,20,.05); font-size:15px; font-weight:500; white-space:nowrap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New claim</span></div>
-<span style="margin-top:-8px; font-size:15.5px; color:#5B574E">Claims your team approved and sent. Althais tracks each one until it is paid.</span>
-<div style="display:flex; gap:12px">
-<span style="flex:1; min-width:0; display:flex; align-items:center; gap:10px; padding:11px 14px; border:1px solid rgba(20,20,20,.14); border-radius:0; font-size:15px; color:#6B665C"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>Search claims, patients and codes</span>
-<span style="display:inline-flex; align-items:center; gap:8px; padding:11px 14px; border:1px solid rgba(20,20,20,.14); border-radius:0; font-size:14.5px; font-weight:500; white-space:nowrap">Sort by: Submitted, newest<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span>
+<div class="app-card"><div class="ac-top"><span class="ac-av">TR</span><span class="ac-t"><b>Thomas Reed</b><small>MRI knee · Oct 2</small></span></div>
+<p>Missing prior authorization. Appeal drafted.</p>
+<div class="cl-track denied"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></div>
+<div class="cl-foot"><span class="cl-st"><i class="red"></i>Denied</span><span class="cl-amt">$612.00</span></div></div>
+
+<div class="app-card"><div class="ac-top"><span class="ac-av">MG</span><span class="ac-t"><b>Maria Gonzalez</b><small>Office visit · Oct 14</small></span></div>
+<p>Note signed. Althais is coding the visit.</p>
+<div class="cl-track "><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div>
+<div class="cl-foot"><span class="cl-st"><i class=""></i>Coding</span><span class="cl-amt">$165.00</span></div></div>
+
+<div class="app-card"></div><div class="app-card"></div><div class="app-card"></div>
 </div>
-<div style="display:flex; gap:28px; border-bottom:1px solid rgba(20,20,20,.1); font-size:15.5px; color:#5B574E">
-<span style="padding:8px 2px; margin-bottom:-1px; border-bottom:2px solid #141414; color:#141414; font-weight:500">All</span>
-<span style="padding:8px 2px">Pending</span>
-<span style="padding:8px 2px">Paid</span>
-<span style="padding:8px 2px">Denied</span>
-</div>
-<div style="display:flex; gap:14px">
-<div style="flex:1; min-width:0; padding:16px; display:flex; flex-direction:column; gap:12px; background:#FFFDF8; border:1px solid rgba(20,20,20,.1); border-radius:0">
-<div style="display:flex; align-items:center; gap:12px"><span style="flex:0 0 40px; height:40px; border-radius:0; background:#E6DCC8; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:500">MR</span><span style="flex:1; min-width:0; display:flex; flex-direction:column"><span style="font-size:16px; font-weight:500">Acute bronchitis</span><span style="font-size:13px; color:#5B574E">Submitted Nov 30</span></span></div>
-<span style="font-size:14px; line-height:1.4; color:#4A463E">Accepted by payer</span>
-<span style="display:flex; flex-wrap:wrap; gap:6px; font-size:12.5px; font-weight:500"><span style="padding:3px 8px; border-radius:0; background:#BCD0CB">J20.9</span><span style="padding:3px 8px; border-radius:0; background:#BCD0CB">99213</span><span style="padding:3px 8px; border-radius:0; background:#BCD0CB">94640</span></span>
-</div>
-<div style="flex:1; min-width:0; padding:16px; display:flex; flex-direction:column; gap:12px; background:#FFFDF8; border:1px solid rgba(20,20,20,.1); border-radius:0">
-<div style="display:flex; align-items:center; gap:12px"><span style="flex:0 0 40px; height:40px; border-radius:0; background:#E6DCC8; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:500">AK</span><span style="flex:1; min-width:0; display:flex; flex-direction:column"><span style="font-size:16px; font-weight:500">Annual wellness visit</span><span style="font-size:13px; color:#5B574E">Submitted Nov 27</span></span></div>
-<span style="font-size:14px; line-height:1.4; color:#4A463E">Paid in full</span>
-<span style="display:flex; flex-wrap:wrap; gap:6px; font-size:12.5px; font-weight:500"><span style="padding:3px 8px; border-radius:0; background:#BCD0CB">Z00.00</span><span style="padding:3px 8px; border-radius:0; background:#BCD0CB">99385</span></span>
-</div>
-<div style="flex:1; min-width:0; padding:16px; display:flex; flex-direction:column; gap:12px; background:#FFFDF8; border:1px solid rgba(20,20,20,.1); border-radius:0">
-<div style="display:flex; align-items:center; gap:12px"><span style="flex:0 0 40px; height:40px; border-radius:0; background:#E6DCC8; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:500">DL</span><span style="flex:1; min-width:0; display:flex; flex-direction:column"><span style="font-size:16px; font-weight:500">Low back pain follow-up</span><span style="font-size:13px; color:#5B574E">Submitted Nov 24</span></span></div>
-<span style="font-size:14px; line-height:1.4; color:#4A463E">Awaiting payer response</span>
-<span style="display:flex; flex-wrap:wrap; gap:6px; font-size:12.5px; font-weight:500"><span style="padding:3px 8px; border-radius:0; background:#BCD0CB">M54.50</span><span style="padding:3px 8px; border-radius:0; background:#BCD0CB">99214</span></span>
-</div>
-</div>
-</div>
-</div>
+</main>
 </div>
 </div>
 </section>
 
-<section data-ref="trusted" aria-label="Customers" style="padding:64px 32px 8px; text-align:center">
-<p style="margin:0; font-size:16px; font-weight:500; color:var(--body)">Trusted by industry leaders</p>
-<div class="marquee" style="max-width:1100px; margin:28px auto 0">
-<div class="marquee-track">
-<span style="flex:0 0 auto; padding:0 48px; display:flex; align-items:center"><img src="/static/landing/img/logo-tarin.png" alt="Tarin Health" style="height:52px; width:auto; display:block; filter:brightness(0); opacity:.88" class="logo"></span>
-<span style="flex:0 0 auto; padding:0 48px; display:flex; align-items:center"><img src="/static/landing/img/logo-hamilton.png" alt="Hamilton HealthBox" style="height:46px; width:auto; display:block; filter:brightness(0); opacity:.88" class="logo"></span>
-<span style="flex:0 0 auto; padding:0 48px; display:flex; align-items:center"><img src="/static/landing/img/logo-ward.png" alt="Ward Memorial Hospital" style="height:44px; width:auto; display:block; filter:brightness(0); opacity:.88" class="logo"></span>
-<span style="flex:0 0 auto; padding:0 48px; display:flex; align-items:center"><img src="/static/landing/img/logo-tarin.png" alt="" style="height:52px; width:auto; display:block; filter:brightness(0); opacity:.88" class="logo"></span>
-<span style="flex:0 0 auto; padding:0 48px; display:flex; align-items:center"><img src="/static/landing/img/logo-hamilton.png" alt="" style="height:46px; width:auto; display:block; filter:brightness(0); opacity:.88" class="logo"></span>
-<span style="flex:0 0 auto; padding:0 48px; display:flex; align-items:center"><img src="/static/landing/img/logo-ward.png" alt="" style="height:44px; width:auto; display:block; filter:brightness(0); opacity:.88" class="logo"></span>
-<span style="flex:0 0 auto; padding:0 48px; display:flex; align-items:center"><img src="/static/landing/img/logo-tarin.png" alt="" style="height:52px; width:auto; display:block; filter:brightness(0); opacity:.88" class="logo"></span>
-<span style="flex:0 0 auto; padding:0 48px; display:flex; align-items:center"><img src="/static/landing/img/logo-hamilton.png" alt="" style="height:46px; width:auto; display:block; filter:brightness(0); opacity:.88" class="logo"></span>
-<span style="flex:0 0 auto; padding:0 48px; display:flex; align-items:center"><img src="/static/landing/img/logo-ward.png" alt="" style="height:44px; width:auto; display:block; filter:brightness(0); opacity:.88" class="logo"></span>
-<span style="flex:0 0 auto; padding:0 48px; display:flex; align-items:center"><img src="/static/landing/img/logo-tarin.png" alt="" style="height:52px; width:auto; display:block; filter:brightness(0); opacity:.88" class="logo"></span>
-<span style="flex:0 0 auto; padding:0 48px; display:flex; align-items:center"><img src="/static/landing/img/logo-hamilton.png" alt="" style="height:46px; width:auto; display:block; filter:brightness(0); opacity:.88" class="logo"></span>
-<span style="flex:0 0 auto; padding:0 48px; display:flex; align-items:center"><img src="/static/landing/img/logo-ward.png" alt="" style="height:44px; width:auto; display:block; filter:brightness(0); opacity:.88" class="logo"></span>
-</div>
-</div>
+<section data-ref="trusted" aria-label="Customers" style="padding:120px 32px 96px; text-align:center">
+<p style="margin:0; font-size:17px; font-weight:400; color:var(--ink)">Trusted by industry leaders and the care teams behind them</p>
+<div class="logo-run"><div class="logo-track"><img src="/static/landing/img/logo-tarin.svg" alt="Tarin Health" style="height:48px"><img src="/static/landing/img/logo-hamilton.svg" alt="Hamilton HealthBox" style="height:41px"><img src="/static/landing/img/logo-ward.svg" alt="Ward Memorial Hospital" style="height:41px"><img src="/static/landing/img/logo-permian.svg" alt="Permian Regional Medical Center" style="height:41px"><img src="/static/landing/img/logo-tarin.svg" alt="" style="height:48px"><img src="/static/landing/img/logo-hamilton.svg" alt="" style="height:41px"><img src="/static/landing/img/logo-ward.svg" alt="" style="height:41px"><img src="/static/landing/img/logo-permian.svg" alt="" style="height:41px"><img src="/static/landing/img/logo-tarin.svg" alt="" style="height:48px"><img src="/static/landing/img/logo-hamilton.svg" alt="" style="height:41px"><img src="/static/landing/img/logo-ward.svg" alt="" style="height:41px"><img src="/static/landing/img/logo-permian.svg" alt="" style="height:41px"><img src="/static/landing/img/logo-tarin.svg" alt="" style="height:48px"><img src="/static/landing/img/logo-hamilton.svg" alt="" style="height:41px"><img src="/static/landing/img/logo-ward.svg" alt="" style="height:41px"><img src="/static/landing/img/logo-permian.svg" alt="" style="height:41px"></div></div>
 </section>
 
-<section id="products" style="padding:128px 32px 40px">
-<h2 style="margin:0; text-align:center; font-weight:400; font-size:clamp(40px, 4.4vw, 62px); line-height:1.05; letter-spacing:-.03em">One platform, start to finish.</h2>
-<div id="getting-started" style="margin-top:56px; scroll-margin-top:24px; display:flex; flex-direction:column; gap:40px">
-
-<article data-ref="card0" style="position:sticky; top:24px; height:640px; overflow:hidden; border-radius:16px; transform-origin:50% 0; transition:none; background:#0B1316; color:#F2EDE3">
-<img src="/static/landing/img/card-glass.jpg" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block">
-<div class="cardtext" style="position:absolute; left:64px; top:0; bottom:0; width:min(440px, 36%); display:flex; flex-direction:column; justify-content:center">
-<span style="font-size:13px; font-weight:500; letter-spacing:.18em; text-transform:uppercase; color:#C9D9DA">Our platform</span>
-<h3 style="margin:18px 0 0; font-weight:400; font-size:clamp(34px, 3.6vw, 52px); line-height:1.05; letter-spacing:-.025em; color:#F7F2E8">Clean claims, paid the first time.</h3>
-<p style="margin:18px 0 0; font-size:17.5px; line-height:1.55; color:#D8D2C7">AI coding and pre-submission claim checks that run inside the EMR your clinic already uses.</p>
-<a href="/how-it-works" style="margin-top:28px; align-self:flex-start; display:inline-flex; align-items:center; min-height:52px; box-sizing:border-box; padding:0 26px; border-radius:999px; background:#F7F2E8; color:#141414; font-size:16px; font-weight:500">Explore the platform</a>
+<section aria-label="Built for clinics" class="split clinics" style="position:relative; display:grid; grid-template-columns:1fr 1fr; min-height:560px; color:#FFFFFF; background:#000">
+<div style="position:relative; overflow:hidden; background:#02070b">
+<img src="/static/landing/img/hero-art.jpg" alt="" class="clinics-drift" style="position:absolute; inset:-4%; width:108%; height:108%; object-fit:cover; object-position:30% 50%; display:block; filter:brightness(.85) contrast(1.08) saturate(.9)">
+<div aria-hidden="true" style="position:absolute; inset:0; background:linear-gradient(90deg, rgba(2,7,11,.82) 0%, rgba(2,7,11,.55) 42%, rgba(2,7,11,.05) 85%), linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,.65) 100%)"></div>
+<div aria-hidden="true" style="position:absolute; inset:0; background-image:linear-gradient(rgba(255,255,255,.16) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.16) 1px, transparent 1px); background-size:113px 113px; background-position:43px 18px; -webkit-mask-image:linear-gradient(180deg, #000 0%, rgba(0,0,0,.55) 100%); mask-image:linear-gradient(180deg, #000 0%, rgba(0,0,0,.55) 100%)"></div>
+<div style="position:absolute; left:48px; right:48px; bottom:64px">
+<span style="font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:14px; letter-spacing:.04em; text-transform:uppercase; color:#FFFFFF">Built for clinics</span>
+<h2 style="margin:18px 0 0; font-weight:400; font-size:clamp(40px, 4.4vw, 66px); line-height:1.02; letter-spacing:-.025em; color:#FFFFFF">AI for every<br>clinic</h2>
+<p style="margin:22px 0 0; max-width:480px; font-size:17px; line-height:1.45; text-wrap:balance; color:#FFFFFF">Your patients. Your focus. Althais handles the coding, checks and claims, so your team spends its time on care instead of paperwork.</p>
+<a href="/how-it-works" style="margin-top:28px; display:inline-flex; align-items:center; min-height:52px; box-sizing:border-box; padding:0 26px; border-radius:999px; background:#FFFFFF; color:#141414; font-size:18px">Explore now</a>
 </div>
-
-<div class="proc" data-ref="proc" style="--t:13.6; position:absolute; right:56px; top:96px; width:min(540px, 44%); height:448px; box-sizing:border-box; padding:22px; display:flex; flex-direction:column; gap:16px; background:#1B1F24; border:1px solid rgba(242,237,227,.12); color:#F2EDE3; box-shadow:0 40px 80px -30px rgba(0,0,0,.65)">
-<div style="display:flex; justify-content:space-between; align-items:center; gap:12px"><span style="display:flex; align-items:center; gap:10px; font-size:14px; font-weight:500"><img src="/static/landing/img/althais-mark-cream.png" alt="" style="width:20px; height:20px; display:block">Visit · Established patient</span><span style="font-size:12.5px; color:#ABA59B">9:40 AM</span></div>
-<div style="display:flex; gap:8px">
-<div style="flex:1; display:flex; flex-direction:column; gap:7px"><span style="position:relative; height:3px; overflow:hidden; background:rgba(242,237,227,.15)"><span style="position:absolute; inset:0; background:#8DB9C0; transform-origin:0 50%; transform:scaleX(clamp(0, calc(var(--t) / 5), 1))"></span></span><span style="font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#ABA59B">Codes</span></div>
-<div style="flex:1; display:flex; flex-direction:column; gap:7px"><span style="position:relative; height:3px; overflow:hidden; background:rgba(242,237,227,.15)"><span style="position:absolute; inset:0; background:#8DB9C0; transform-origin:0 50%; transform:scaleX(clamp(0, calc((var(--t) - 5) / 5), 1))"></span></span><span style="font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#ABA59B">Checks</span></div>
-<div style="flex:1; display:flex; flex-direction:column; gap:7px"><span style="position:relative; height:3px; overflow:hidden; background:rgba(242,237,227,.15)"><span style="position:absolute; inset:0; background:#8DB9C0; transform-origin:0 50%; transform:scaleX(clamp(0, calc((var(--t) - 10) / 5), 1))"></span></span><span style="font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#ABA59B">Claim</span></div>
 </div>
-<div style="position:relative; flex:1">
-
-<div style="position:absolute; inset:0; display:flex; flex-direction:column; gap:10px; opacity:min(clamp(0, calc(var(--t) * 3), 1), clamp(0, calc((5 - var(--t)) * 3), 1))">
-<span style="font-size:19px">Suggesting ICD-10 and CPT codes</span>
-<div style="display:flex; align-items:center; gap:12px; padding:11px 12px; background:rgba(242,237,227,.06); opacity:clamp(0, calc((var(--t) - 0.5) * 4), 1); transform:translateY(clamp(0px, calc((0.75 - var(--t)) * 32px), 8px))"><span style="padding:4px 8px; background:#F2EDE3; color:#141414; font-size:13px; font-weight:500">J20.9</span><span style="flex:1; font-size:14.5px">Acute bronchitis, unspecified</span><span style="font-size:12.5px; font-weight:500; color:#8DB9C0">High</span></div>
-<div style="display:flex; align-items:center; gap:12px; padding:11px 12px; background:rgba(242,237,227,.06); opacity:clamp(0, calc((var(--t) - 1.2) * 4), 1); transform:translateY(clamp(0px, calc((1.45 - var(--t)) * 32px), 8px))"><span style="padding:4px 8px; background:#F2EDE3; color:#141414; font-size:13px; font-weight:500">99213</span><span style="flex:1; font-size:14.5px">Office visit, established</span><span style="font-size:12.5px; font-weight:500; color:#8DB9C0">High</span></div>
-<div style="display:flex; align-items:center; gap:12px; padding:11px 12px; background:rgba(242,237,227,.06); opacity:clamp(0, calc((var(--t) - 1.9) * 4), 1); transform:translateY(clamp(0px, calc((2.15 - var(--t)) * 32px), 8px))"><span style="padding:4px 8px; background:#F2EDE3; color:#141414; font-size:13px; font-weight:500">94640</span><span style="flex:1; font-size:14.5px">Nebulizer treatment</span><span style="padding:2px 8px; background:#EACDB2; color:#141414; font-size:12px; font-weight:500">Review</span></div>
-<span style="font-size:13.5px; color:#ABA59B; opacity:clamp(0, calc((var(--t) - 2.8) * 4), 1)">Each code links to the documentation behind it.</span>
+<div style="position:relative; overflow:hidden; background:#02070b">
+<canvas data-ref="flow" aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; display:block"></canvas>
+<div aria-hidden="true" style="position:absolute; inset:0; background:radial-gradient(120% 100% at 55% 45%, rgba(0,0,0,0) 50%, rgba(0,0,0,.55) 100%), linear-gradient(90deg, rgba(2,7,11,.6) 0%, rgba(2,7,11,0) 18%)"></div>
 </div>
+<div aria-hidden="true" style="position:absolute; inset:0; pointer-events:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E"); background-size:200px 200px; opacity:.13; mix-blend-mode:overlay"></div>
+</section>
 
-<div style="position:absolute; inset:0; display:flex; flex-direction:column; gap:4px; opacity:min(clamp(0, calc((var(--t) - 5) * 3), 1), clamp(0, calc((10 - var(--t)) * 3), 1))">
-<span style="margin-bottom:8px; font-size:19px">Checking CMS edits</span>
-<div style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid rgba(242,237,227,.1); font-size:14.5px; opacity:clamp(0, calc((var(--t) - 5.5) * 4), 1)"><span>NCCI procedure-to-procedure edits</span><span style="display:inline-flex; align-items:center; gap:6px; color:#8DB9C0; font-weight:500"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>Passed</span></div>
-<div style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid rgba(242,237,227,.1); font-size:14.5px; opacity:clamp(0, calc((var(--t) - 6.3) * 4), 1)"><span>Medically unlikely edits</span><span style="display:inline-flex; align-items:center; gap:6px; color:#8DB9C0; font-weight:500"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>Passed</span></div>
-<div style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid rgba(242,237,227,.1); font-size:14.5px; opacity:clamp(0, calc((var(--t) - 7.1) * 4), 1)"><span>Documentation linked</span><span style="display:inline-flex; align-items:center; gap:6px; color:#8DB9C0; font-weight:500"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>Yes</span></div>
+<section id="products" style="padding:168px 40px 180px; background:#EEECE7; scroll-margin-top:72px">
+<h2 style="margin:0; text-align:center; font-family:Jost, system-ui, sans-serif; font-weight:400; font-size:clamp(32px, 3vw, 46px); line-height:1.1; letter-spacing:-.02em">Purpose-built AI for healthcare</h2>
+<div id="getting-started" style="margin-top:48px; scroll-margin-top:24px; display:flex; flex-direction:column; gap:0">
+
+<article data-ref="card0" style="--t:13.6; position:sticky; top:76px; height:600px; overflow:hidden; border-radius:24px; transform-origin:50% 0; transition:none; background:#0B1316; color:#FFFFFF">
+<img src="/static/landing/img/card-lumen.svg" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block">
+<div class="cardtext" style="position:absolute; left:64px; top:0; bottom:0; width:min(480px, 38%); display:flex; flex-direction:column; justify-content:center">
+<span class="cardlabel" style="position:relative; z-index:1; will-change:transform; transition:transform .12s linear; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:14px; font-weight:400; letter-spacing:.04em; text-transform:uppercase; color:#FFFFFF">Our platform</span>
+<h3 style="width:min(760px, 56vw); margin:18px 0 0; font-weight:400; font-size:clamp(32px, 3.2vw, 48px); line-height:1.15; letter-spacing:-.02em; color:#FFFFFF">Althais: Healthcare AI Without Compromises</h3>
+<p style="margin:18px 0 0; font-size:15px; line-height:1.45; color:#FFFFFF">A fully ownable agentic platform built to bring accuracy, compliance, and control to your revenue cycle.</p>
+<a href="/how-it-works" style="margin-top:28px; align-self:flex-start; display:inline-flex; align-items:center; min-height:52px; box-sizing:border-box; padding:0 26px; border-radius:999px; background:#FFFFFF; color:#141414; font-size:18px; font-weight:400">Explore Althais</a>
 </div>
 
-<div style="position:absolute; inset:0; display:flex; flex-direction:column; gap:12px; opacity:min(clamp(0, calc((var(--t) - 10) * 3), 1), clamp(0, calc((15 - var(--t)) * 3), 1))">
-<span style="font-size:19px">Claim ready for review</span>
-<div style="display:flex; flex-direction:column; gap:10px; padding:16px; background:rgba(242,237,227,.06); font-size:14.5px; opacity:clamp(0, calc((var(--t) - 10.5) * 4), 1); transform:translateY(clamp(0px, calc((10.75 - var(--t)) * 32px), 8px))">
-<div style="display:flex; justify-content:space-between"><span style="color:#ABA59B">Patient</span><span>MR · Established</span></div>
-<div style="display:flex; justify-content:space-between"><span style="color:#ABA59B">Codes</span><span>J20.9 · 99213 · 94640</span></div>
-<div style="display:flex; justify-content:space-between"><span style="color:#ABA59B">CMS edits</span><span style="color:#8DB9C0">All passed</span></div>
+<div class="proc win clean" data-ref="proc" style="right:24px; top:50%; transform:translateY(-50%); width:min(560px, 45%); height:410px">
+<div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="win-title"><img src="/static/landing/img/althais-mark-cream.png" alt="">Visit review</span><span class="live"><b></b>Live</span></div>
+<div class="win-body">
+<div class="pt"><span class="av">JM</span><span class="pt-main"><span class="pt-name">J. Morales · 54</span><span class="pt-sub">Established patient · Commercial PPO</span></span><span class="pt-time">9:40 AM</span></div>
+<div class="steps">
+<div class="step"><span class="bar"><i style="transform:scaleX(clamp(0, calc(var(--t) / 5), 1))"></i></span><span class="lbl">Codes</span></div>
+<div class="step"><span class="bar"><i style="transform:scaleX(clamp(0, calc((var(--t) - 5) / 5), 1))"></i></span><span class="lbl">Checks</span></div>
+<div class="step"><span class="bar"><i style="transform:scaleX(clamp(0, calc((var(--t) - 10) / 5), 1))"></i></span><span class="lbl">Claim</span></div>
 </div>
-<span style="display:flex; align-items:center; justify-content:center; min-height:46px; background:#F2EDE3; color:#141414; font-size:15px; font-weight:500; opacity:clamp(0, calc((var(--t) - 11.4) * 4), 1)">Send for team approval</span>
+<div class="stage-wrap">
+
+<div class="stage" style="opacity:min(clamp(0, calc(var(--t) * 3), 1), clamp(0, calc((5 - var(--t)) * 3), 1))">
+<span class="stage-h">Suggested codes</span>
+<div class="row" style="opacity:clamp(0, calc((var(--t) - 0.5) * 4), 1)"><span class="code">J20.9</span><span class="desc">Acute bronchitis, unspecified<small>Linked to note · line 4</small></span><span class="conf"><span class="meter"><i style="width:96%"></i></span>96%</span></div>
+<div class="row" style="opacity:clamp(0, calc((var(--t) - 1.2) * 4), 1)"><span class="code">99213</span><span class="desc">Office visit, established, low MDM<small>Linked to note · assessment</small></span><span class="conf"><span class="meter"><i style="width:92%"></i></span>92%</span></div>
+<div class="row" style="opacity:clamp(0, calc((var(--t) - 1.9) * 4), 1)"><span class="code">94640</span><span class="desc">Nebulizer treatment<small>Needs dose documented</small></span><span class="pill warn">Review</span></div>
+</div>
+
+<div class="stage" style="opacity:min(clamp(0, calc((var(--t) - 5) * 3), 1), clamp(0, calc((10 - var(--t)) * 3), 1))">
+<span class="stage-h">CMS edit checks</span>
+<div class="chk" style="opacity:clamp(0, calc((var(--t) - 5.5) * 4), 1)"><span class="ok"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></span><span class="desc">NCCI procedure-to-procedure<small>3 code pairs checked · 0 conflicts</small></span><span class="pill ok">Passed</span></div>
+<div class="chk" style="opacity:clamp(0, calc((var(--t) - 6.3) * 4), 1)"><span class="ok"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></span><span class="desc">Medically unlikely edits<small>Units within MUE limits</small></span><span class="pill ok">Passed</span></div>
+<div class="chk" style="opacity:clamp(0, calc((var(--t) - 7.1) * 4), 1)"><span class="ok"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></span><span class="desc">Diagnosis supports procedure<small>J20.9 → 99213, 94640</small></span><span class="pill ok">Passed</span></div>
+<div class="chk" style="opacity:clamp(0, calc((var(--t) - 7.9) * 4), 1)"><span class="ok"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></span><span class="desc">Modifier 25 applied<small>Separate E/M on same day</small></span><span class="pill ok">Added</span></div>
+</div>
+
+<div class="stage" style="opacity:min(clamp(0, calc((var(--t) - 10) * 3), 1), clamp(0, calc((15 - var(--t)) * 3), 1))">
+<span class="stage-h">Claim ready for review</span>
+<div class="sum" style="opacity:clamp(0, calc((var(--t) - 10.5) * 4), 1)">
+<div class="li"><span class="code">99213-25</span><span>Office visit</span><span class="amt">$128.00</span></div>
+<div class="li"><span class="code">94640</span><span>Nebulizer treatment</span><span class="amt">$42.00</span></div>
+<div class="li tot"><span>Total charge</span><span class="amt">$170.00</span></div>
+</div>
+<div class="send" style="opacity:clamp(0, calc((var(--t) - 11.4) * 4), 1)"><span>Send for team approval</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
 </div>
 
 </div>
 </div>
+</div>
 
-<span class="proc" aria-hidden="true" style="position:absolute; right:32px; top:520px; padding:9px 14px; background:#F7F2E8; color:#141414; font-size:15px; font-weight:500; box-shadow:0 12px 30px -12px rgba(0,0,0,.5); opacity:min(clamp(0, calc((var(--t) - 3.6) * 4), 1), clamp(0, calc((5 - var(--t)) * 4), 1))">3 codes suggested</span>
-<span class="proc" aria-hidden="true" style="position:absolute; right:calc(min(540px, 44%) + 20px); top:220px; padding:9px 14px; background:#F7F2E8; color:#141414; font-size:15px; font-weight:500; box-shadow:0 12px 30px -12px rgba(0,0,0,.5); opacity:min(clamp(0, calc((var(--t) - 8.4) * 4), 1), clamp(0, calc((10 - var(--t)) * 4), 1))">NCCI edits passed</span>
-<span class="proc" aria-hidden="true" style="position:absolute; right:32px; top:72px; padding:9px 14px; background:#F7F2E8; color:#141414; font-size:15px; font-weight:500; box-shadow:0 12px 30px -12px rgba(0,0,0,.5); opacity:min(clamp(0, calc((var(--t) - 13.4) * 4), 1), clamp(0, calc((15 - var(--t)) * 4), 1))">Claim ready</span>
+<span class="stat-chip" aria-hidden="true">98% first-pass rate</span>
 </article>
 
-<article data-ref="card1" style="position:sticky; top:76px; height:640px; overflow:hidden; border-radius:16px; transform-origin:50% 0; transition:none; background:#050607; color:#F2EDE3">
-<img src="/static/landing/img/card-particles.jpg" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block">
+<article data-ref="card1" style="margin-top:-24px; position:sticky; top:132px; height:600px; overflow:hidden; border-radius:24px; transform-origin:50% 0; transition:none; background:#050607; color:#FFFFFF">
+<img src="/static/landing/img/card-sphere-bg.svg" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block">
+<canvas data-ref="globe" aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; display:block"></canvas>
 <div class="cardtext" style="position:absolute; left:64px; top:0; bottom:0; width:min(520px, 44%); display:flex; flex-direction:column; justify-content:center">
-<span style="font-size:13px; font-weight:500; letter-spacing:.18em; text-transform:uppercase; color:#C9D9DA">Althais models</span>
-<h3 style="margin:18px 0 0; font-weight:400; font-size:clamp(34px, 3.6vw, 52px); line-height:1.05; letter-spacing:-.025em; color:#F7F2E8">AI that thinks like your best biller.</h3>
-<p style="margin:18px 0 0; font-size:17.5px; line-height:1.55; color:#D8D2C7">Purpose-built models that code every visit accurately, flag overcoding and undercoding, and catch errors before submission. They run privately on our servers, so patient data never goes to a third-party AI company.</p>
-<a href="/platform/medical-coding" style="margin-top:28px; align-self:flex-start; display:inline-flex; align-items:center; min-height:52px; box-sizing:border-box; padding:0 26px; border-radius:999px; background:#F7F2E8; color:#141414; font-size:16px; font-weight:500">Explore models</a>
+<span class="cardlabel" style="position:relative; z-index:1; will-change:transform; transition:transform .12s linear; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:14px; font-weight:400; letter-spacing:.04em; text-transform:uppercase; color:#FFFFFF">Althais models</span>
+<h3 style="margin:18px 0 0; font-weight:400; font-size:clamp(32px, 3.2vw, 48px); line-height:1.15; letter-spacing:-.02em; color:#FFFFFF">AI that thinks like your best biller.</h3>
+<p style="margin:18px 0 0; font-size:15px; line-height:1.45; text-wrap:balance; color:#FFFFFF">Purpose-built models for coding, audit, and claim review, run privately so patient data never leaves your control.</p>
+<a href="/platform/medical-coding" style="margin-top:28px; align-self:flex-start; display:inline-flex; align-items:center; min-height:52px; box-sizing:border-box; padding:0 26px; border-radius:999px; background:#FFFFFF; color:#141414; font-size:18px; font-weight:400">Explore models</a>
+</div>
+<div class="proc win glass" style="right:64px; top:50%; transform:translateY(-50%); width:min(500px, 42%)">
+<div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="win-title"><img src="/static/landing/img/althais-mark-cream.png" alt="">Coding review</span><span class="lock"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Private</span></div>
+<div class="win-body">
+<span class="stage-h">Visit note</span>
+<p class="note">Patient reports <mark class="m1">productive cough for 6 days</mark> with low-grade fever. <mark class="m1">Wheezing on exam</mark>, lungs otherwise clear. <mark class="m2">Nebulizer treatment given in office</mark>, symptoms improved. <mark class="m3">Low-complexity decision making.</mark></p>
+<div class="tags"><span class="t1">J20.9</span><span class="t2">94640</span><span class="t3">99213</span></div>
+<span class="stage-h" style="margin-top:6px">Visit level</span>
+<div class="em"><span>99212</span><span class="on">99213</span><span>99214</span><span>99215</span></div>
+<div class="stats">
+<div><small>Overcoding risk</small><b>Low</b></div>
+<div><small>Undercoding risk</small><b>None</b></div>
+<div><small>Confidence</small><b>94%</b></div>
+</div>
+</div>
 </div>
 </article>
 
-<article data-ref="card2" style="position:sticky; top:128px; height:640px; overflow:hidden; border-radius:16px; transform-origin:50% 0; transition:none; background:#EFEAE0; color:#141414">
-<img src="/static/landing/img/card-silk.jpg" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block">
+<article data-ref="card2" style="margin-top:-24px; position:sticky; top:188px; height:600px; overflow:hidden; border-radius:24px; transform-origin:50% 0; transition:none; background:#F3F3F1; color:#141414">
+<img src="/static/landing/img/card-silk-white.jpg" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block">
 <div class="cardtext" style="position:absolute; left:64px; top:0; bottom:0; width:min(520px, 44%); display:flex; flex-direction:column; justify-content:center">
-<span style="font-size:13px; font-weight:500; letter-spacing:.18em; text-transform:uppercase; color:#4A463E">Data vault</span>
-<h3 style="margin:18px 0 0; font-weight:400; font-size:clamp(34px, 3.6vw, 52px); line-height:1.05; letter-spacing:-.025em; color:#141414">Every claim makes the next one smarter.</h3>
-<p style="margin:18px 0 0; font-size:17.5px; line-height:1.55; color:#3A3833">Each claim's outcome feeds back into Althais. Every payment, denial and appeal teaches us how each payer actually pays, so the next claim goes out cleaner.</p>
-<a class="ink" href="/platform/claims-insurance" style="margin-top:28px; align-self:flex-start; display:inline-flex; align-items:center; min-height:52px; box-sizing:border-box; padding:0 26px; border-radius:999px; background:#141414; color:#F7F2E8; font-size:16px; font-weight:500">Learn more</a>
+<span class="cardlabel" style="position:relative; z-index:1; will-change:transform; transition:transform .12s linear; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:14px; font-weight:400; letter-spacing:.04em; text-transform:uppercase; color:#4A463E">Data vault</span>
+<h3 style="margin:18px 0 0; font-weight:400; font-size:clamp(32px, 3.2vw, 48px); line-height:1.15; letter-spacing:-.02em; color:#141414">Self-improving claim intelligence</h3>
+<p style="margin:18px 0 0; font-size:15px; line-height:1.45; text-wrap:balance; color:#3A3833">Data Vault turns your claim history into payer‑specific intelligence, without your data ever leaving it.</p>
+<a class="ink" href="/platform/claims-insurance" style="margin-top:28px; align-self:flex-start; display:inline-flex; align-items:center; min-height:52px; box-sizing:border-box; padding:0 26px; border-radius:999px; background:#141414; color:#FFFFFF; font-size:18px; font-weight:400">Learn more</a>
 </div>
-<div class="proc" style="position:absolute; right:72px; top:50%; transform:translateY(-50%); width:min(440px, 36%); box-sizing:border-box; padding:22px; display:flex; flex-direction:column; gap:10px; background:#1B1F24; color:#F2EDE3; box-shadow:0 40px 80px -30px rgba(20,20,20,.55)">
-<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px"><span style="font-size:21px; font-weight:500">Claims</span><span style="display:inline-flex; align-items:center; gap:6px; padding:8px 12px; background:#0F1215; font-size:13.5px; font-weight:500"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New claim</span></div>
-<div style="display:flex; align-items:center; gap:12px; padding:12px; border:1px solid rgba(242,237,227,.1)"><span style="flex:0 0 34px; height:34px; display:flex; align-items:center; justify-content:center; border:1px solid rgba(141,185,192,.5); color:#8DB9C0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span style="flex:1; min-width:0; display:flex; flex-direction:column"><span style="font-size:15.5px">Acute bronchitis</span><span style="font-size:12.5px; color:#ABA59B">J20.9 · 99213</span></span><span style="padding:3px 9px; background:#8DB9C0; color:#10272B; font-size:12px; font-weight:600">Ready</span></div>
-<div style="display:flex; align-items:center; gap:12px; padding:12px; border:1px solid rgba(242,237,227,.1)"><span style="flex:0 0 34px; height:34px; display:flex; align-items:center; justify-content:center; border:1px solid rgba(141,185,192,.5); color:#8DB9C0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span style="flex:1; min-width:0; display:flex; flex-direction:column"><span style="font-size:15.5px">Annual wellness visit</span><span style="font-size:12.5px; color:#ABA59B">Z00.00 · 99385</span></span><span style="padding:3px 9px; background:#8DB9C0; color:#10272B; font-size:12px; font-weight:600">Ready</span></div>
-<div style="display:flex; align-items:center; gap:12px; padding:12px; border:1px solid rgba(242,237,227,.1)"><span style="flex:0 0 34px; height:34px; display:flex; align-items:center; justify-content:center; border:1px solid rgba(234,205,178,.5); color:#EACDB2"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span><span style="flex:1; min-width:0; display:flex; flex-direction:column"><span style="font-size:15.5px">Low back pain follow-up</span><span style="font-size:12.5px; color:#ABA59B">M54.50 · 99214</span></span><span style="padding:3px 9px; background:#EACDB2; color:#141414; font-size:12px; font-weight:600">Review</span></div>
+<div class="proc win vault" style="right:72px; top:50%; transform:translateY(-50%); width:min(480px, 40%)">
+<div class="vault-h"><span>Payer playbooks</span><span class="nb"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add payer</span></div>
+<div class="vrow"><span class="shield"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><span class="vmain"><b>Medicare Part B</b><small>2,418 claims · 98.1% first pass</small></span><svg class="spark" width="64" height="24" viewBox="0 0 64 24" fill="none"><path d="M1 18 L10 16 L19 17 L28 12 L37 13 L46 8 L55 7 L63 4" stroke="#7FD49A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="pill ok">Ready</span></div>
+<div class="vrow"><span class="shield"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><span class="vmain"><b>Commercial PPO</b><small>1,284 claims · 96.7% first pass</small></span><svg class="spark" width="64" height="24" viewBox="0 0 64 24" fill="none"><path d="M1 20 L10 18 L19 14 L28 15 L37 11 L46 12 L55 7 L63 6" stroke="#7FD49A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="pill ok">Ready</span></div>
+<div class="vrow"><span class="shield amber"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="vmain"><b>Medicaid managed care</b><small>312 claims · new denial rule</small></span><svg class="spark" width="64" height="24" viewBox="0 0 64 24" fill="none"><path d="M1 12 L10 14 L19 11 L28 16 L37 13 L46 15 L55 10 L63 9" stroke="#E8B86A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="pill warn">Learning</span></div>
+<div class="vfoot"><b></b>Updated from yesterday's remittances</div>
 </div>
 </article>
+<div aria-hidden="true" style="height:220px"></div>
 
 </div>
 </section>
 
-<div style="position:relative; isolation:isolate">
-<div class="glow" aria-hidden="true" style="position:absolute; inset:0; z-index:-1; background-image:linear-gradient(180deg, rgba(236,150,128,0) 0%, rgba(236,150,128,0) 22%, rgba(236,150,128,.2) 58%, rgba(236,150,128,.42) 100%), radial-gradient(900px 760px at 96% 12%, rgba(236,150,128,.3), rgba(236,150,128,0) 70%), radial-gradient(820px 720px at 0% 62%, rgba(236,150,128,.2), rgba(236,150,128,0) 72%), radial-gradient(900px 600px at 80% 96%, rgba(236,150,128,.22), rgba(236,150,128,0) 70%)"></div>
-<section id="stories" style="max-width:1280px; margin:0 auto; padding:140px 32px 0">
-<h2 style="margin:0; font-weight:400; font-size:clamp(40px, 4.4vw, 62px); line-height:1.05; letter-spacing:-.03em">Why care teams trust Althais.</h2>
-<div style="display:flex; flex-wrap:wrap; gap:24px; margin-top:40px">
-<div class="lift" style="flex:1 1 320px; display:flex; flex-direction:column; gap:16px; color:var(--ink)">
-<img src="/static/landing/img/reddy.jpg" alt="Dr. Anand Reddy" style="width:100%; aspect-ratio:4 / 5; object-fit:cover; object-position:50% 20%; display:block; border-radius:16px">
-<span style="font-family:Newsreader, 'Times New Roman', serif; font-size:22px; font-weight:400; line-height:1.3; letter-spacing:-.01em">“Every denied claim is money we earned but clinics like us never collect. Althais catches the errors before the claim is sent.”</span>
-<span style="font-size:15px; color:var(--soft)">Dr. Anand Reddy · Permian Regional Medical Center</span>
+<section id="industries" class="ind" aria-label="Care settings">
+<h2>Built for every care setting</h2>
+<div class="ind-grid">
+<div class="ind-panel" aria-hidden="true"><div class="ind-chat on" data-ind="practices">
+<div class="ind-head"><span>Ask Althea</span><span class="ind-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M13 3L5 13h6l-1 8 8-10h-6z"/></svg></span></div>
+<div class="ind-q"><span class="av u"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><p>Why was the claim for J. Morales denied, and what do we fix?</p></div>
+<div class="ind-a"><span class="av a"><img src="/static/landing/img/althais-mark-cream.png" alt=""></span><div><span class="ind-st">Response complete</span><p>Here's what happened with claim #48213 and how to fix it:</p><ul><li><b>Denial reason:</b> CO-97: the nebulizer treatment (94640) was bundled into the office visit (99213). <span class="src">CMS NCCI</span></li><li><b>What's missing:</b> The visit needs modifier 25 to show it was a separate, significant service. <span class="src">Payer policy</span></li><li><b>Fix:</b> Append 25 to 99213 and resubmit. The note already supports it, so no appeal is needed. <span class="src">Visit note</span></li></ul></div></div>
+<div class="ind-ask"><span>Ask Althea a question</span><span class="ind-ask-row"><span class="ind-ask-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg></span><span class="ind-send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 10l-4 4 4 4"/><path d="M5 14h11a3 3 0 0 0 3-3V5"/></svg></span></span></div>
+</div><div class="ind-chat" data-ind="hospitals" hidden>
+<div class="ind-head"><span>Ask Althea</span><span class="ind-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M13 3L5 13h6l-1 8 8-10h-6z"/></svg></span></div>
+<div class="ind-q"><span class="av u"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><p>Which payers changed their denial patterns this month?</p></div>
+<div class="ind-a"><span class="av a"><img src="/static/landing/img/althais-mark-cream.png" alt=""></span><div><span class="ind-st">Response complete</span><p>Two payers moved enough to act on:</p><ul><li><b>Medicaid managed care:</b> Denials for missing prior authorization on imaging rose from 3% to 9% of claims. <span class="src">Remittances</span></li><li><b>Commercial PPO:</b> Modifier 59 is now rejected on same-day therapy codes; 41 open claims are affected. <span class="src">Payer bulletin</span></li><li><b>Suggested next step:</b> Hold affected imaging orders for auth checks, and add modifier XU to the therapy claims. <span class="src">Playbook</span></li></ul></div></div>
+<div class="ind-ask"><span>Ask Althea a question</span><span class="ind-ask-row"><span class="ind-ask-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg></span><span class="ind-send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 10l-4 4 4 4"/><path d="M5 14h11a3 3 0 0 0 3-3V5"/></svg></span></span></div>
+</div><div class="ind-chat" data-ind="specialty" hidden>
+<div class="ind-head"><span>Ask Althea</span><span class="ind-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M13 3L5 13h6l-1 8 8-10h-6z"/></svg></span></div>
+<div class="ind-q"><span class="av u"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><p>Does this knee MRI need prior authorization under the patient's plan?</p></div>
+<div class="ind-a"><span class="av a"><img src="/static/landing/img/althais-mark-cream.png" alt=""></span><div><span class="ind-st">Response complete</span><p>Yes. Here's what the plan requires for 73721:</p><ul><li><b>Prior authorization:</b> Required for outpatient MRI of the lower extremity on this plan. <span class="src">Payer policy</span></li><li><b>Clinical criteria:</b> Six weeks of documented conservative treatment, or a red-flag finding. <span class="src">Medical policy</span></li><li><b>Documentation:</b> The note shows 4 weeks of physical therapy. Add the exam findings before submitting. <span class="src">Visit note</span></li></ul></div></div>
+<div class="ind-ask"><span>Ask Althea a question</span><span class="ind-ask-row"><span class="ind-ask-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg></span><span class="ind-send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 10l-4 4 4 4"/><path d="M5 14h11a3 3 0 0 0 3-3V5"/></svg></span></span></div>
+</div><div class="ind-chat" data-ind="rcm" hidden>
+<div class="ind-head"><span>Ask Althea</span><span class="ind-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M13 3L5 13h6l-1 8 8-10h-6z"/></svg></span></div>
+<div class="ind-q"><span class="av u"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><p>Summarize A/R over 90 days across my clients.</p></div>
+<div class="ind-a"><span class="av a"><img src="/static/landing/img/althais-mark-cream.png" alt=""></span><div><span class="ind-st">Response complete</span><p>$184,200 is over 90 days across 6 clients. Where to start:</p><ul><li><b>Largest balance:</b> Northside Family Medicine: $61,400, mostly Medicare Advantage timely-filing risk. <span class="src">A/R aging</span></li><li><b>Quickest wins:</b> $22,900 in denials with a ready appeal path; drafts are prepared. <span class="src">Denials</span></li><li><b>Write-off risk:</b> $9,800 is past most payers' filing limits. Review before end of month. <span class="src">Payer rules</span></li></ul></div></div>
+<div class="ind-ask"><span>Ask Althea a question</span><span class="ind-ask-row"><span class="ind-ask-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg></span><span class="ind-send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 10l-4 4 4 4"/><path d="M5 14h11a3 3 0 0 0 3-3V5"/></svg></span></span></div>
+</div></div>
+<div class="ind-list"><div class="ind-item on" data-ind="practices">
+<button type="button" class="ind-t" aria-expanded="true">Private practices</button>
+<div class="ind-body"><div>
+<p class="ind-d">Coding, claim checks and follow-up handled for lean teams that don't have a billing department.</p>
+<ul class="ind-checks"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Code every visit straight from the note</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Catch denials before claims go out</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Get paid faster with less admin</li></ul>
+<a class="ind-more" href="/solutions/private-practices">Learn more<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+</div></div>
+</div><div class="ind-item" data-ind="hospitals">
+<button type="button" class="ind-t" aria-expanded="false">Hospital systems</button>
+<div class="ind-body"><div>
+<p class="ind-d">One standard for coding and claim review across every department and facility, at any volume.</p>
+<ul class="ind-checks"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Scrub every claim against CMS edits</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Spot payer behavior changes early</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Work the highest-value denials first</li></ul>
+<a class="ind-more" href="/solutions/hospital-systems">Learn more<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+</div></div>
+</div><div class="ind-item" data-ind="specialty">
+<button type="button" class="ind-t" aria-expanded="false">Specialty clinics</button>
+<div class="ind-body"><div>
+<p class="ind-d">Payer rules for complex procedures, prior authorization and documentation, checked before the visit ends.</p>
+<ul class="ind-checks"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Confirm prior authorization up front</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Match documentation to procedure codes</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Reduce rework on high-cost claims</li></ul>
+<a class="ind-more" href="/solutions">Learn more<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+</div></div>
+</div><div class="ind-item" data-ind="rcm">
+<button type="button" class="ind-t" aria-expanded="false">Revenue cycle teams</button>
+<div class="ind-body"><div>
+<p class="ind-d">Every client, payer and open claim in one queue, with the work already sorted by what it's worth.</p>
+<ul class="ind-checks"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>See A/R across every client</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Draft appeals with the evidence attached</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Report recovered revenue automatically</li></ul>
+<a class="ind-more" href="/solutions/revenue-cycle-teams">Learn more<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+</div></div>
+</div><a class="ind-all" href="/solutions">See all solutions</a>
 </div>
-<div class="lift" style="flex:1 1 320px; display:flex; flex-direction:column; gap:16px; color:var(--ink)">
-<img src="/static/landing/img/tarin.jpg" alt="Dr. James Tarin" style="width:100%; aspect-ratio:4 / 5; object-fit:cover; object-position:50% 0%; display:block; border-radius:16px">
-<span style="font-family:Newsreader, 'Times New Roman', serif; font-size:22px; font-weight:400; line-height:1.3; letter-spacing:-.01em">“I’ve seen clinics get their revenue and time swallowed by miscoded claims denied by insurance. I was an early advisor to Althais to help clinics keep what they earned and catch those errors before claims go out.”</span>
-<span style="font-size:15px; color:var(--soft)">Dr. James Tarin · Tarin Health</span>
 </div>
-<div class="lift" style="flex:1 1 320px; display:flex; flex-direction:column; gap:16px; color:var(--ink)">
-<img src="/static/landing/img/gupta.jpg" alt="Dr. Ashish Gupta" style="width:100%; aspect-ratio:4 / 5; object-fit:cover; object-position:50% 10%; display:block; border-radius:16px">
-<span style="font-family:Newsreader, 'Times New Roman', serif; font-size:22px; font-weight:400; line-height:1.3; letter-spacing:-.01em">“Small clinics running lean can't afford a billing department. Althais is built for exactly that setting, and the verification layer is something I haven't seen anywhere else.”</span>
-<span style="font-size:15px; color:var(--soft)">Dr. Ashish Gupta · CMO, Hamilton Health Box</span>
-</div>
+</section>
+
+<div style="position:relative; background:#FFFFFF">
+<section id="stories" style="padding:112px 40px 0">
+<h2 style="margin:0; font-family:Jost, system-ui, sans-serif; font-weight:400; font-size:clamp(36px, 3.7vw, 56px); line-height:1.05; letter-spacing:-.02em">Why care teams trust<br>Althais</h2>
+<div class="stories" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:24px; margin-top:48px">
+<a class="story" href="/case-studies">
+<img src="/static/landing/img/reddy.jpg" alt="Dr. Anand Reddy">
+<span class="tag">Hospital</span>
+<span class="ttl">“Every denied claim is money we earned but clinics like us never collect. Althais catches the errors before the claim is sent.”</span>
+<span class="who">Dr. Anand Reddy · Permian Regional Medical Center</span>
+<span class="more">Read more<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span>
+</a>
+<a class="story" href="/case-studies">
+<img src="/static/landing/img/tarin.jpg" alt="Dr. James Tarin" style="object-position:50% 15%">
+<span class="tag">Advisor</span>
+<span class="ttl">“I’ve seen clinics get their revenue and time swallowed by miscoded claims denied by insurance. I was an early advisor to Althais to help clinics keep what they earned and catch those errors before claims go out.”</span>
+<span class="who">Dr. James Tarin · Tarin Health</span>
+<span class="more">Read more<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span>
+</a>
+<a class="story" href="/case-studies">
+<img src="/static/landing/img/gupta.jpg" alt="Dr. Ashish Gupta" style="object-position:50% 20%">
+<span class="tag">Clinic</span>
+<span class="ttl">“Small clinics running lean can't afford a billing department. Althais is built for exactly that setting, and the verification layer is something I haven't seen anywhere else.”</span>
+<span class="who">Dr. Ashish Gupta · CMO, Hamilton Health Box</span>
+<span class="more">Read more<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span>
+</a>
 </div>
 </section>
 
@@ -270,8 +325,8 @@
 <section id="about" style="padding:120px 32px 160px; text-align:center; scroll-margin-top:40px">
 <img class="mark-ink" src="/static/landing/img/althais-mark-ink.png" alt="" style="width:56px; height:56px; display:block; margin:0 auto">
 <img class="mark-cream" src="/static/landing/img/althais-mark-cream.png" alt="" style="width:56px; height:56px; margin:0 auto">
-<span style="display:block; margin-top:28px; font-size:13px; font-weight:500; letter-spacing:.18em; text-transform:uppercase; color:var(--soft)">About us</span>
-<h2 style="margin:16px auto 0; max-width:820px; font-weight:400; font-size:clamp(40px, 4.4vw, 62px); line-height:1.05; letter-spacing:-.03em">Helping clinics get paid for the care they give.</h2>
+<span style="display:block; margin-top:28px; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:14px; font-weight:400; letter-spacing:.04em; text-transform:uppercase; color:var(--soft)">About us</span>
+<h2 style="margin:16px auto 0; max-width:820px; font-weight:400; font-size:clamp(36px, 3.7vw, 56px); line-height:1.05; letter-spacing:-.02em">Helping clinics get paid for the care they give.</h2>
 <p style="margin:24px auto 0; max-width:620px; font-size:18px; line-height:1.6; color:var(--body)">Althais is an AI platform that automates insurance claims end to end, so healthcare teams get paid faster with less manual work. We're backed by Antler and part of the NVIDIA Inception Program.</p>
 <div id="demo" style="display:flex; flex-wrap:wrap; justify-content:center; gap:12px; margin-top:36px; scroll-margin-top:320px">
 <a class="ink" href="/demo" style="display:inline-flex; align-items:center; min-height:52px; box-sizing:border-box; padding:0 28px; border-radius:999px; background:var(--btn); color:var(--btn-fg); font-size:17px; font-weight:500">Request a demo</a>
@@ -312,5 +367,7 @@
 </div>
 
 <script src="/static/landing/landing.js?v={{ asset_v }}"></script>
+<script src="/static/landing/globe.js?v={{ asset_v }}"></script>
+<script src="/static/landing/flow.js?v={{ asset_v }}"></script>
 </body>
 </html>
