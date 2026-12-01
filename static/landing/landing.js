@@ -119,6 +119,18 @@
     }
   }
 
+  // The app window in the hero keeps its desktop layout and scales down to fit narrow screens, like a screenshot.
+  var mockPanel = ref('panel'), mockWin = ref('win');
+  function fitMock() {
+    if (!mockPanel || !mockWin || !mockPanel.offsetWidth) return;
+    var s = Math.min(1, (mockPanel.offsetWidth * 0.9) / 1040);
+    mockWin.style.transform = 'translateX(-50%) scale(' + s.toFixed(4) + ')';
+    mockWin.style.top = Math.round(30 + 46 * s) + 'px';
+    mockPanel.style.height = Math.round(30 + 610 * s) + 'px';
+  }
+  fitMock();
+  window.addEventListener('resize', fitMock);
+
   hero.addEventListener('mousemove', function (e) {
     var rect = canvas.getBoundingClientRect();
     var mx = e.clientX - rect.left, my = e.clientY - rect.top;
