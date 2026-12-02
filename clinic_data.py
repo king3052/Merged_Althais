@@ -142,6 +142,52 @@ def encryption_rewrap(_: bool = Depends(require_admin)):
     return {"rewrapped": key_store.rewrap()}
 
 
+@router.get("/api/admin/email")
+def email_status(_: bool = Depends(require_admin)):
+    """Whether email can go out: the key is set, the From domain is verified in Resend, and the last send's outcome.
+    Never shows the key."""
+    import auth
+    sender = auth.FROM_EMAIL.split("@")[-1].lower()
+    out = {"keySet": bool(auth.RESEND_API_KEY), "from": auth.FROM_EMAIL, "lastSend": dict(auth.LAST_EMAIL), "domains": None,
+           "fromDomainVerified": None, "problem": ""}
+    if not auth.RESEND_API_KEY:
+        out["problem"] = "RESEND_API_KEY isn't set: no email goes out (sign-up, password reset, invites, digests)."
+        return out
+    try:
+        import requests
+        r = requests.get("https://api.resend.com/domains", headers={"Authorization": f"Bearer {auth.RESEND_API_KEY}"}, timeout=10)
+        if r.status_code == 200:
+            doms = [{"name": d.get("name"), "status": d.get("status"), "region": d.get("region")} for d in (r.json().get("data") or [])]
+            out["domains"] = doms
+            hit = next((d for d in doms if (d["name"] or "").lower() == sender), None)
+            out["fromDomainVerified"] = bool(hit and hit["status"] == "verified")
+            if not hit:
+                out["problem"] = (f"{sender} isn't a domain in this Resend account ({', '.join(d['name'] for d in doms) or 'none'}). "
+                                  f"Add and verify {sender} in Resend, or set EMAIL_FROM to an address at a verified domain.")
+            elif hit["status"] != "verified":
+                out["problem"] = f"{sender} is in Resend but its status is '{hit['status']}': check its DNS records in Resend."
+        else:
+            out["domainsError"] = f"Resend answered {r.status_code} (a send-only key can't list domains): use the test send instead."
+    except Exception as e:
+        out["domainsError"] = f"{type(e).__name__}: {e}"[:300]
+    return out
+
+
+@router.post("/api/admin/email/test")
+async def email_test(request: Request, _: bool = Depends(require_admin)):
+    """Send one test email and return exactly what Resend said."""
+    import auth
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    to = str((body or {}).get("to") or "").strip()
+    if "@" not in to or len(to) > 254:
+        return JSONResponse({"error": "Give an address: {\"to\": \"you@example.com\"}"}, status_code=400)
+    ok = auth.send_email(to, "Althais email test", "<p>This is a test from Althais. If you can read it, email works.</p>")
+    return {"ok": ok, "to": to, "from": auth.FROM_EMAIL, "resend": dict(auth.LAST_EMAIL)}
+
+
 @router.get("/api/admin/clinics/{org_key}/deletion-preview")
 def preview(org_key: str, request: Request, db: Session = Depends(get_db), _: bool = Depends(require_admin)):
     if org_key.startswith("user:") or not _clinic_exists(db, org_key):

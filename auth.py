@@ -577,14 +577,17 @@ require_admin_role = require_role("admin")   # org admins only (not the super-ad
 # ──────────────────────────────────────────────────────────────────────────
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
 APP_URL = os.environ.get("APP_URL", "https://app.althais.com")
-FROM_EMAIL = "noreply@app.althais.com"
+FROM_EMAIL = os.environ.get("EMAIL_FROM", "noreply@app.althais.com")   # its domain has to be verified in Resend
+LAST_EMAIL = {"ok": None, "status": None, "error": "", "at": ""}        # the last send's outcome, for /api/admin/email
 
 
 def send_email(to: str, subject: str, html: str, attachments=None, reply_to: str = "") -> bool:
     """Send an email via Resend. Returns True on success.
     attachments: optional list of {"filename": ..., "content": <base64 string>}; reply_to: optional reply address."""
+    LAST_EMAIL.update(at=dt.datetime.now(timezone.utc).isoformat(timespec="seconds"))
     if not RESEND_API_KEY:
         print(f"[EMAIL] No RESEND_API_KEY set, would send to {to}: {subject}")
+        LAST_EMAIL.update(ok=False, status=None, error="RESEND_API_KEY isn't set on this server")
         return False
     try:
         import requests as _requests
@@ -599,12 +602,15 @@ def send_email(to: str, subject: str, html: str, attachments=None, reply_to: str
             headers={"Authorization": f"Bearer {RESEND_API_KEY}"},
             timeout=10,
         )
-        if r.status_code == 200:
+        if r.status_code in (200, 201, 202):
+            LAST_EMAIL.update(ok=True, status=r.status_code, error="")
             return True
         print(f"[EMAIL] Send failed: {r.status_code} {r.text}")
+        LAST_EMAIL.update(ok=False, status=r.status_code, error=r.text[:500])
         return False
     except Exception as e:
         print(f"[EMAIL] Send failed: {e}")
+        LAST_EMAIL.update(ok=False, status=None, error=f"{type(e).__name__}: {e}"[:500])
         return False
 
 
