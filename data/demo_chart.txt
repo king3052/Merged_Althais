@@ -1,0 +1,68 @@
+*** TEST DATA. Fictional patient, made up for testing Althais. Not a real person or a real visit. ***
+
+SAMPLE URGENT CARE
+4060 Test Medical Dr, Odessa, TX 79761 · Place of service: Urgent care facility (20)
+Rendering / billing provider: Alex Smith, MD · NPI 1111111112 (test NPI)
+
+PATIENT
+Name: TESTPATIENT, MARIA
+DOB: 03/14/1991 (35 y/o) · Sex: F
+Address: 123 Test St, Odessa, TX 79761 · Phone: 432-555-0142
+MRN: TEST-000142 · Established patient (last visit 04/2025)
+Insurance: Blue Cross Blue Shield of Texas (commercial PPO)
+Member ID: TST900000001 · Group: TEST0001 · Subscriber: self
+
+VISIT
+Date of service: 11/24/2026 · Arrived 4:12 PM · Seen 4:30 PM
+Chief complaint: (1) Cut on left forearm while cooking, about 1 hour ago. (2) Sore throat and fever for 3 days.
+
+HISTORY OF PRESENT ILLNESS
+1. Laceration: Patient cut her left forearm on a kitchen knife while slicing vegetables at home about 1 hour before arrival. Bleeding controlled with a towel and pressure. No numbness, tingling or weakness in the hand. No foreign body suspected. Last tetanus shot unknown, likely more than 10 years ago.
+2. Sore throat: 3 days of sore throat, painful swallowing and fever up to 101.8 F at home. No cough, no runny nose. Tender lumps in the neck. Taking ibuprofen with partial relief. Her daughter was diagnosed with strep throat last week.
+
+Past medical history: Seasonal allergies. No diabetes, no immune problems.
+Medications: Cetirizine 10 mg daily as needed.
+Allergies: No known drug allergies.
+Social: Non-smoker. Works as a teacher.
+
+REVIEW OF SYSTEMS
+Constitutional: Fever, fatigue. No chills today.
+ENT: Sore throat, painful swallowing. No ear pain.
+Respiratory: No cough, no shortness of breath.
+Skin: Laceration left forearm as above.
+Neuro: No numbness or weakness.
+All other systems reviewed and negative.
+
+EXAM
+Vitals: T 101.4 F · HR 98 · BP 122/78 · RR 16 · SpO2 99% on room air · Wt 148 lb
+General: Alert, mildly ill-appearing, no distress.
+HEENT: Tonsils enlarged (2+) with white exudate, red posterior pharynx, uvula midline. No trismus, no peritonsillar swelling.
+Neck: Tender, enlarged anterior cervical lymph nodes on both sides. Supple.
+Lungs: Clear to auscultation bilaterally.
+Heart: Regular rate and rhythm, no murmur.
+Skin: 3.5 cm linear laceration on the dorsal left forearm, mid-shaft. Clean edges, subcutaneous depth, no tendon exposed, no foreign body seen, bleeding controlled.
+Neuro/vascular (left hand): Sensation intact in all fingers. Full grip strength. Capillary refill under 2 seconds. Radial pulse 2+.
+
+TESTS
+Rapid strep (group A strep antigen, point-of-care): POSITIVE.
+
+PROCEDURE NOTE: Laceration repair
+Verbal consent obtained. Area cleaned with chlorhexidine and irrigated with 250 mL normal saline. Explored: no foreign body, no tendon or vessel injury. Local anesthesia with 3 mL 1% lidocaine without epinephrine. Simple, single-layer repair with 5 interrupted 4-0 nylon sutures. Total repaired length: 3.5 cm. Bacitracin and a sterile dressing applied. Patient tolerated the procedure well. No complications.
+
+IMMUNIZATION
+Tdap (Boostrix) 0.5 mL IM given in the right deltoid. Lot TEST123, exp 08/2028. Vaccine information sheet given. Counseling done by the nurse.
+
+ASSESSMENT AND PLAN
+1. Strep throat (streptococcal pharyngitis), confirmed by rapid strep, with fever.
+   - Amoxicillin 500 mg by mouth twice daily for 10 days (prescription sent).
+   - Ibuprofen or acetaminophen as needed for fever and pain. Fluids, rest.
+   - Off work until 24 hours on antibiotics and fever-free. Work note given.
+   - Return or go to the ER for trouble breathing, drooling, inability to swallow liquids, or a muffled voice.
+   This problem was evaluated and managed separately from the laceration repair.
+2. Laceration of left forearm, 3.5 cm, simple, from a kitchen knife at home, initial visit.
+   - Repaired as above. Keep dry for 24 hours, then gentle washing.
+   - Suture removal in 10 to 14 days here or with her primary care doctor.
+   - Watch for signs of infection: redness, warmth, pus, red streaks, fever not explained by the strep.
+3. Tetanus booster due: Tdap given today.
+
+Electronically signed: Alex Smith, MD · 11/24/2026 5:20 PM

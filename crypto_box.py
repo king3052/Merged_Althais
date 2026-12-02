@@ -189,19 +189,21 @@ def reseal_stores(batch: int = 200) -> dict:
     import importlib
     from sqlalchemy import select
     from auth import SessionLocal
+    import key_store
+    key_store.ensure_keys()         # every data key exists before the walk: one made mid-walk would wait on the walk's own write
     out = {}
     for mod, model_name, col, purpose, env in STORES:
         model = getattr(importlib.import_module(mod), model_name)
         done = 0
         with SessionLocal() as db:
-            for row in db.scalars(select(model)).yield_per(batch):
-                v = getattr(row, col)
-                if v and not is_current(v):
-                    setattr(row, col, seal_text(open_text(v, purpose, env), purpose, env))
-                    done += 1
-                    if done % batch == 0:
-                        db.commit()
-            db.commit()
+            ids = list(db.scalars(select(model.id).order_by(model.id)))
+            for i in range(0, len(ids), batch):     # a page of rows at a time, committed between pages: no cursor stays open across a commit
+                for row in db.scalars(select(model).where(model.id.in_(ids[i:i + batch]))):
+                    v = getattr(row, col)
+                    if v and not is_current(v):
+                        setattr(row, col, seal_text(open_text(v, purpose, env), purpose, env))
+                        done += 1
+                db.commit()
         out[f"{model.__tablename__}.{col}"] = done
     return out
 

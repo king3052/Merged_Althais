@@ -1782,8 +1782,9 @@ def build_835(payer: str, date: str, claims: List[dict], ind: str = "CI") -> str
     return _isa("835", body)
 
 
-def sample_files(seed: int = 7) -> List[Tuple[str, bytes]]:
-    """Ninety days of a made-up single-site urgent care: four payers, the usual mistakes. Deterministic."""
+def sample_files(seed: int = 7, start: Optional[dt.date] = None, visits: int = 240) -> List[Tuple[str, bytes]]:
+    """Ninety days of a made-up single-site urgent care: four payers, the usual mistakes. Deterministic.
+    start moves the 90 days (the demo tour keeps them recent, demo_tour.py); visits sets the clinic's size."""
     import random
     rnd = random.Random(seed)
     payers = {"AETNA": ("CI", {"99213": 92.0, "99214": 131.0, "99203": 118.0, "99204": 172.0, "87880": 16.5, "96372": 28.0, "J1885": 6.2,
@@ -1796,9 +1797,9 @@ def sample_files(seed: int = 7) -> List[Tuple[str, bytes]]:
                                          "12002": 130.0, "94640": 19.0, "J7613": 0.9, "36415": 3.0, "85025": 7.8})}
     charges = {"99213": 145.0, "99214": 210.0, "99203": 185.0, "99204": 260.0, "87880": 45.0, "96372": 45.0, "J1885": 25.0,
                "12002": 140.0, "99051": 50.0, "94640": 60.0, "J7613": 15.0, "36415": 15.0, "85025": 35.0}   # 12002 priced below payers
-    start = dt.date(2026, 7, 1)
+    start = start or dt.date(2026, 7, 1)
     claims837, remits = [], defaultdict(list)
-    for i in range(1, 241):
+    for i in range(1, visits + 1):
         payer = rnd.choices(list(payers), weights=[30, 30, 25, 15])[0]
         ind, rates = payers[payer]
         dos = start + dt.timedelta(days=rnd.randrange(0, 90))

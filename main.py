@@ -92,6 +92,8 @@ import more_pages
 app.include_router(more_pages.router)
 import demo_api
 app.include_router(demo_api.router)
+import demo_tour      # the 60-second demo (/tour) and the shareable sample report (/sample-report)
+app.include_router(demo_tour.router)
 import emr_connect   # connect-your-EMR: upload an export or connect live (emr_connect.py)
 app.include_router(emr_connect.router)
 import drchrono      # DrChrono connection (OAuth + pull), see drchrono.py
