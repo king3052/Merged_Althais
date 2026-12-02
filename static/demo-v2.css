@@ -1,0 +1,56 @@
+/* Althais "Book a demo" page (templates/demo.html): pitch on the left, form card on the right, pale blue field */
+*{box-sizing:border-box}
+html,body{margin:0}
+body.dm2{min-height:100vh;background:#E4ECF2;color:#141414;font-family:Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+.dm2 [hidden]{display:none !important}
+
+.dm2-nav{position:sticky;top:0;z-index:10;display:flex;align-items:center;padding:12px 40px;background:#FFFFFF}
+.dm2-brand{display:flex;align-items:center;gap:12px;min-height:44px;color:#141414;text-decoration:none}
+.dm2-brand img{width:26px;height:26px;display:block}
+.dm2-brand span{font-weight:500;font-size:14px;letter-spacing:.4em}
+.dm2-nav-r{margin-left:auto;display:flex;align-items:center;gap:22px}
+.dm2-signin{font-size:15px;color:#141414;text-decoration:none}
+.dm2-cta{display:inline-flex;align-items:center;min-height:36px;padding:0 18px;border-radius:999px;background:#141414;color:#FFFFFF;font-size:14px;text-decoration:none}
+
+.dm2-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.95fr);gap:clamp(40px,6vw,96px);max-width:1440px;margin:0 auto;padding:72px 40px 96px;align-items:start}
+
+/* left */
+.dm2-copy h1{margin:0;font-weight:400;font-size:clamp(32px,3.3vw,48px);line-height:1.08;letter-spacing:-.025em}
+.dm2-lede{margin:20px 0 0;max-width:520px;font-size:16px;line-height:1.5}
+.dm2-checks{list-style:none;margin:28px 0 0;padding:0;display:flex;flex-direction:column;gap:14px;max-width:480px}
+.dm2-checks li{display:flex;gap:12px;font-size:17px;line-height:1.4}
+.dm2-checks svg{flex:0 0 20px;width:20px;height:20px;margin-top:2px}
+
+/* form card */
+.dm2-card{background:#FFFFFF;border-radius:24px;padding:40px 40px 36px}
+#demo-form{display:flex;flex-direction:column;gap:18px}
+.dm2-row{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+#demo-form input,#demo-form select,#demo-form textarea{width:100%;height:56px;padding:0 16px;border:1px solid #8C9094;border-radius:3px;background:#FFFFFF;font:inherit;font-size:16px;color:#141414;outline:none;transition:border-color .15s,box-shadow .15s}
+#demo-form textarea{height:auto;min-height:108px;padding:14px 16px;resize:vertical;line-height:1.45}
+#demo-form input::placeholder,#demo-form textarea::placeholder{color:#3A3D40;opacity:1}
+#demo-form input:focus,#demo-form select:focus,#demo-form textarea:focus{border-color:#141414;box-shadow:0 0 0 3px rgba(47,125,142,.18)}
+#demo-form .bad{border-color:#C83838 !important;box-shadow:0 0 0 3px rgba(200,56,56,.12)}
+.dm2-sel{position:relative}
+.dm2-sel select{appearance:none;-webkit-appearance:none;cursor:pointer;padding-right:44px !important}
+.dm2-sel select:invalid,.dm2-sel select.empty{color:#3A3D40}
+.dm2-sel::after{content:"";position:absolute;right:20px;top:50%;width:9px;height:9px;border-right:1.5px solid #141414;border-bottom:1.5px solid #141414;transform:translateY(-70%) rotate(45deg);pointer-events:none}
+
+.dm2-btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 30px;border:0;border-radius:999px;background:#141414;color:#FFFFFF;font:inherit;font-size:17px;text-decoration:none;cursor:pointer}
+.dm2-btn:hover{background:#2A2A2A}
+.dm2-submit{align-self:flex-start;margin-top:6px}
+.dm2-submit:disabled{opacity:.6;cursor:default}
+.dm2-fine{margin:4px 0 0;font-size:13px;line-height:1.5;color:#4A4F55}
+.dm2-fine a{color:#141414}
+
+.dm2-msg{margin:0 0 18px;padding:11px 14px;border-radius:6px;background:#FCECEC;border:1px solid #F1C6C6;color:#8A1F1F;font-size:14px}
+.dm2-success{text-align:center;padding:40px 8px}
+.dm2-ok{width:56px;height:56px;margin:0 auto;border-radius:50%;background:#E2F1E6;color:#22663D;display:flex;align-items:center;justify-content:center}
+.dm2-success h2{margin:20px 0 0;font-weight:400;font-size:32px;letter-spacing:-.02em}
+.dm2-success p{margin:12px auto 28px;max-width:420px;font-size:16px;line-height:1.5;color:#4A4F55}
+
+@media (max-width:900px){
+  .dm2-main{grid-template-columns:1fr;padding:40px 20px 64px}
+  .dm2-card{padding:28px 20px}
+  .dm2-row{grid-template-columns:1fr}
+  .dm2-nav{padding:10px 20px}
+}

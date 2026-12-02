@@ -3,101 +3,86 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Book A Demo | Althais</title>
-  <meta name="description" content="Watch a visit become a clean claim. Book an Althais demo: a live encounter from dictation to a coded, checked claim. We reply within one business day." />
+  <title>Book a Demo | Althais</title>
+  <meta name="description" content="Book an Althais demo and see how AI coding and pre-submission claim checks help your practice collect what it earned. We reply within one business day." />
   <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon/althais-tab-32.png" />
-  <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon/althais-tab-16.png" />
   <link rel="icon" type="image/svg+xml" href="/static/favicon/althais-tab.svg" />
-  <link rel="icon" type="image/png" sizes="48x48" href="/static/favicon/althais-tab-48.png" />
-  <link rel="icon" type="image/png" sizes="192x192" href="/static/favicon/android-chrome-192x192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/static/favicon/althais-tab-180.png" />
   <link rel="icon" type="image/x-icon" href="/static/favicon/althais-tab.ico" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Inter:wght@600&display=swap" />
-  <script src="/static/js/theme.js"></script>
-  <link rel="stylesheet" href="/static/althais-landing.css" />
-  <link rel="stylesheet" href="/static/althais-demo.css" />
-  <link rel="stylesheet" href="/static/althais-dark.css" />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&family=Inter:wght@600&display=swap" />
-  <link rel="stylesheet" href="/static/auth-rc.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="/static/demo-v2.css?v={{ asset_v }}" />
 </head>
-<body class="demo-page rcl rcx">
+<body class="dm2">
 
-{% set nav_style = "rc" %}{% include "_site_nav.html" %}
-
-<main class="rx-main">
-  <div class="wrap demo-grid">
-
-    <div class="demo-copy">
-      <div class="top">
-        <div class="eyebrow">Book A Demo</div>
-        <h1 class="display">Watch a visit become<br /><span class="em">a clean claim.</span></h1>
-        <p class="lede">We will take a typical encounter from dictation to a coded, checked claim, live, then answer whatever you want to know about fitting Althais into your workflow.</p>
-      </div>
-
-      <div class="dm-block">
-        <div class="eyebrow">What you will see</div>
-        <ol class="dm-list">
-          <li><i>01</i><div><b>A visit, dictated</b><span>Spoken aloud and structured into a full SOAP note.</span></div></li>
-          <li><i>02</i><div><b>Codes, checked</b><span>ICD-10 and CPT suggestions with confidence, then the CMS NCCI edit check.</span></div></li>
-          <li><i>03</i><div><b>Review and Althea</b><span>Approve each claim, follow it to payment, and ask Althea about it.</span></div></li>
-        </ol>
-      </div>
-    </div>
-
-    <div class="card form-card" id="form-card">
-
-      <div id="success" class="success" hidden>
-        <div class="ok-ico" aria-hidden="true">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
-        </div>
-        <h2>Demo requested.</h2>
-        <p>Thank you. We will email you within one business day to find a time that works, and a confirmation is on its way to your inbox.</p>
-        <a href="/" class="btn btn-dark btn-lg">Return To Home</a>
-      </div>
-
-      <div id="form-wrap">
-        <div class="eyebrow">Your Details</div>
-        <h2 class="form-title">Where should we reach you?</h2>
-
-        <div id="msg" class="msg-err" role="alert" hidden></div>
-
-        <form id="demo-form" novalidate>
-          <div class="fields">
-            <div class="field">
-              <label for="full_name">Your name</label>
-              <input id="full_name" name="full_name" type="text" autocomplete="name" required placeholder="Dr. Jane Smith" />
-            </div>
-            <div class="field">
-              <label for="email">Work email</label>
-              <input id="email" name="email" type="email" autocomplete="email" required placeholder="jane@practice.com" />
-            </div>
-            <div class="field">
-              <label for="practice_name">Practice name</label>
-              <input id="practice_name" name="practice_name" type="text" autocomplete="organization" required placeholder="Mercy Cardiology" />
-            </div>
-            <div class="field">
-              <label for="phone">Phone <span class="opt">optional</span></label>
-              <input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="+1 (555) 000-0000" />
-            </div>
-          </div>
-          <div class="form-actions">
-            <button id="btn" type="submit" class="btn btn-dark btn-lg submit">
-              <span id="btn-label">Book A Demo</span>
-              <svg class="arr" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
-            </button>
-            <p class="fine"><span class="dot"></span> We reply within one business day. Your details are only used to schedule your demo. See our <a href="/legal/privacy">privacy policy</a>.</p>
-          </div>
-        </form>
-      </div>
-    </div>
-
+<nav class="dm2-nav" aria-label="Main">
+  <a href="/" class="dm2-brand" aria-label="Althais home"><img src="/static/landing/img/althais-mark-ink.png" alt="" /><span>ALTHAIS</span></a>
+  <div class="dm2-nav-r">
+    <a href="/login" class="dm2-signin">Sign in</a>
+    <a href="/demo" class="dm2-cta">Request a demo</a>
   </div>
+</nav>
+
+<main class="dm2-main">
+  <section class="dm2-copy">
+    <h1>Ready to collect what you earned?</h1>
+    <p class="dm2-lede">Book a demo and see how Althais codes every visit, checks every claim against payer rules, and gets your practice paid the first time.</p>
+    <ul class="dm2-checks">
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>See a real visit go from note to a coded, checked claim</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Find the revenue your practice is leaving on the table</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Learn how Althais fits into the EMR you already use</li>
+    </ul>
+  </section>
+
+  <section class="dm2-card" id="form-card">
+    <div id="success" class="dm2-success" hidden>
+      <div class="dm2-ok" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></div>
+      <h2>Demo requested</h2>
+      <p>Thank you. We'll email you within one business day to find a time that works, and a confirmation is on its way to your inbox.</p>
+      <a href="/" class="dm2-btn">Return to home</a>
+    </div>
+
+    <div id="form-wrap">
+      <div id="msg" class="dm2-msg" role="alert" hidden></div>
+      <form id="demo-form" novalidate>
+        <div class="dm2-row">
+          <input id="first_name" type="text" autocomplete="given-name" required placeholder="First name" aria-label="First name" />
+          <input id="last_name" type="text" autocomplete="family-name" required placeholder="Last name" aria-label="Last name" />
+        </div>
+        <input id="email" type="email" autocomplete="email" required placeholder="Work email" aria-label="Work email" />
+        <input id="job_title" type="text" autocomplete="organization-title" placeholder="Job title" aria-label="Job title" />
+        <div class="dm2-row">
+          <input id="practice_name" type="text" autocomplete="organization" required placeholder="Practice name" aria-label="Practice name" />
+          <input id="phone" type="tel" autocomplete="tel" placeholder="Phone number (optional)" aria-label="Phone number, optional" />
+        </div>
+        <div class="dm2-sel">
+          <select id="practice_size" aria-label="Practice size">
+            <option value="" selected>Practice size (no. of providers)</option>
+            <option>1</option><option>2-5</option><option>6-20</option><option>21-100</option><option>100+</option>
+          </select>
+        </div>
+        <div class="dm2-sel">
+          <select id="emr" aria-label="Current EMR">
+            <option value="" selected>Current EMR</option>
+            <option>athenahealth</option><option>Elation</option><option>NextGen</option><option>Tebra</option><option>DrChrono</option><option>Epic</option><option>eClinicalWorks</option><option>Other</option><option>No EMR yet</option>
+          </select>
+        </div>
+        <div class="dm2-sel">
+          <select id="interest" aria-label="Most interested in">
+            <option value="" selected>Most interested in</option>
+            <option>Recovered revenue</option><option>Fewer denials</option><option>Lower billing costs</option><option>Faster payment</option><option>All of the above</option>
+          </select>
+        </div>
+        <textarea id="message" rows="4" placeholder="What's your biggest billing headache?" aria-label="What's your biggest billing headache?"></textarea>
+
+        <button id="btn" type="submit" class="dm2-btn dm2-submit"><span id="btn-label">Book a demo</span></button>
+        <p class="dm2-fine">We reply within one business day. Your details are only used to schedule your demo. See our <a href="/legal/privacy">Privacy Policy</a>.</p>
+      </form>
+    </div>
+  </section>
 </main>
 
-{% include "_site_footer.html" %}
-
-<script src="/static/althais-demo.js"></script>
+<script src="/static/althais-demo.js?v={{ asset_v }}"></script>
 </body>
 </html>

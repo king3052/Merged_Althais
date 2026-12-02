@@ -8,7 +8,8 @@
   var msg = $("msg"), btn = $("btn"), label = $("btn-label");
   var idleLabel = label.textContent;
   var endpoint = form.getAttribute("data-endpoint") || "/request-demo";
-  var fields = ["full_name", "email", "practice_name", "phone"];
+  var fields = ["first_name", "last_name", "email", "practice_name", "phone"];
+  var extras = ["job_title", "practice_size", "emr", "interest", "message"];
 
   function showMsg(text, badIds) {
     msg.textContent = text;
@@ -25,21 +26,25 @@
   }
 
   fields.forEach(function (id) { $(id).addEventListener("input", function () { $(id).classList.remove("bad"); }); });
+  /* dropdowns read as placeholders until a choice is made */
+  document.querySelectorAll("#demo-form select").forEach(function (sel) { var f = function () { sel.classList.toggle("empty", !sel.value); }; sel.addEventListener("change", f); f(); });
 
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     clearMsg();
 
-    var name = $("full_name").value.trim();
+    var first = $("first_name").value.trim(), last = $("last_name").value.trim();
+    var name = (first + " " + last).trim();
     var email = $("email").value.trim();
     var practice = $("practice_name").value.trim();
     var phone = $("phone").value.trim();
 
     var missing = [];
-    if (!name) missing.push("full_name");
+    if (!first) missing.push("first_name");
+    if (!last) missing.push("last_name");
     if (!email) missing.push("email");
     if (!practice) missing.push("practice_name");
-    if (missing.length) { showMsg("Add your name, work email and practice name to continue.", missing); $(missing[0]).focus(); return; }
+    if (missing.length) { showMsg("Add your first and last name, work email and practice name to continue.", missing); $(missing[0]).focus(); return; }
     if (email.indexOf("@") === -1) { showMsg("That email address does not look right. Please check it.", ["email"]); $("email").focus(); return; }
 
     setBusy(true);
@@ -48,6 +53,7 @@
     body.set("email", email);
     body.set("practice_name", practice);
     body.set("phone", phone);
+    extras.forEach(function (id) { var el = $(id); if (el) body.set(id, el.value.trim()); });
 
     fetch(endpoint, {
       method: "POST",

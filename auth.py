@@ -16,6 +16,7 @@ Wire it into main.py with:
 """
 
 import os
+import html
 import re
 import datetime as dt
 from datetime import timezone, timedelta
@@ -2512,6 +2513,11 @@ def request_demo(
     email: str = Form(...),
     practice_name: str = Form(...),
     phone: str = Form(""),
+    job_title: str = Form(""),
+    practice_size: str = Form(""),
+    emr: str = Form(""),
+    interest: str = Form(""),
+    message: str = Form(""),
     db: Session = Depends(get_db),
 ):
     # 1. Save to database (always works even if email fails)
@@ -2534,7 +2540,12 @@ def request_demo(
             <strong>Name:</strong> {full_name}<br>
             <strong>Email:</strong> {email}<br>
             <strong>Practice:</strong> {practice_name}<br>
-            <strong>Phone:</strong> {phone or '-'}<br><br>
+            <strong>Phone:</strong> {phone or '-'}<br>
+            <strong>Job title:</strong> {html.escape(job_title[:200]) or '-'}<br>
+            <strong>Practice size:</strong> {html.escape(practice_size[:40]) or '-'}<br>
+            <strong>EMR:</strong> {html.escape(emr[:80]) or '-'}<br>
+            <strong>Most interested in:</strong> {html.escape(interest[:80]) or '-'}<br>
+            <strong>Biggest billing headache:</strong> {html.escape(message[:2000]) or '-'}<br><br>
             Reply directly to this email to follow up.
             """,
             f"mailto:{email}",

@@ -31,7 +31,7 @@
 </a>
 <div style="margin-left:auto; display:flex; align-items:center; gap:14px">
 <a class="navlink signin" href="/login">Sign in</a>
-<a class="ink" href="#top" style="display:inline-flex; align-items:center; min-height:36px; box-sizing:border-box; padding:0 18px; border-radius:999px; background:#141414; color:#FFFFFF; font-size:14px; font-weight:400; white-space:nowrap">Request a demo</a>
+<a class="ink" href="/demo" style="display:inline-flex; align-items:center; min-height:36px; box-sizing:border-box; padding:0 18px; border-radius:999px; background:#141414; color:#FFFFFF; font-size:14px; font-weight:400; white-space:nowrap">Request a demo</a>
 </div>
 </div>
 </nav>
@@ -49,7 +49,7 @@
 
 <div data-ref="win" class="app" aria-hidden="true">
 <aside class="app-side">
-<div class="app-brand"><span><img src="/static/landing/img/althais-mark-ink.png" alt="">althais</span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></div>
+<div class="app-brand"><span><img src="/static/landing/img/althais-mark-ink.png" alt=""><b class="app-word">ALTHAIS</b></span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></div>
 <span class="app-nav"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v10H3z"/></svg>Overview</span>
 <span class="app-nav"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Patients</span>
 <span class="app-nav on"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></svg>Claims</span>
@@ -316,6 +316,13 @@
 <div><span>Days in A/R</span><b>31 → 19</b></div>
 </div>
 </div>
+<div class="ind-chat" data-ind="emr" hidden>
+<div class="ind-head"><span>EMR Integrations</span><span class="pa-tag">Works where you work</span></div>
+<p class="pl-sub">Althais connects to the EMR your clinic already uses. Notes, codes and claims flow in and out automatically.</p>
+<div class="em-grid"><div class="em-tile"><img src="/static/landing/img/emr-athenahealth-color.png" alt="athenahealth" style="height:27px"></div><div class="em-tile"><img src="/static/landing/img/emr-elation-color.png" alt="Elation" style="height:31px"></div><div class="em-tile"><img src="/static/landing/img/emr-nextgen-color.png" alt="NextGen Healthcare" style="height:44px"></div><div class="em-tile"><img src="/static/landing/img/emr-tebra-color.png" alt="Tebra" style="height:24px"></div></div>
+<div class="em-more"><span class="em-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="3.5" fill="currentColor"/><rect x="18" y="2" width="12" height="12" rx="3.5" fill="currentColor" opacity=".45"/><rect x="2" y="18" width="12" height="12" rx="3.5" fill="currentColor" opacity=".45"/><rect x="18.75" y="18.75" width="10.5" height="10.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M24 21.2v5.6M21.2 24h5.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="em-word">+ MORE</span></div>
+<p class="pl-note">Don&rsquo;t see yours? Ask us during your demo.</p>
+</div>
 </div>
 <div class="ind-list"><div class="ind-item on" data-ind="recovered">
 <button type="button" class="ind-t" aria-expanded="true">Recovered revenue</button>
@@ -346,6 +353,14 @@
 <div class="ind-body"><div>
 <p class="ind-d">Coding and follow-up run without extra staff or outsourcing.</p>
 <ul class="ind-checks"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Replace outsourced coding spend</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Cut hours spent on rework</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Scale without hiring</li></ul>
+<a class="ind-more" href="#top">Learn more<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+</div></div>
+</div>
+<div class="ind-item" data-ind="emr">
+<button type="button" class="ind-t" aria-expanded="false">EMR integrations</button>
+<div class="ind-body"><div>
+<p class="ind-d">Althais works inside the EMR your clinic already uses, so there&rsquo;s nothing new to learn or switch to.</p>
+<ul class="ind-checks"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Connects to the major EMRs</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>No change to how your team works</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Live in days, not months</li></ul>
 <a class="ind-more" href="#top">Learn more<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
 </div></div>
 </div>
@@ -385,18 +400,13 @@
 </div>
 </section>
 
-<section class="emr-bar" aria-label="EMR integrations">
-<h2>Connects to the EMR you already use</h2>
-<div class="emr-logos"><img src="/static/landing/img/emr-athenahealth.png" alt="athenahealth" style="height:30px"><img src="/static/landing/img/emr-elation.png" alt="Elation" style="height:36px"><img src="/static/landing/img/emr-nextgen.png" alt="NextGen Healthcare" style="height:46px"><img src="/static/landing/img/emr-tebra.png" alt="Tebra" style="height:36px"><span class="emr-more"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="3.5" fill="currentColor"/><rect x="18" y="2" width="12" height="12" rx="3.5" fill="currentColor" opacity=".55"/><rect x="2" y="18" width="12" height="12" rx="3.5" fill="currentColor" opacity=".55"/><rect x="18.75" y="18.75" width="10.5" height="10.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M24 21.2v5.6M21.2 24h5.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>and more</span></span></div>
-</section>
-
 <section id="about" class="cta-band" style="scroll-margin-top:40px">
 <img src="/static/landing/img/cta-glow.jpg" alt="" class="cta-bg clinics-drift">
 <div class="cta-shade" aria-hidden="true"></div>
 <div class="cta-in">
 <h2>Collect what you earned</h2>
 <div id="demo" class="cta-btns" style="scroll-margin-top:320px">
-<a href="#top" class="cta-pri">Request a demo</a>
+<a href="/demo" class="cta-pri">Request a demo</a>
 <a href="#top" class="cta-sec">Join Althais</a>
 </div>
 </div>
@@ -411,7 +421,7 @@
 <div style="display:flex; flex-wrap:wrap; gap:48px 120px; font-size:16.5px; line-height:1.4">
 <div style="min-width:180px; display:flex; flex-direction:column; align-items:flex-start; gap:12px">
 <span style="font-size:14.5px; font-weight:500; color:#9A958B">Connect</span>
-<a href="mailto:support@althais.com">support@althais.com</a><a href="#top">Book a Demo</a><a href="mailto:support@althais.com">Contact Us</a><a href="https://www.linkedin.com/company/althaishealth" target="_blank" rel="noopener" style="display:inline-flex; align-items:center; gap:6px">LinkedIn <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"></path></svg></a>
+<a href="mailto:support@althais.com">support@althais.com</a><a href="/demo">Book a Demo</a><a href="mailto:support@althais.com">Contact Us</a><a href="https://www.linkedin.com/company/althaishealth" target="_blank" rel="noopener" style="display:inline-flex; align-items:center; gap:6px">LinkedIn <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"></path></svg></a>
 </div>
 <div style="min-width:180px; display:flex; flex-direction:column; align-items:flex-start; gap:12px">
 <span style="font-size:14.5px; font-weight:500; color:#9A958B">Legal</span>

@@ -476,3 +476,34 @@ html{scroll-behavior:smooth}@media (prefers-reduced-motion:reduce){html{scroll-b
 /* EMR heading set like the ALTHAIS wordmark: Inter medium, all caps, wide tracking */
 .emr-bar h2{font-weight:500;text-transform:uppercase;letter-spacing:.32em;font-size:clamp(13px,1.25vw,18px);line-height:1.3;margin-right:-.32em}
 .emr-logos{margin-top:56px}
+.emr-bar+.cta-band{border-top:1px solid rgba(255,255,255,.35)}
+.app-brand .app-word{font-weight:500;font-size:12.5px;letter-spacing:.4em;line-height:1}
+.app-brand span{gap:10px}
+.emr-bar{background:radial-gradient(60% 90% at 50% 100%,rgba(70,140,185,.28),rgba(70,140,185,0) 70%),radial-gradient(45% 70% at 12% 0%,rgba(60,120,150,.22),rgba(60,120,150,0) 70%),linear-gradient(180deg,#0D1A2C 0%,#112640 100%)}
+.emr-bar{background:radial-gradient(55% 85% at 50% 55%,rgba(90,170,165,.16),rgba(90,170,165,0) 70%),linear-gradient(180deg,#0A1416 0%,#0F1E21 100%)}
+.cta-band{margin-top:112px}
+.ind+.emr-bar{margin-top:0}
+/* "EMR integrations" tab card */
+.em-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}
+.em-tile{height:86px;display:flex;align-items:center;justify-content:center;border:1px solid #E3E6E8;border-radius:10px;background:#FFFFFF}
+.em-tile img{display:block;width:auto;max-width:78%}
+.em-more{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;height:52px;border:1px dashed #C9CFD3;border-radius:10px;font-size:13.5px;color:#4A463E}
+.em-plus{width:22px;height:22px;border-radius:50%;background:#EEF2F3;color:#2F7D8E;display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1}
+.em-more{justify-content:flex-start;gap:12px;padding:0 16px;height:56px;border:1px solid #E3E6E8;border-style:solid;background:#FFFFFF;font-size:13px;color:#4A463E}
+.em-more b{font-weight:500;color:#141414}
+.em-ic{flex:0 0 30px;width:30px;height:30px;border-radius:8px;background:#EEF5F6;color:#2F7D8E;display:flex;align-items:center;justify-content:center}
+.em-ic svg{width:16px;height:16px}
+.em-more{justify-content:center;gap:12px;height:64px;padding:0}
+.em-mark{display:flex;color:#2F7D8E}.em-mark svg{width:24px;height:24px}
+.em-txt{font-size:18px;font-weight:600;letter-spacing:-.01em;color:#141414}
+.em-more{justify-content:flex-start;gap:14px;height:64px;padding:0 18px}
+.em-stack{display:flex}
+.em-stack i{width:30px;height:30px;border-radius:50%;border:2px solid #FFFFFF;margin-left:-8px;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:10.5px;font-weight:600;letter-spacing:.02em;color:#FFFFFF;box-shadow:0 1px 2px rgba(20,20,20,.12)}
+.em-stack i:first-child{margin-left:0}
+.em-stack i.pl{background:#EEF2F3;color:#3D4A50;font-size:15px;font-weight:500}
+.em-txt{font-size:15px;font-weight:500;letter-spacing:0;color:#141414}
+.em-arr{width:16px;height:16px;margin-left:auto;color:#8A9196;transition:transform .2s,color .2s}
+.em-more:hover .em-arr{transform:translateX(3px);color:#141414}
+.em-more{justify-content:center;gap:14px;padding:0}
+.em-word{font-weight:500;font-size:14px;letter-spacing:.4em;margin-right:-.4em;color:#141414;line-height:1}
+.em-word{letter-spacing:.22em;margin-right:-.22em}.em-more{gap:12px}
