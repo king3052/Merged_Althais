@@ -27,11 +27,12 @@
     $("pw-hint").textContent = "Use at least 12 characters. A short phrase of a few words works well.";
     $("forgot-link").hidden = reg;
     $("form-eyebrow").textContent = reg ? "Get Started" : "Welcome";
-    $("form-title").innerHTML = reg ? 'Create your <span class="em">account.</span>' : 'Sign in to your<br /><span class="em">Althais Workspace.</span>';
-    $("form-sub").textContent = reg ? "Set up access for your practice." : "Enter your details to continue.";
-    label.textContent = reg ? "Create Account" : "Sign In";
-    $("toggle-prompt").textContent = reg ? "Already have an account?" : "New to Althais?";
-    $("toggle-mode").textContent = reg ? "Sign In" : "Create An Account";
+    $("form-title").textContent = reg ? "Create account" : "Log in";
+    $("form-sub").textContent = reg ? "Set up access for your practice." : "";
+    label.textContent = reg ? "Create account" : "Log in";
+    $("toggle-prompt").textContent = reg ? "Already have an account?" : "New user?";
+    $("toggle-mode").textContent = reg ? "Log in" : "Sign up";
+    var tl = document.getElementById("top-switch"); if (tl) tl.textContent = reg ? "Log In" : "Sign Up";
     $("f-password").setAttribute("autocomplete", reg ? "new-password" : "current-password");
     $("f-password").placeholder = reg ? "Choose A Password" : "Enter Your Password";
     document.title = (reg ? "Create Account" : "Sign In") + " | Althais";
@@ -68,7 +69,7 @@
     ["f-email", "f-password"].forEach(function (id) { $(id).closest(".field").hidden = true; });
     $("mfa-fields").hidden = false;
     $("form-eyebrow").textContent = "Two-Step Login";
-    $("form-title").innerHTML = 'Enter your<br /><span class="em">code.</span>';
+    $("form-title").textContent = "Enter your code";
     $("form-sub").textContent = "Open your authenticator app and type the 6-digit code for Althais.";
     label.textContent = "Verify";
     $("toggle-mode").closest(".lg-switch").hidden = true;

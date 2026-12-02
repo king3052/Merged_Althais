@@ -1,0 +1,76 @@
+/* Althais sign-in page (templates/login.html): centered card on a soft grey field, original glass shapes in the corners */
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body.lg2{min-height:100vh;background:#EEEFEE;color:#141414;font-family:Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden;position:relative}
+.lg2 [hidden]{display:none !important}
+
+/* header */
+.lg2-top{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:28px 36px}
+.lg2-brand{display:flex;align-items:center;gap:12px;color:#141414;text-decoration:none}
+.lg2-brand img{width:28px;height:28px;display:block}
+.lg2-brand span{font-weight:500;font-size:15px;letter-spacing:.4em}
+.lg2-toplink{border:0;background:none;padding:6px 2px;font:inherit;font-size:19px;color:#1D3B44;cursor:pointer}
+.lg2-toplink:hover{color:#141414}
+
+/* card */
+.lg2-main{position:relative;z-index:2;display:flex;justify-content:center;padding:56px 24px 96px}
+.lg2-card{width:100%;max-width:570px;background:#FAFAF9;border:1px solid #E1E3E1;border-radius:6px;padding:52px 36px 44px;text-align:center}
+.lg2-title{margin:0;font-weight:400;font-size:clamp(32px,2.8vw,41px);letter-spacing:-.02em;line-height:1.1}
+.lg2-sub{margin:12px 0 0;font-size:14px;color:#4A4F55}
+.lg2-sub:empty{display:none}
+
+/* messages from the sign-in script */
+.lg-msg{margin:24px 0 0;padding:11px 14px;border-radius:6px;background:#FCECEC;border:1px solid #F1C6C6;color:#8A1F1F;font-size:14px;text-align:left}
+.lg-msg.ok{background:#E8F3EC;border-color:#BFDDCA;color:#1E5B35}
+
+/* stacked fields in one box */
+#auth-form{margin-top:40px;text-align:left}
+.lg2-stack{border:1px solid #9AA0A3;border-radius:6px;background:#FAFAF9;overflow:hidden}
+.lg2-stack .field{position:relative;padding:12px 14px 10px}
+.lg2-stack .field+.field,.lg2-stack #reg-fields+.field{border-top:1px solid #9AA0A3}
+.lg2-stack #reg-fields .field{border-bottom:0}
+.lg2-stack label{display:block;font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#141414}
+.lg2-stack input{display:block;width:100%;margin-top:6px;padding:2px 0;border:0;background:transparent;font:inherit;font-size:15px;color:#141414;outline:none}
+.lg2-stack input::placeholder{color:#9AA0A3}
+.lg2-stack .field:focus-within{background:#FFFFFF;box-shadow:inset 3px 0 0 #2F7D8E}
+.lg2-stack input.bad{color:#8A1F1F}
+.lg2-stack .field:has(input.bad){box-shadow:inset 3px 0 0 #C83838}
+.pw{position:relative}
+.pw input{padding-right:36px}
+.pw-toggle{position:absolute;right:-2px;top:50%;transform:translateY(-35%);border:0;background:none;padding:4px;color:#141414;cursor:pointer;display:flex}
+.lg2-code{font-family:'IBM Plex Mono',ui-monospace,monospace !important;font-size:20px !important;letter-spacing:.25em;text-align:center}
+
+.lg2-hint{margin:10px 2px 0;font-size:12.5px;line-height:1.45;color:#4A4F55}
+.lg2-forgot-row{display:flex;justify-content:flex-end;margin-top:14px}
+.lg2-forgot{font-size:16px;color:#1D3B44;text-decoration:none}
+.lg2-forgot:hover{text-decoration:underline;text-underline-offset:3px}
+
+/* two-part arrow button */
+.lg2-actions{display:flex;justify-content:center;margin-top:44px}
+.lg2-submit{display:inline-flex;align-items:stretch;gap:6px;border:0;background:none;padding:0;cursor:pointer;font:inherit;color:#FFFFFF}
+.lg2-submit-l{display:flex;align-items:center;padding:0 26px;height:52px;background:#1D3B44;font-size:16px;clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%);padding-right:36px;border-radius:6px 0 0 6px}
+.lg2-submit-r{display:flex;align-items:center;justify-content:center;width:58px;height:52px;margin-left:-8px;background:#1D3B44;clip-path:polygon(12px 0,100% 0,100% 100%,0 100%);border-radius:0 6px 6px 0}
+.lg2-submit:hover .lg2-submit-l,.lg2-submit:hover .lg2-submit-r{background:#14292F}
+.lg2-submit:hover .lg2-submit-r svg{transform:translateX(2px)}
+.lg2-submit-r svg{transition:transform .2s}
+.lg2-submit:disabled{opacity:.6;cursor:default}
+
+.lg2-legal{margin:48px 0 0;font-size:15px;color:#141414}
+.lg2-legal a{color:#1D3B44;text-decoration:underline;text-underline-offset:3px}
+.lg2-switch{margin:36px 0 0;font-size:15px;color:#4A4F55}
+.lg2-link{border:0;background:none;padding:0;font:inherit;color:#1D3B44;cursor:pointer}
+.lg2-link:hover{text-decoration:underline;text-underline-offset:3px}
+
+/* original glass shapes: soft rounded tiles in the Althais teal, navy and mint */
+.lg2-art{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.sh{position:absolute;border-radius:34% 28% 38% 30%;box-shadow:inset -14px -18px 30px rgba(0,0,0,.18),inset 12px 14px 26px rgba(255,255,255,.55),0 24px 40px rgba(20,40,50,.14);animation:lg2-float 12s ease-in-out infinite alternate}
+.sh1{width:190px;height:170px;right:150px;top:30px;transform:rotate(28deg);background:linear-gradient(135deg,#DDE6E8 0%,#7FB4C1 45%,#1D5966 100%)}
+.sh2{width:170px;height:230px;right:-40px;top:350px;transform:rotate(-14deg);background:linear-gradient(160deg,#BFD9DD 0%,#3E8C9C 50%,#163C47 100%);animation-delay:-4s}
+.sh3{width:170px;height:150px;left:80px;bottom:240px;transform:rotate(-22deg);background:linear-gradient(140deg,#F2F2EF 0%,#B9BEC0 55%,#7D8487 100%);animation-delay:-2s}
+.sh4{width:130px;height:120px;left:250px;bottom:230px;transform:rotate(18deg);background:linear-gradient(140deg,#B8E0D2 0%,#4FA38E 55%,#1F5F52 100%);animation-delay:-6s}
+.sh5{width:150px;height:170px;left:110px;bottom:80px;transform:rotate(-8deg);background:linear-gradient(150deg,#A9C6E8 0%,#4D77B0 50%,#1B2F57 100%);animation-delay:-3s}
+.sh6{width:200px;height:170px;left:255px;bottom:110px;transform:rotate(12deg);background:linear-gradient(135deg,#E6F4F2 0%,#8CC9C0 40%,#6B8FD0 80%,#3E5A9A 100%);animation-delay:-8s}
+@keyframes lg2-float{from{translate:0 0}to{translate:0 -12px}}
+@media (prefers-reduced-motion:reduce){.sh{animation:none}}
+@media (max-width:1100px){.sh3,.sh4,.sh5,.sh6{opacity:.5}}
+@media (max-width:760px){.lg2-art{display:none}.lg2-top{padding:20px}.lg2-main{padding:24px 16px 64px}.lg2-card{padding:36px 20px 32px}}

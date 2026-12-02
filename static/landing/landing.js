@@ -173,7 +173,160 @@
         x.classList.toggle('on', on);
         x.querySelector('.ind-t').setAttribute('aria-expanded', on ? 'true' : 'false');
       });
-      chats.forEach(function (c) { c.hidden = c.getAttribute('data-ind') !== k; });
+      // the new card slides up from below and lands on top of the current one, which settles back and then hides
+      var cur = root.querySelector('.ind-chat:not([hidden]):not(.under)'), next = root.querySelector('.ind-chat[data-ind="' + k + '"]');
+      if (!next || next === cur) return;
+      chats.forEach(function (c) { if (c !== cur && c !== next) { c.hidden = true; c.classList.remove('under', 'enter'); } });
+      if (cur) cur.classList.add('under');
+      next.classList.remove('under'); next.hidden = false;
+      next.classList.remove('enter'); void next.offsetWidth; next.classList.add('enter');
+      clearTimeout(root._swap);
+      root._swap = setTimeout(function () {
+        if (cur && cur !== next) { cur.hidden = true; cur.classList.remove('under'); }
+        next.classList.remove('enter');
+      }, 750);
     });
   });
+})();
+
+/* "Recovered revenue" pilot chart: crosshair snaps to the nearest month; month one is measured, the rest projected */
+(function () {
+  var chart = document.querySelector('[data-chart="pilot"]');
+  if (!chart) return;
+  var svg = chart.querySelector('svg'), hit = chart.querySelector('.hit'), xh = chart.querySelector('.xh'), xd = chart.querySelector('.xd'), tip = chart.querySelector('.vw-tip');
+  var W = 460, H = 190, L = 40, R = 14, T = 12, B = 26;
+  hit.addEventListener('mousemove', function (e) {
+    var box = svg.getBoundingClientRect(), sx = (e.clientX - box.left) * W / box.width;
+    var i = Math.max(0, Math.min(11, Math.round((sx - L) / ((W - L - R) / 11))));
+    var x = L + (W - L - R) * i / 11, v = 2500 * (i + 1), y = T + (H - T - B) * (1 - v / 30000);
+    xh.setAttribute('x1', x); xh.setAttribute('x2', x); xd.setAttribute('cx', x); xd.setAttribute('cy', y);
+    tip.innerHTML = '<b>Month ' + (i + 1) + (i ? ' (projected)' : ' (measured)') + '</b><br>$' + v.toLocaleString('en-US') + ' recovered to date';
+    tip.style.left = (x * box.width / W) + 'px'; tip.style.top = (y * box.height / H - 10) + 'px';
+    chart.classList.add('hov'); tip.classList.add('on');
+  });
+  hit.addEventListener('mouseleave', function () { chart.classList.remove('hov'); tip.classList.remove('on'); });
+
+  // each time the tab opens (and the first time it scrolls into view): the line draws in and the numbers count up
+  var card = chart.closest('.ind-chat'), clip = chart.querySelector('.pl-clip');
+  var nums = card.querySelectorAll('[data-to]');
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function play() {
+    if (reduce) return;
+    var t0 = performance.now();
+    (function f(t) {
+      var k = Math.min(1, (t - t0) / 1300), e = 1 - Math.pow(1 - k, 3);
+      clip.setAttribute('width', (L + (W - L) * e).toFixed(1));
+      nums.forEach(function (n) {
+        var to = +n.getAttribute('data-to'), ke = Math.min(1, e * 1.25);
+        n.textContent = (n.getAttribute('data-pre') || '') + Math.round(to * ke).toLocaleString('en-US');
+      });
+      if (k < 1) requestAnimationFrame(f);
+    })(t0);
+  }
+  new MutationObserver(function () { if (!card.hidden) play(); }).observe(card, { attributes: true, attributeFilter: ['hidden'] });
+  if ('IntersectionObserver' in window) {
+    var seen = false;
+    new IntersectionObserver(function (es) { if (es[0].isIntersecting && !seen && !card.hidden) { seen = true; play(); } }, { threshold: 0.4 }).observe(card);
+  }
+})();
+
+/* "Fewer denials" chart: crosshair tooltip per month, line draws in and the rate counts down when the tab opens */
+(function () {
+  var chart = document.querySelector('[data-chart="denials"]');
+  if (!chart) return;
+  var vals = JSON.parse(chart.getAttribute('data-vals')), labels = JSON.parse(chart.getAttribute('data-labels'));
+  var svg = chart.querySelector('svg'), hit = chart.querySelector('.hit'), xh = chart.querySelector('.xh'), xd = chart.querySelector('.xd'), tip = chart.querySelector('.vw-tip');
+  var W = 460, H = 200, L = 36, R = 14, T = 16, B = 26, n = vals.length;
+  var X = function (i) { return L + (W - L - R) * i / (n - 1); }, Y = function (v) { return T + (H - T - B) * (1 - v / 14); };
+  hit.addEventListener('mousemove', function (e) {
+    var box = svg.getBoundingClientRect(), sx = (e.clientX - box.left) * W / box.width;
+    var i = Math.max(0, Math.min(n - 1, Math.round((sx - L) / ((W - L - R) / (n - 1)))));
+    var x = X(i), y = Y(vals[i]);
+    xh.setAttribute('x1', x); xh.setAttribute('x2', x); xd.setAttribute('cx', x); xd.setAttribute('cy', y);
+    xd.style.fill = i < 3 ? '#A3ABB0' : '#2F7D8E';
+    var name = labels[i] === 'Live' ? 'Go-live month' : (i < 3 ? (3 - i) + ' month' + (3 - i > 1 ? 's' : '') + ' before' : 'Month ' + (i - 3) + ' with Althais');
+    tip.innerHTML = '<b>' + name + '</b><br>' + vals[i].toFixed(1) + '% of claims denied';
+    tip.style.left = (x * box.width / W) + 'px'; tip.style.top = (y * box.height / H - 10) + 'px';
+    chart.classList.add('hov'); tip.classList.add('on');
+  });
+  hit.addEventListener('mouseleave', function () { chart.classList.remove('hov'); tip.classList.remove('on'); xd.style.fill = ''; });
+  var card = chart.closest('.ind-chat'), clip = chart.querySelector('.pl-clip'), to = card.querySelector('.dn-to');
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function play() {
+    if (reduce) return;
+    var t0 = performance.now();
+    (function f(t) {
+      var k = Math.min(1, (t - t0) / 1400), e = 1 - Math.pow(1 - k, 3);
+      clip.setAttribute('width', (L + (W - L) * e).toFixed(1));
+      to.textContent = (11 - (11 - 3.9) * e).toFixed(1) + '%';
+      if (k < 1) requestAnimationFrame(f);
+    })(t0);
+  }
+  new MutationObserver(function () { if (!card.hidden) play(); }).observe(card, { attributes: true, attributeFilter: ['hidden'] });
+})();
+
+/* "Lower billing costs": bar tooltips, and the cost per claim counts down from $8.30 when the tab opens */
+(function () {
+  var bars = document.querySelector('[data-chart="cost"]');
+  if (!bars) return;
+  var tip = bars.querySelector('.vw-tip'), card = bars.closest('.ind-chat'), num = card.querySelector('.cs-num');
+  bars.addEventListener('mouseover', function (e) {
+    var b = e.target.closest('.cs-bar'); if (!b) return;
+    var cb = bars.getBoundingClientRect(), bb = b.getBoundingClientRect();
+    tip.textContent = b.getAttribute('data-tip');
+    tip.style.left = (bb.left - cb.left + bb.width / 2) + 'px'; tip.style.top = (bb.top - cb.top - 6) + 'px';
+    tip.classList.add('on');
+  });
+  bars.addEventListener('mouseleave', function () { tip.classList.remove('on'); });
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  new MutationObserver(function () {
+    if (card.hidden || reduce) return;
+    var t0 = performance.now();
+    (function f(t) {
+      var k = Math.min(1, (t - t0) / 1100), e = 1 - Math.pow(1 - k, 3);
+      num.textContent = '$' + (8.3 - (8.3 - 2.4) * e).toFixed(2);
+      if (k < 1) requestAnimationFrame(f);
+    })(t0);
+  }).observe(card, { attributes: true, attributeFilter: ['hidden'] });
+})();
+
+/* "Faster payment": stage tooltips on the timeline bars, and the day count drops from 32 when the tab opens */
+(function () {
+  var tl = document.querySelector('[data-chart="timeline"]');
+  if (!tl) return;
+  var tip = tl.querySelector('.vw-tip'), card = tl.closest('.ind-chat'), num = card.querySelector('.tl-num');
+  tl.addEventListener('mouseover', function (e) {
+    var g = e.target.closest('.tl-seg'); if (!g) return;
+    var cb = tl.getBoundingClientRect(), bb = g.getBoundingClientRect();
+    tip.textContent = g.getAttribute('data-tip');
+    tip.style.left = (bb.left - cb.left + bb.width / 2) + 'px'; tip.style.top = (bb.top - cb.top - 6) + 'px';
+    tip.classList.add('on');
+  });
+  tl.addEventListener('mouseleave', function () { tip.classList.remove('on'); });
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  new MutationObserver(function () {
+    if (card.hidden || reduce) return;
+    var t0 = performance.now();
+    (function f(t) {
+      var k = Math.min(1, (t - t0) / 1100), e = 1 - Math.pow(1 - k, 3);
+      num.textContent = Math.round(32 - 18 * e) + ' days';
+      if (k < 1) requestAnimationFrame(f);
+    })(t0);
+  }).observe(card, { attributes: true, attributeFilter: ['hidden'] });
+})();
+
+/* testimonials carousel: arrows step one card at a time; swiping and trackpad scrolling work natively */
+(function () {
+  var row = document.querySelector('#stories .stories');
+  if (!row) return;
+  var btns = document.querySelectorAll('#stories .st-btn');
+  function step() { var c = row.querySelector('.story'); return c ? c.getBoundingClientRect().width + 24 : row.clientWidth; }
+  function update() {
+    var max = row.scrollWidth - row.clientWidth - 2;
+    btns[0].disabled = row.scrollLeft <= 2; btns[1].disabled = row.scrollLeft >= max;
+  }
+  btns.forEach(function (b) { b.addEventListener('click', function () { row.scrollBy({ left: step() * +b.getAttribute('data-dir'), behavior: 'smooth' }); }); });
+  row.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update);
+  update();
 })();
