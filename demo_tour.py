@@ -227,7 +227,9 @@ def tour_html(day: dt.date, loaded: bool, can_load: bool) -> str:
          "so the same denial doesn't happen twice.</p>"
          "<div class=panel><table><tr><th>Payer</th><th>What it denied</th><th class=n>Times</th><th>Checked before sending</th></tr>"
          + "".join(f"<tr><td>{e(r['payer'])}</td><td>{e(r['code'])} · {e(r['reason'])}</td><td class=n>{r['count']}</td><td>{e(r['check'])}</td></tr>"
-                   for r in rules) + "</table></div>"),
+                   for r in rules) + "</table></div>"
+         "<div class=row><a class=btn href=/v4/revenue/precheck target=_blank>Check tomorrow's claims before they're sent &rarr;</a>"
+         "<span class=muted style='font-size:14px'>Then press \u201cTry a sample batch\u201d.</span></div>"),
         ("Check before sending", "Codes with reasons",
          "<div class=eyebrow>Code a note</div><h2 class=serif>A visit note in, a checked claim out.</h2>"
          "<p class=lede>Patient identity is stripped before the AI reads the note. Then a rules engine checks every code against payer edits "

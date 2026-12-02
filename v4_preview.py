@@ -32,6 +32,7 @@ PAGES = {
     "/v4/revenue/lost-money": ("lostmoney", "Lost Money"),      # lost_money.py, shown in the app frame (static/v4/app14.js)
     "/v4/revenue/recovery": ("recovery", "Recovery"),           # recovery.py, likewise
     "/v4/revenue/clinic-setup": ("clinicsetup", "Clinic Setup"),  # clinic_setup.py, likewise
+    "/v4/revenue/precheck": ("precheck", "Check before sending"),  # precheck.py, likewise
     "/v4/revenue/code-a-note": ("codenote", "Code a Note"),
     "/v4/revenue/claim-tracker": ("tracker", "Claim Tracker"),
     "/v4/revenue/billing-activation": ("billing", "Billing Activation"),
@@ -87,7 +88,7 @@ def allowed_pages(user, products: set) -> list:
         return area not in blocked and (tool == "*" or has_product(products, tool))
     from auth import ROLE_LEVELS
     biller = ROLE_LEVELS.get(getattr(user, "role", None) or "viewer", 0) >= ROLE_LEVELS["biller"]
-    return [k for k, _ in PAGES.values() if ok(k) and (biller or k not in ("lostmoney", "recovery", "clinicsetup"))]
+    return [k for k, _ in PAGES.values() if ok(k) and (biller or k not in ("lostmoney", "recovery", "clinicsetup", "precheck"))]
 
 
 def _page(key: str, title: str):

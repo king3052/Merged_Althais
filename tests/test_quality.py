@@ -118,7 +118,7 @@ def test_claim_builder_gets_the_payers_denial_history(monkeypatch):
     org = "History Clinic"
     db = SessionLocal()
     money_checks._store(db, org, {"payers": {"aetnappo": {"name": "Aetna Ppo", "rates": {"99213": {"rate": 92.0, "n": 5}},
-                                                         "denials": {"12001|97|-": 3}}}})
+                                                         "denials": {"12001|4|-": 3}}}})   # a modifier denial: a bundling one only counts with another code on the claim
     db.commit()
     db.close()
     prompts = []

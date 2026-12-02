@@ -34,6 +34,7 @@ CATEGORY = "payer_memory"
 NETWORK = "__network__"
 MIN_DENIALS = 2          # a payer has to deny the same thing this many times before it's a pattern
 MIN_CLINICS = 2          # network patterns need this many clinics
+MIN_SHARE = 0.1          # and a pattern is a share of the payer's answers for the code, not a count: 2 of 300 is chance
 
 
 def _norm(payer: str) -> str:
@@ -154,6 +155,23 @@ def _mods_by_code(c: dict) -> Dict[str, List[str]]:
     return out
 
 
+# denial reasons about the patient or the paperwork, not the code: a pattern of them says nothing about the next claim's codes
+NOT_ABOUT_THE_CODE = {"16", "18", "22", "23", "26", "27", "29", "31", "109", "140", "197", "200", "242", "A1"}
+BUNDLED = {"97", "B15", "234", "236"}
+
+
+def _applies(carc: str, codes: set, code: str = "") -> bool:
+    """Whether a remembered denial pattern says anything about this claim: never for patient or paperwork reasons, and a
+    bundling denial only when something else on the claim could be what it was bundled into (for a visit: a procedure,
+    not a lab test)."""
+    if carc in NOT_ABOUT_THE_CODE:
+        return False
+    if carc not in BUNDLED:
+        return True
+    others = codes - {code}
+    return any(lm._proc_needs_25(x) for x in others) if code in lm.EM_ALL else bool(others)
+
+
 def check(db, org: str, c: dict) -> dict:
     """Money checks for one claim: {"flags": [...], "expected": dollars or None, "at_stake": dollars}.
     c: the extension's clean claim (cpt, modifiers, line_mods, payer, dos, amount)."""
@@ -222,7 +240,9 @@ def check(db, org: str, c: dict) -> dict:
     own = set()
     for k, n in ((mem or {}).get("denials") or {}).items():
         code, carc, mk = (k.split("|") + ["", "", ""])[:3]
-        if code in codes and n >= MIN_DENIALS and mk == _mods_key(mods.get(code, [])):
+        paid_n = (rates.get(code) or {}).get("n", 0)
+        if (code in codes and n >= MIN_DENIALS and n >= MIN_SHARE * (n + paid_n) and mk == _mods_key(mods.get(code, []))
+                and _applies(carc, codes, code)):
             own.add((code, carc, mk))
             add("warn", "payer_pattern", f"{pname} denied {code} {'with ' + mk.replace('+', ', ') if mk != '-' else 'with no modifier'} {n} times in your payment files "
                 f"(reason {carc}: {lm.CARC.get(carc, 'see the remark')}). " + lm._rule_text(pname, code, carc, mk if mk != '-' else 'no modifier'),
@@ -235,7 +255,8 @@ def check(db, org: str, c: dict) -> dict:
             p, code, carc, mk = (key.split("|") + ["", "", "", ""])[:4]
             if not (p == want or (len(min(p, want, key=len)) >= 4 and (p.startswith(want) or want.startswith(p)))):
                 continue
-            if code in codes and mk == _mods_key(mods.get(code, [])) and (code, carc, mk) not in own and len(entry.get("clinics") or []) >= MIN_CLINICS:
+            if (code in codes and mk == _mods_key(mods.get(code, [])) and (code, carc, mk) not in own and _applies(carc, codes, code)
+                    and len(entry.get("clinics") or []) >= MIN_CLINICS):
                 add("info", "network", f"Across {len(entry['clinics'])} Althais clinics, {entry.get('name') or payer} has denied {code} "
                     f"{'with ' + mk.replace('+', ', ') if mk != '-' else 'with no modifier'} (reason {carc}: {lm.CARC.get(carc, 'see the remark')}). "
                     + lm._rule_text(entry.get("name") or payer, code, carc, mk if mk != '-' else 'no modifier'))

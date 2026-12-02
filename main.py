@@ -92,6 +92,8 @@ import more_pages
 app.include_router(more_pages.router)
 import demo_api
 app.include_router(demo_api.router)
+import precheck       # check a batch of claims before it's sent (/precheck)
+app.include_router(precheck.router)
 import demo_tour      # the 60-second demo (/tour) and the shareable sample report (/sample-report)
 app.include_router(demo_tour.router)
 import emr_connect   # connect-your-EMR: upload an export or connect live (emr_connect.py)
