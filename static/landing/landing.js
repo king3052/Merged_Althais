@@ -189,130 +189,85 @@
   });
 })();
 
-/* "Recovered revenue" pilot chart: crosshair snaps to the nearest month; month one is measured, the rest projected */
+/* tab charts: one small line-chart renderer for Recovered Revenue, Autonomous Workflows and Lower Operating Costs.
+   Each chart reads its data from data-lc; hover shows a crosshair and tooltip, and the line draws in when its tab opens. */
 (function () {
-  var chart = document.querySelector('[data-chart="pilot"]');
-  if (!chart) return;
-  var svg = chart.querySelector('svg'), hit = chart.querySelector('.hit'), xh = chart.querySelector('.xh'), xd = chart.querySelector('.xd'), tip = chart.querySelector('.vw-tip');
-  var W = 460, H = 190, L = 40, R = 14, T = 12, B = 26;
-  hit.addEventListener('mousemove', function (e) {
-    var box = svg.getBoundingClientRect(), sx = (e.clientX - box.left) * W / box.width;
-    var i = Math.max(0, Math.min(11, Math.round((sx - L) / ((W - L - R) / 11))));
-    var x = L + (W - L - R) * i / 11, v = 2500 * (i + 1), y = T + (H - T - B) * (1 - v / 30000);
-    xh.setAttribute('x1', x); xh.setAttribute('x2', x); xd.setAttribute('cx', x); xd.setAttribute('cy', y);
-    tip.innerHTML = '<b>Month ' + (i + 1) + (i ? ' (projected)' : ' (measured)') + '</b><br>$' + v.toLocaleString('en-US') + ' recovered to date';
-    tip.style.left = (x * box.width / W) + 'px'; tip.style.top = (y * box.height / H - 10) + 'px';
-    chart.classList.add('hov'); tip.classList.add('on');
-  });
-  hit.addEventListener('mouseleave', function () { chart.classList.remove('hov'); tip.classList.remove('on'); });
-
-  // each time the tab opens (and the first time it scrolls into view): the line draws in and the numbers count up
-  var card = chart.closest('.ind-chat'), clip = chart.querySelector('.pl-clip');
-  var nums = card.querySelectorAll('[data-to]');
+  var NS = 'http://www.w3.org/2000/svg', W = 460;
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function play() {
-    if (reduce) return;
-    var t0 = performance.now();
-    (function f(t) {
-      var k = Math.min(1, (t - t0) / 1300), e = 1 - Math.pow(1 - k, 3);
-      clip.setAttribute('width', (L + (W - L) * e).toFixed(1));
-      nums.forEach(function (n) {
-        var to = +n.getAttribute('data-to'), ke = Math.min(1, e * 1.25);
-        n.textContent = (n.getAttribute('data-pre') || '') + Math.round(to * ke).toLocaleString('en-US');
-      });
-      if (k < 1) requestAnimationFrame(f);
-    })(t0);
-  }
-  new MutationObserver(function () { if (!card.hidden) play(); }).observe(card, { attributes: true, attributeFilter: ['hidden'] });
-  if ('IntersectionObserver' in window) {
-    var seen = false;
-    new IntersectionObserver(function (es) { if (es[0].isIntersecting && !seen && !card.hidden) { seen = true; play(); } }, { threshold: 0.4 }).observe(card);
-  }
-})();
-
-/* "Fewer denials" chart: crosshair tooltip per month, line draws in and the rate counts down when the tab opens */
-(function () {
-  var chart = document.querySelector('[data-chart="denials"]');
-  if (!chart) return;
-  var vals = JSON.parse(chart.getAttribute('data-vals')), labels = JSON.parse(chart.getAttribute('data-labels'));
-  var svg = chart.querySelector('svg'), hit = chart.querySelector('.hit'), xh = chart.querySelector('.xh'), xd = chart.querySelector('.xd'), tip = chart.querySelector('.vw-tip');
-  var W = 460, H = 200, L = 36, R = 14, T = 16, B = 26, n = vals.length;
-  var X = function (i) { return L + (W - L - R) * i / (n - 1); }, Y = function (v) { return T + (H - T - B) * (1 - v / 14); };
-  hit.addEventListener('mousemove', function (e) {
-    var box = svg.getBoundingClientRect(), sx = (e.clientX - box.left) * W / box.width;
-    var i = Math.max(0, Math.min(n - 1, Math.round((sx - L) / ((W - L - R) / (n - 1)))));
-    var x = X(i), y = Y(vals[i]);
-    xh.setAttribute('x1', x); xh.setAttribute('x2', x); xd.setAttribute('cx', x); xd.setAttribute('cy', y);
-    xd.style.fill = i < 3 ? '#A3ABB0' : '#2F7D8E';
-    var name = labels[i] === 'Live' ? 'Go-live month' : (i < 3 ? (3 - i) + ' month' + (3 - i > 1 ? 's' : '') + ' before' : 'Month ' + (i - 3) + ' with Althais');
-    tip.innerHTML = '<b>' + name + '</b><br>' + vals[i].toFixed(1) + '% of claims denied';
-    tip.style.left = (x * box.width / W) + 'px'; tip.style.top = (y * box.height / H - 10) + 'px';
-    chart.classList.add('hov'); tip.classList.add('on');
+  function el(tag, at, parent) { var e = document.createElementNS(NS, tag); for (var k in at) e.setAttribute(k, at[k]); if (parent) parent.appendChild(e); return e; }
+  function fmt(v, f) { return f === 'k' ? '$' + (Math.round(v * 10) / 10) + 'k' : f === 'h' ? Math.round(v) + ' hrs' : String(Math.round(v)); }
+  document.querySelectorAll('.vw-chart.lc').forEach(function (chart, ci) {
+    var c = JSON.parse(chart.getAttribute('data-lc')), svg = chart.querySelector('svg'), tip = chart.querySelector('.vw-tip');
+    var H = c.h || 200, L = c.noy ? 12 : 40, R = 16, T = 22, B = 28, fc = c.fill || '#2F7D8E';
+    var n = c.labels.length, lo = c.min || 0, hi = c.max;
+    var X = function (i) { return L + (W - L - R) * i / (n - 1); }, Y = function (v) { return T + (H - T - B) * (1 - (v - lo) / (hi - lo)); };
+    c.ticks.forEach(function (t) { el('line', { x1: L, x2: W - R, y1: Y(t), y2: Y(t), 'class': 'gl' }, svg); if (!c.noy) el('text', { x: L - 7, y: Y(t) + 3.5, 'text-anchor': 'end', 'class': 'ax' }, svg).textContent = fmt(t, c.fmt); });
+    if (c.ytitle) el('text', { x: L, y: T - 8, 'class': 'ax' }, svg).textContent = '↑ ' + c.ytitle;
+    c.xlab.forEach(function (i) { el('text', { x: X(i), y: H - B + 17, 'text-anchor': 'middle', 'class': 'ax' }, svg).textContent = c.labels[i]; });
+    if (c.xtitle) el('text', { x: W - R, y: H - 1, 'text-anchor': 'end', 'class': 'ax' }, svg).textContent = c.xtitle + ' →';
+    var defs = el('defs', {}, svg), gid = 'lcf' + ci, cid = 'lcc' + ci;
+    var g0 = el('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+    el('stop', { offset: 0, 'stop-color': fc, 'stop-opacity': '.2' }, g0); el('stop', { offset: 1, 'stop-color': fc, 'stop-opacity': '0' }, g0);
+    var clip = el('rect', { x: 0, y: -30, width: W, height: H + 30 }, el('clipPath', { id: cid }, defs));
+    var g = el('g', { 'clip-path': 'url(#' + cid + ')' }, svg);
+    var pts = function (vals) { return vals.map(function (v, i) { return X(i).toFixed(1) + ',' + Y(v).toFixed(1); }); };
+    (c.marks || []).forEach(function (m) {
+      el('line', { x1: X(m[0]), x2: X(m[0]), y1: T - 6, y2: H - B, 'class': 'golive' }, g);
+    });
+    if (c.gap) { // shaded savings between the two curves
+      var a = pts(c.series[0].vals), b = pts(c.series[1].vals).reverse();
+      el('path', { d: 'M' + a.join(' L') + ' L' + b.join(' L') + ' Z', 'class': 'lc-gap' }, g);
+      el('text', { x: X(n - 2) - 4, y: (Y(c.series[0].vals[n - 2]) + Y(c.series[1].vals[n - 2])) / 2 + 4, 'text-anchor': 'end', 'class': 'lbl lc-sav' }, g).textContent = 'Savings';
+    }
+    c.series.forEach(function (s) {
+      var p = pts(s.vals);
+      if (s.area) el('path', { d: 'M' + X(0) + ',' + Y(lo) + ' L' + p.join(' L') + ' L' + X(n - 1) + ',' + Y(lo) + ' Z', fill: 'url(#' + gid + ')' }, g);
+      el('polyline', { points: p.join(' '), fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'stroke-dasharray': s.dash ? '5 4' : 'none' }, g);
+      var lv = s.vals[n - 1];
+      el('circle', { cx: X(n - 1), cy: Y(lv), r: 4, fill: s.color, stroke: '#FFFFFF', 'stroke-width': 2 }, g);
+      if (c.series.length > 1) el('text', { x: X(n - 1) - 8, y: Y(lv) - 9, 'text-anchor': 'end', 'class': 'lbl' }, g).textContent = s.name;
+    });
+    (c.marks || []).forEach(function (m) {
+      var x = X(m[0]), y = Y(c.series[0].vals[m[0]]);
+      el('circle', { cx: x, cy: y, r: 4.5, fill: '#FFFFFF', stroke: '#2F7D8E', 'stroke-width': 2 }, g);
+      el('text', { x: x + 5, y: T - 9, 'class': 'lbl' }, g).textContent = m[1];
+    });
+    var xh = el('line', { x1: 0, x2: 0, y1: T, y2: H - B, 'class': 'xh' }, svg);
+    var dots = c.series.map(function (s) { var d = el('circle', { r: 4.5, cx: 0, cy: 0, 'class': 'xd' }, svg); d.style.fill = s.color; return d; });
+    var hit = el('rect', { x: L, y: T - 10, width: W - L - R, height: H - B - T + 10, fill: 'transparent', 'class': c.nohover ? '' : 'hit' }, svg);
+    if (!c.nohover) hit.addEventListener('mousemove', function (e) {
+      var box = svg.getBoundingClientRect(), sx = (e.clientX - box.left) * W / box.width;
+      var i = Math.max(0, Math.min(n - 1, Math.round((sx - L) / ((W - L - R) / (n - 1))))), x = X(i);
+      xh.setAttribute('x1', x); xh.setAttribute('x2', x);
+      c.series.forEach(function (s, k) { dots[k].setAttribute('cx', x); dots[k].setAttribute('cy', Y(s.vals[i])); });
+      var head = c.tipx === 'agents' ? (i === 1 ? '1 agent deployed' : i + ' agents deployed') : (c.labels[i].charAt(0) === 'M' ? 'Month ' + c.labels[i].slice(1) : 'Quarter ' + c.labels[i].slice(1));
+      var body = c.series.map(function (s) { return (c.series.length > 1 ? s.name + ': ' : (c.tip || s.name) + ': ') + fmt(s.vals[i], c.fmt) + (c.fmt === 'h' ? ' a week' : ''); });
+      if (c.gap) body.push('Savings: ' + Math.round((1 - c.series[1].vals[i] / c.series[0].vals[i]) * 100) + '%');
+      (c.marks || []).forEach(function (m) { if (m[0] === i) body.push(m[1] + ' deployed'); });
+      tip.innerHTML = '<b>' + head + '</b><br>' + body.join('<br>');
+      var top = Math.min.apply(null, c.series.map(function (s) { return Y(s.vals[i]); }));
+      tip.style.left = (x * box.width / W) + 'px'; tip.style.top = (top * box.height / H - 10) + 'px';
+      chart.classList.add('hov'); tip.classList.add('on');
+    });
+    hit.addEventListener('mouseleave', function () { chart.classList.remove('hov'); tip.classList.remove('on'); });
+    // draw-in and count-up each time the tab opens, and the first time the open card scrolls into view
+    var card = chart.closest('.ind-chat'), num = card.querySelector('.dn-to');
+    function play() {
+      if (reduce) return;
+      var t0 = performance.now(), to = num ? +num.getAttribute('data-to') : 0, from = num ? +(num.getAttribute('data-from') || 0) : 0, dec = num ? +(num.getAttribute('data-dec') || 0) : 0;
+      (function f(t) {
+        var k = Math.min(1, (t - t0) / 1300), e = 1 - Math.pow(1 - k, 3);
+        clip.setAttribute('width', (L + (W - L) * e).toFixed(1));
+        if (num) num.textContent = (num.getAttribute('data-pre') || '') + (from + (to - from) * Math.min(1, e * 1.15)).toFixed(dec) + (num.getAttribute('data-post') || '');
+        if (k < 1) requestAnimationFrame(f);
+      })(t0);
+    }
+    new MutationObserver(function () { if (!card.hidden) play(); }).observe(card, { attributes: true, attributeFilter: ['hidden'] });
+    if ('IntersectionObserver' in window) {
+      var seen = false;
+      new IntersectionObserver(function (es) { if (es[0].isIntersecting && !seen && !card.hidden) { seen = true; play(); } }, { threshold: 0.4 }).observe(card);
+    }
   });
-  hit.addEventListener('mouseleave', function () { chart.classList.remove('hov'); tip.classList.remove('on'); xd.style.fill = ''; });
-  var card = chart.closest('.ind-chat'), clip = chart.querySelector('.pl-clip'), to = card.querySelector('.dn-to');
-  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function play() {
-    if (reduce) return;
-    var t0 = performance.now();
-    (function f(t) {
-      var k = Math.min(1, (t - t0) / 1400), e = 1 - Math.pow(1 - k, 3);
-      clip.setAttribute('width', (L + (W - L) * e).toFixed(1));
-      to.textContent = (11 - (11 - 3.9) * e).toFixed(1) + '%';
-      if (k < 1) requestAnimationFrame(f);
-    })(t0);
-  }
-  new MutationObserver(function () { if (!card.hidden) play(); }).observe(card, { attributes: true, attributeFilter: ['hidden'] });
-})();
-
-/* "Lower billing costs": bar tooltips, and the cost per claim counts down from $8.30 when the tab opens */
-(function () {
-  var bars = document.querySelector('[data-chart="cost"]');
-  if (!bars) return;
-  var tip = bars.querySelector('.vw-tip'), card = bars.closest('.ind-chat'), num = card.querySelector('.cs-num');
-  bars.addEventListener('mouseover', function (e) {
-    var b = e.target.closest('.cs-bar'); if (!b) return;
-    var cb = bars.getBoundingClientRect(), bb = b.getBoundingClientRect();
-    tip.textContent = b.getAttribute('data-tip');
-    tip.style.left = (bb.left - cb.left + bb.width / 2) + 'px'; tip.style.top = (bb.top - cb.top - 6) + 'px';
-    tip.classList.add('on');
-  });
-  bars.addEventListener('mouseleave', function () { tip.classList.remove('on'); });
-  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  new MutationObserver(function () {
-    if (card.hidden || reduce) return;
-    var t0 = performance.now();
-    (function f(t) {
-      var k = Math.min(1, (t - t0) / 1100), e = 1 - Math.pow(1 - k, 3);
-      num.textContent = '$' + (8.3 - (8.3 - 2.4) * e).toFixed(2);
-      if (k < 1) requestAnimationFrame(f);
-    })(t0);
-  }).observe(card, { attributes: true, attributeFilter: ['hidden'] });
-})();
-
-/* "Faster payment": stage tooltips on the timeline bars, and the day count drops from 32 when the tab opens */
-(function () {
-  var tl = document.querySelector('[data-chart="timeline"]');
-  if (!tl) return;
-  var tip = tl.querySelector('.vw-tip'), card = tl.closest('.ind-chat'), num = card.querySelector('.tl-num');
-  tl.addEventListener('mouseover', function (e) {
-    var g = e.target.closest('.tl-seg'); if (!g) return;
-    var cb = tl.getBoundingClientRect(), bb = g.getBoundingClientRect();
-    tip.textContent = g.getAttribute('data-tip');
-    tip.style.left = (bb.left - cb.left + bb.width / 2) + 'px'; tip.style.top = (bb.top - cb.top - 6) + 'px';
-    tip.classList.add('on');
-  });
-  tl.addEventListener('mouseleave', function () { tip.classList.remove('on'); });
-  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  new MutationObserver(function () {
-    if (card.hidden || reduce) return;
-    var t0 = performance.now();
-    (function f(t) {
-      var k = Math.min(1, (t - t0) / 1100), e = 1 - Math.pow(1 - k, 3);
-      num.textContent = Math.round(32 - 18 * e) + ' days';
-      if (k < 1) requestAnimationFrame(f);
-    })(t0);
-  }).observe(card, { attributes: true, attributeFilter: ['hidden'] });
 })();
 
 /* testimonials carousel: arrows step one card at a time; swiping and trackpad scrolling work natively */

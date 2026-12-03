@@ -35,19 +35,50 @@
 <img src="/static/landing/img/althais-mark-ink.png" alt="" style="width:26px; height:26px; display:block">
 <span style="font-weight:500; font-size:14px; letter-spacing:.4em; color:#141414">ALTHAIS</span>
 </a>
+{% import "_mega.html" as mg %}
+<div class="tn-tabs">
+{% for label in ["Products", "Who We Serve", "Resources"] %}
+<div class="nav-dd has-mega">
+<button type="button" class="tn-tab" aria-haspopup="true" aria-expanded="false">{{ label }}</button>
+{{ mg.panel(label, mg.MEGA[label]) }}
+</div>
+{% endfor %}
+</div>
 <div style="margin-left:auto; display:flex; align-items:center; gap:14px">
 <a class="navlink signin" href="/login">Sign in</a>
 <a class="ink" href="/demo" style="display:inline-flex; align-items:center; min-height:36px; box-sizing:border-box; padding:0 18px; border-radius:999px; background:#141414; color:#FFFFFF; font-size:14px; font-weight:400; white-space:nowrap">Request a demo</a>
 </div>
 </div>
 </nav>
+<script>
+  // home header mega menus: hover opens (short close delay so the pointer can reach the panel), click/tap toggles, Escape or outside click closes
+  (function () {
+    var hdr = document.currentScript.previousElementSibling, dds = [].slice.call(hdr.querySelectorAll('.nav-dd')), closeT = 0;
+    function set(dd, open) { dd.classList.toggle('open', open); dd.querySelector('button').setAttribute('aria-expanded', open ? 'true' : 'false'); }
+    function sync() { hdr.classList.toggle('mega-open', dds.some(function (o) { return o.classList.contains('open'); })); }
+    dds.forEach(function (dd) {
+      dd.querySelector('button').addEventListener('click', function (e) {
+        e.stopPropagation(); var open = !dd.classList.contains('open');
+        dds.forEach(function (o) { set(o, false); }); set(dd, open); sync();
+      });
+      dd.addEventListener('mouseenter', function () {
+        clearTimeout(closeT);
+        hdr.classList.toggle('mega-swap', dds.some(function (o) { return o !== dd && o.classList.contains('open'); }));
+        dds.forEach(function (o) { if (o !== dd) set(o, false); }); set(dd, true); sync();
+      });
+      dd.addEventListener('mouseleave', function () { closeT = setTimeout(function () { set(dd, false); hdr.classList.remove('mega-swap'); sync(); }, 160); });
+    });
+    document.addEventListener('click', function (e) { if (!hdr.contains(e.target)) { dds.forEach(function (dd) { set(dd, false); }); sync(); } });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { dds.forEach(function (dd) { set(dd, false); }); sync(); } });
+  })();
+</script>
 
 <section data-ref="hero" style="position:relative; overflow:hidden; color:#141414">
 <canvas data-ref="canvas" aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; display:block"></canvas>
 
 <div style="position:relative; max-width:1100px; margin:0 auto; padding:104px 32px 80px; text-align:center">
-<h1 style="margin:0; font-weight:400; font-size:clamp(44px, 5.6vw, 84px); line-height:1.02; letter-spacing:-.025em">From encounter.<br>To revenue.</h1>
-<p style="margin:28px auto 0; max-width:580px; font-size:17px; line-height:1.4; color:#141414">Althais is a complete agentic billing platform that gets providers paid without the paperwork.</p>
+<h1 style="margin:0; font-weight:400; font-size:clamp(44px, 5.6vw, 84px); line-height:1.02; letter-spacing:-.025em">Intelligence that<br>transforms healthcare.</h1>
+<p style="margin:28px auto 0; max-width:580px; font-size:17px; line-height:1.4; color:#141414">Althais is an agentic platform that helps healthcare organizations run more efficiently.</p>
 </div>
 
 <div data-ref="panel" class="hero-panel">
@@ -117,15 +148,15 @@
 <div class="logo-run"><div class="logo-track"><img src="/static/landing/img/logo-tarin.svg" alt="Tarin Health" style="height:48px"><img src="/static/landing/img/logo-hamilton.svg" alt="Hamilton HealthBox" style="height:41px"><img src="/static/landing/img/logo-ward.svg" alt="Ward Memorial Hospital" style="height:41px"><img src="/static/landing/img/logo-permian.svg" alt="Permian Regional Medical Center" style="height:41px"><img src="/static/landing/img/logo-tarin.svg" alt="" style="height:48px"><img src="/static/landing/img/logo-hamilton.svg" alt="" style="height:41px"><img src="/static/landing/img/logo-ward.svg" alt="" style="height:41px"><img src="/static/landing/img/logo-permian.svg" alt="" style="height:41px"><img src="/static/landing/img/logo-tarin.svg" alt="" style="height:48px"><img src="/static/landing/img/logo-hamilton.svg" alt="" style="height:41px"><img src="/static/landing/img/logo-ward.svg" alt="" style="height:41px"><img src="/static/landing/img/logo-permian.svg" alt="" style="height:41px"><img src="/static/landing/img/logo-tarin.svg" alt="" style="height:48px"><img src="/static/landing/img/logo-hamilton.svg" alt="" style="height:41px"><img src="/static/landing/img/logo-ward.svg" alt="" style="height:41px"><img src="/static/landing/img/logo-permian.svg" alt="" style="height:41px"></div></div>
 </section>
 
-<section aria-label="Built for clinics" class="split clinics" style="position:relative; display:grid; grid-template-columns:1fr 1fr; min-height:560px; color:#FFFFFF; background:#000">
+<section aria-label="Built for Healthcare" class="split clinics" style="position:relative; display:grid; grid-template-columns:1fr 1fr; min-height:560px; color:#FFFFFF; background:#000">
 <div style="position:relative; overflow:hidden; background:#02070b">
 <img src="/static/landing/img/hero-art.jpg" alt="" class="clinics-drift" style="position:absolute; inset:-4%; width:108%; height:108%; object-fit:cover; object-position:30% 50%; display:block; filter:brightness(.85) contrast(1.08) saturate(.9)">
 <div aria-hidden="true" style="position:absolute; inset:0; background:linear-gradient(90deg, rgba(2,7,11,.82) 0%, rgba(2,7,11,.55) 42%, rgba(2,7,11,.05) 85%), linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,.65) 100%)"></div>
 <div aria-hidden="true" style="position:absolute; inset:0; background-image:linear-gradient(rgba(255,255,255,.16) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.16) 1px, transparent 1px); background-size:113px 113px; background-position:43px 18px; -webkit-mask-image:linear-gradient(180deg, #000 0%, rgba(0,0,0,.55) 100%); mask-image:linear-gradient(180deg, #000 0%, rgba(0,0,0,.55) 100%)"></div>
 <div style="position:absolute; left:48px; right:48px; bottom:64px">
-<span style="font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:14px; letter-spacing:.04em; text-transform:uppercase; color:#FFFFFF">Built for clinics</span>
-<h2 style="margin:18px 0 0; font-weight:400; font-size:clamp(40px, 4.4vw, 66px); line-height:1.02; letter-spacing:-.025em; color:#FFFFFF">AI for every<br>clinic</h2>
-<p style="margin:22px 0 0; max-width:480px; font-size:17px; line-height:1.45; text-wrap:balance; color:#FFFFFF">Your patients. Your focus. Althais handles the coding, checks and claims, so your team spends its time on care instead of paperwork.</p>
+<span style="font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:14px; letter-spacing:.04em; text-transform:uppercase; color:#FFFFFF">Built for Healthcare</span>
+<h2 style="margin:18px 0 0; font-weight:400; font-size:clamp(40px, 4.4vw, 66px); line-height:1.02; letter-spacing:-.025em; color:#FFFFFF">AI for every<br>workflow</h2>
+<p style="margin:22px 0 0; max-width:480px; font-size:17px; line-height:1.45; text-wrap:balance; color:#FFFFFF">Your patients. Your focus. Althais understands how your organization operates, identifies inefficiencies, and deploys AI agents to automate workflows.</p>
 <a href="#top" style="margin-top:28px; display:inline-flex; align-items:center; min-height:52px; box-sizing:border-box; padding:0 26px; border-radius:999px; background:#FFFFFF; color:#141414; font-size:18px">Explore now</a>
 </div>
 </div>
@@ -145,7 +176,7 @@
 <div class="cardtext" style="position:absolute; left:64px; top:0; bottom:0; width:min(480px, 38%); display:flex; flex-direction:column; justify-content:center">
 <span class="cardlabel" style="position:relative; z-index:1; will-change:transform; transition:transform .12s linear; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:14px; font-weight:400; letter-spacing:.04em; text-transform:uppercase; color:#FFFFFF">Our platform</span>
 <h3 style="width:min(760px, 56vw); margin:18px 0 0; font-weight:400; font-size:clamp(32px, 3.2vw, 48px); line-height:1.15; letter-spacing:-.02em; color:#FFFFFF">Althais: Healthcare AI Without Compromises</h3>
-<p style="margin:18px 0 0; font-size:15px; line-height:1.45; color:#FFFFFF">A fully ownable agentic platform built to bring accuracy, compliance, and control to your revenue cycle.</p>
+<p style="margin:18px 0 0; font-size:15px; line-height:1.45; color:#FFFFFF">A fully ownable agentic platform built to bring intelligence, automation, and control to every healthcare workflow.</p>
 <a href="#top" style="margin-top:28px; align-self:flex-start; display:inline-flex; align-items:center; min-height:52px; box-sizing:border-box; padding:0 26px; border-radius:999px; background:#FFFFFF; color:#141414; font-size:18px; font-weight:400">Explore Althais</a>
 </div>
 
@@ -197,8 +228,8 @@
 <canvas data-ref="globe" aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; display:block"></canvas>
 <div class="cardtext" style="position:absolute; left:64px; top:0; bottom:0; width:min(520px, 44%); display:flex; flex-direction:column; justify-content:center">
 <span class="cardlabel" style="position:relative; z-index:1; will-change:transform; transition:transform .12s linear; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:14px; font-weight:400; letter-spacing:.04em; text-transform:uppercase; color:#FFFFFF">Althais models</span>
-<h3 style="margin:18px 0 0; font-weight:400; font-size:clamp(32px, 3.2vw, 48px); line-height:1.15; letter-spacing:-.02em; color:#FFFFFF">AI that thinks like your best biller.</h3>
-<p style="margin:18px 0 0; font-size:15px; line-height:1.45; text-wrap:balance; color:#FFFFFF">Purpose-built models for coding, audit, and claim review, run privately so patient data never leaves your control.</p>
+<h3 style="margin:18px 0 0; font-weight:400; font-size:clamp(32px, 3.2vw, 48px); line-height:1.15; letter-spacing:-.02em; color:#FFFFFF">AI that understands how healthcare operates.</h3>
+<p style="margin:18px 0 0; font-size:15px; line-height:1.45; text-wrap:balance; color:#FFFFFF">Purpose-built intelligence prioritizes high-value opportunities and deploys specialized agents across your healthcare workflows.</p>
 <a href="#top" style="margin-top:28px; align-self:flex-start; display:inline-flex; align-items:center; min-height:52px; box-sizing:border-box; padding:0 26px; border-radius:999px; background:#FFFFFF; color:#141414; font-size:18px; font-weight:400">Explore models</a>
 </div>
 <div class="proc win glass" style="right:64px; top:50%; transform:translateY(-50%); width:min(500px, 42%)">
@@ -222,8 +253,8 @@
 <img src="/static/landing/img/card-silk-white.jpg" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block">
 <div class="cardtext" style="position:absolute; left:64px; top:0; bottom:0; width:min(520px, 44%); display:flex; flex-direction:column; justify-content:center">
 <span class="cardlabel" style="position:relative; z-index:1; will-change:transform; transition:transform .12s linear; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:14px; font-weight:400; letter-spacing:.04em; text-transform:uppercase; color:#4A463E">Data vault</span>
-<h3 style="margin:18px 0 0; font-weight:400; font-size:clamp(32px, 3.2vw, 48px); line-height:1.15; letter-spacing:-.02em; color:#141414">Self-improving claim intelligence</h3>
-<p style="margin:18px 0 0; font-size:15px; line-height:1.45; text-wrap:balance; color:#3A3833">Data Vault turns your claim history into payer‑specific intelligence, without your data ever leaving it.</p>
+<h3 style="margin:18px 0 0; font-weight:400; font-size:clamp(32px, 3.2vw, 48px); line-height:1.15; letter-spacing:-.02em; color:#141414">Self-improving workflow intelligence</h3>
+<p style="margin:18px 0 0; font-size:15px; line-height:1.45; text-wrap:balance; color:#3A3833">Every deployment strengthens Althais’ understanding of healthcare operations, enabling smarter automation and continuous improvement across workflows.</p>
 <a class="ink" href="#top" style="margin-top:28px; align-self:flex-start; display:inline-flex; align-items:center; min-height:52px; box-sizing:border-box; padding:0 26px; border-radius:999px; background:#141414; color:#FFFFFF; font-size:18px; font-weight:400">Learn more</a>
 </div>
 <div class="proc win vault" style="right:72px; top:50%; transform:translateY(-50%); width:min(480px, 40%)">
@@ -240,87 +271,36 @@
 </section>
 
 <section id="industries" class="ind" aria-label="Revenue Althais brings">
-<h2>Powering revenue across every practice</h2>
+<h2>Powering intelligence across healthcare</h2>
 <div class="ind-grid">
-<div class="ind-panel" aria-hidden="true"><div class="ind-chat pilot on" data-ind="recovered">
-<div class="ind-head"><span>Pilot Results</span><span class="pa-tag">One clinician</span></div>
-<p class="pl-sub">The same 144 claims, checked by Althais vs. the practice's previous billing.</p>
-<div class="pl-stats"><div><b data-to="144">144</b><span>claims checked</span></div><div><b data-to="25">25</b><span>with revenue recovered</span></div><div><b data-to="100" data-pre="$">$100</b><span>average per claim</span></div></div>
-<div class="pl-hero"><span><b data-to="2500" data-pre="$">$2,500</b> recovered in month one</span><span class="pl-proj">$30,000 a year projected</span></div>
-<div class="vw-chart" data-chart="pilot">
-<svg viewBox="0 0 460 190" role="img" aria-label="Recovered revenue: $2,500 measured in month one, projected to reach $30,000 after twelve months at the same rate">
-<defs><linearGradient id="plfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2F7D8E" stop-opacity=".16"/><stop offset="1" stop-color="#2F7D8E" stop-opacity="0"/></linearGradient><clipPath id="plclip"><rect class="pl-clip" x="0" y="-24" width="460" height="214"/></clipPath></defs>
-<line x1="40" x2="446" y1="164.0" y2="164.0" class="gl"/><text x="33" y="167.5" text-anchor="end" class="ax">$0k</text><line x1="40" x2="446" y1="113.3" y2="113.3" class="gl"/><text x="33" y="116.8" text-anchor="end" class="ax">$10k</text><line x1="40" x2="446" y1="62.7" y2="62.7" class="gl"/><text x="33" y="66.2" text-anchor="end" class="ax">$20k</text><line x1="40" x2="446" y1="12.0" y2="12.0" class="gl"/><text x="33" y="15.5" text-anchor="end" class="ax">$30k</text><text x="40.0" y="183" text-anchor="middle" class="ax">M1</text><text x="113.8" y="183" text-anchor="middle" class="ax">M3</text><text x="224.5" y="183" text-anchor="middle" class="ax">M6</text><text x="335.3" y="183" text-anchor="middle" class="ax">M9</text><text x="446.0" y="183" text-anchor="middle" class="ax">M12</text>
-<g clip-path="url(#plclip)">
-<path d="M40.0,164.0 L40.0,151.3 L76.9,138.7 L113.8,126.0 L150.7,113.3 L187.6,100.7 L224.5,88.0 L261.5,75.3 L298.4,62.7 L335.3,50.0 L372.2,37.3 L409.1,24.7 L446.0,12.0 L446.0,164.0 Z" fill="url(#plfill)"/>
-<polyline points="40.0,151.3 76.9,138.7 113.8,126.0 150.7,113.3 187.6,100.7 224.5,88.0 261.5,75.3 298.4,62.7 335.3,50.0 372.2,37.3 409.1,24.7 446.0,12.0" fill="none" stroke="#2F7D8E" stroke-width="2" stroke-dasharray="5 5" stroke-linecap="round"/>
-<circle cx="446.0" cy="12.0" r="4" fill="#FFFFFF" stroke="#2F7D8E" stroke-width="2"/>
-<text x="440.0" y="4.0" text-anchor="end" class="lbl">Projected</text>
-</g>
-<circle class="pl-pulse" cx="40.0" cy="151.3" r="5"/>
-<circle cx="40.0" cy="151.3" r="5" fill="#2F7D8E" stroke="#FFFFFF" stroke-width="2"/>
-<text x="50.0" y="167.3" class="lbl">Measured</text>
-<line class="xh" x1="0" x2="0" y1="12" y2="164"/><circle class="xd" r="4.5" cx="0" cy="0"/>
-<rect class="hit" x="40" y="12" width="406" height="152" fill="transparent"/>
-</svg>
-<div class="vw-tip" role="status"></div>
-</div>
-<p class="pl-note">Month one measured in the pilot. Months two to twelve projected at the same rate.</p>
-</div>
-<div class="ind-chat" data-ind="denials" hidden>
-<div class="ind-head"><span>Denial Rate</span><span class="pa-tag">Illustrative</span></div>
-<p class="pl-sub">One practice's denial rate, before and after Althais goes live.</p>
-<div class="dn-hero"><span class="dn-from">11%</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="dn-to" data-to="3.9" data-dec="1" data-post="%">3.9%</span><span class="dn-cap">denial rate after six months</span></div>
-<div class="vw-chart" data-chart="denials" data-vals='[11.2, 10.8, 11.5, 11.0, 8.4, 6.5, 5.2, 4.6, 4.1, 3.9]' data-labels='["M-3", "M-2", "M-1", "Live", "M1", "M2", "M3", "M4", "M5", "M6"]'>
-<svg viewBox="0 0 460 200" role="img" aria-label="Illustrative denial rate: about 11% for three months, then falling to 3.9% six months after Althais goes live">
-<defs><linearGradient id="dnfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2F7D8E" stop-opacity=".16"/><stop offset="1" stop-color="#2F7D8E" stop-opacity="0"/></linearGradient><clipPath id="dnclip"><rect class="pl-clip" x="0" y="-24" width="460" height="224"/></clipPath></defs>
-<line x1="36" x2="446" y1="174.0" y2="174.0" class="gl"/><text x="29" y="177.5" text-anchor="end" class="ax">0%</text><line x1="36" x2="446" y1="117.6" y2="117.6" class="gl"/><text x="29" y="121.1" text-anchor="end" class="ax">5%</text><line x1="36" x2="446" y1="61.1" y2="61.1" class="gl"/><text x="29" y="64.6" text-anchor="end" class="ax">10%</text><text x="36.0" y="193" text-anchor="middle" class="ax">M-3</text><text x="172.7" y="193" text-anchor="middle" class="ax">Live</text><text x="309.3" y="193" text-anchor="middle" class="ax">M3</text><text x="446.0" y="193" text-anchor="middle" class="ax">M6</text>
-<line x1="172.7" x2="172.7" y1="10" y2="174" class="golive"/>
-<text x="178.7" y="18" class="lbl">Althais goes live</text>
-<g clip-path="url(#dnclip)">
-<path d="M172.7,174.0 L172.7,49.9 L218.2,79.2 L263.8,100.6 L309.3,115.3 L354.9,122.1 L400.4,127.7 L446.0,130.0 L446.0,174.0 Z" fill="url(#dnfill)"/>
-<polyline points="36.0,47.6 81.6,52.1 127.1,44.2 172.7,49.9" fill="none" stroke="#A3ABB0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="172.7,49.9 218.2,79.2 263.8,100.6 309.3,115.3 354.9,122.1 400.4,127.7 446.0,130.0" fill="none" stroke="#2F7D8E" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="446.0" cy="130.0" r="4.5" fill="#2F7D8E" stroke="#FFFFFF" stroke-width="2"/>
-<text x="438.0" y="120.0" text-anchor="end" class="lbl">3.9%</text>
-</g>
-<line class="xh" x1="0" x2="0" y1="16" y2="174"/><circle class="xd" r="4.5" cx="0" cy="0"/>
-<rect class="hit" x="36" y="16" width="410" height="158" fill="transparent"/>
-</svg>
-<div class="vw-tip" role="status"></div>
-</div>
-<p class="pl-note">Illustrative example. Real pilot figures coming soon.</p>
-</div>
-<div class="ind-chat" data-ind="costs" hidden>
-<div class="ind-head"><span>Cost per Claim</span><span class="pa-tag">Pilot clinic</span></div>
-<div class="cs-hero"><span class="cs-num" data-to="2.40">$2.40</span><span class="cs-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>71%</span></div>
-<p class="pl-sub">vs. outsourced coding · pilot clinic</p>
-<div class="cs-bars" data-chart="cost">
-<div class="cs-row"><span class="cs-l">Before</span><span class="cs-track"><i class="cs-bar old" style="--w:100%" data-tip="Before: $8.30 per claim with outsourced coding"></i></span><span class="cs-v">$8.30</span></div>
-<div class="cs-row"><span class="cs-l">With Althais</span><span class="cs-track"><i class="cs-bar new" style="--w:28.9%" data-tip="With Althais: $2.40 per claim"></i></span><span class="cs-v">$2.40</span></div>
-<div class="vw-tip" role="status"></div>
-</div>
-<div class="cs-list">
-<div><span>Coding hours saved</span><b>46 hrs/month</b></div>
-<div><span>Outsourcing replaced</span><b>$X/month</b></div>
-<div><span>Claims per biller</span><b>3.2×</b></div>
-</div>
+<div class="ind-panel" aria-hidden="true"><div class="ind-chat on" data-ind="recovered">
+<div class="ind-head"><span>Recovered Revenue</span><span class="pa-tag">Illustrative</span></div>
+<p class="pl-sub">Revenue recovered as Althais agents resolve operational inefficiencies.</p>
+<div class="dn-hero"><span class="dn-to" data-to="52.5" data-dec="1" data-pre="$" data-post="k">$52.5k</span><span class="dn-cap">recovered in year one, with three agents deployed</span></div>
+<div class="vw-chart lc" data-lc='{"max": 60, "ticks": [0, 20, 40, 60], "fmt": "k", "labels": ["M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M10", "M11", "M12"], "xlab": [0, 3, 6, 9, 11], "series": [{"name": "Recovered to date", "color": "#2F7D8E", "area": true, "vals": [2.5, 5, 7.5, 11.5, 15.5, 19.5, 25, 30.5, 36, 41.5, 47, 52.5]}], "marks": [[0, "Coding agent"], [3, "Charge capture"], [6, "Denial prevention"]], "tip": "Recovered to date"}'><svg viewBox="0 0 460 200" role="img" aria-label="Illustrative: cumulative revenue recovered climbs from $2.5k in month one to $52.5k by month twelve, rising faster as coding, charge capture and denial prevention agents are deployed"></svg><div class="vw-tip" role="status"></div></div>
+<p class="pl-note">Illustrative example. In our pilot, Althais recovered $2,500 in month one across 144 claims.</p>
 </div>
 <div class="ind-chat" data-ind="payment" hidden>
-<div class="ind-head"><span>Days to Payment</span><span class="pa-tag">Pilot clinic</span></div>
-<div class="cs-hero"><span class="cs-num tl-num">14 days</span><span class="cs-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>18 days</span></div>
-<p class="pl-sub">Average, submission to payment</p>
-<div class="tl" data-chart="timeline">
-<div class="tl-row"><span class="cs-l">Before</span><span class="tl-track old"><i class="tl-seg s0" style="--w:25.000%" data-tip="Before · Coding: 8 days"></i><i class="tl-seg s1" style="--w:21.875%" data-tip="Before · Rework: 7 days"></i><i class="tl-seg s2" style="--w:9.375%" data-tip="Before · Submission: 3 days"></i><i class="tl-seg s3" style="--w:43.750%" data-tip="Before · Payer review: 14 days"></i></span><span class="cs-v">32 days</span></div>
-<div class="tl-row"><span class="cs-l">With Althais</span><span class="tl-track new"><i class="tl-seg s0" style="--w:3.125%" data-tip="With Althais · Coding: 1 day"></i><i class="tl-seg s1" style="--w:3.125%" data-tip="With Althais · Rework: 1 day"></i><i class="tl-seg s2" style="--w:3.125%" data-tip="With Althais · Submission: 1 day"></i><i class="tl-seg s3" style="--w:34.375%" data-tip="With Althais · Payer review: 11 days"></i></span><span class="cs-v">14 days</span></div>
-<div class="tl-legend"><span><i class="s0"></i>Coding</span><span><i class="s1"></i>Rework</span><span><i class="s2"></i>Submission</span><span><i class="s3"></i>Payer review</span><span class="tl-paid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>Paid</span></div>
-<div class="vw-tip" role="status"></div>
+<div class="ind-head"><span>Operational Intelligence</span><span class="pa-tag">Conceptual</span></div>
+<p class="pl-sub">Cumulative operational value identified as more workflows are analyzed.</p>
+<div class="lc-legend"><span><i class="lg-old"></i>Traditional</span><span><i class="lg-grn"></i>With Althais</span></div>
+<div class="vw-chart lc" data-lc='{"max": 100, "ticks": [0, 25, 50, 75, 100], "noy": true, "nohover": true, "h": 250, "labels": ["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""], "xlab": [], "xtitle": "Workflows analyzed", "ytitle": "Operational value identified", "fill": "#3F8F5C", "series": [{"name": "Traditional", "color": "#A3ABB0", "dash": true, "vals": [6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0]}, {"name": "With Althais", "color": "#3F8F5C", "area": true, "vals": [6.0, 7.2, 9.2, 11.7, 14.7, 18.1, 21.7, 25.6, 29.8, 34.3, 38.9, 43.8, 48.9, 54.2, 59.7, 65.3, 71.1, 77.1, 83.2, 89.5, 96.0]}]}'><svg viewBox="0 0 460 250" role="img" aria-label="Conceptual chart: with Althais, the operational value identified rises steeply as more workflows are analyzed; with traditional operations it grows slowly and stays flat"></svg><div class="vw-tip" role="status"></div></div>
+<p class="pl-note">Conceptual illustration, not measured data.</p>
 </div>
-<div class="cs-list">
-<div><span>First-pass rate</span><b>98.1% <em class="ok-pill">Ready</em></b></div>
-<div><span>Resubmissions</span><b>↓ 64%</b></div>
-<div><span>Days in A/R</span><b>31 → 19</b></div>
+<div class="ind-chat" data-ind="denials" hidden>
+<div class="ind-head"><span>Autonomous Workflows</span><span class="pa-tag">Illustrative</span></div>
+<p class="pl-sub">Manual workload falls as more AI agents are deployed.</p>
+<div class="dn-hero"><span class="dn-from">120 hrs</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="dn-to" data-to="37" data-from="120" data-post=" hrs">37 hrs</span><span class="dn-cap">manual work per week</span></div>
+<div class="vw-chart lc" data-lc='{"max": 140, "ticks": [0, 40, 80, 120], "fmt": "h", "labels": ["0", "1", "2", "3", "4", "5", "6", "7", "8"], "xlab": [0, 2, 4, 6, 8], "xtitle": "AI agents deployed", "series": [{"name": "Manual work", "color": "#2F7D8E", "area": true, "vals": [120, 104, 88, 74, 62, 52, 45, 40, 37]}], "tipx": "agents", "tip": "Manual work"}'><svg viewBox="0 0 460 200" role="img" aria-label="Illustrative: manual work falls from 120 hours a week with no agents to 37 hours a week with eight AI agents deployed"></svg><div class="vw-tip" role="status"></div></div>
+<p class="pl-note">Illustrative example. Hours of manual work per week for one team.</p>
 </div>
+<div class="ind-chat" data-ind="costs" hidden>
+<div class="ind-head"><span>Lower Operating Costs</span><span class="pa-tag">Illustrative</span></div>
+<p class="pl-sub">Traditional costs climb with volume. With Althais, they grow far more slowly.</p>
+<div class="dn-hero"><span class="dn-to" data-to="40" data-post="%">40%</span><span class="dn-cap">lower operating cost by quarter nine</span></div>
+<div class="lc-legend"><span><i class="lg-old"></i>Traditional</span><span><i class="lg-new"></i>With Althais</span></div>
+<div class="vw-chart lc" data-lc='{"max": 200, "min": 80, "ticks": [80, 120, 160, 200], "fmt": "i", "labels": ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "Q8", "Q9"], "xlab": [0, 2, 4, 6, 8], "series": [{"name": "Traditional", "color": "#A3ABB0", "dash": true, "vals": [100, 108, 117, 127, 138, 150, 163, 177, 192]}, {"name": "With Althais", "color": "#2F7D8E", "vals": [100, 102, 104, 106, 108, 110, 112, 114, 116]}], "gap": true}'><svg viewBox="0 0 460 200" role="img" aria-label="Illustrative: starting from the same cost index of 100, traditional operating costs rise to 192 by quarter nine while costs with Althais rise only to 116"></svg><div class="vw-tip" role="status"></div></div>
+<p class="pl-note">Illustrative example. Operating cost index, quarter one = 100.</p>
 </div>
 <div class="ind-chat" data-ind="emr" hidden>
 <div class="ind-head"><span>EMR Integrations</span><span class="pa-tag">Works where you work</span></div>
@@ -339,26 +319,26 @@
 </div></div>
 </div>
 <div class="ind-item" data-ind="payment">
-<button type="button" class="ind-t" aria-expanded="false">Faster payment</button>
+<button type="button" class="ind-t" aria-expanded="false">Operational intelligence</button>
 <div class="ind-body"><div>
-<p class="ind-d">Clean claims get paid faster and keep cash flow steady.</p>
-<ul class="ind-checks"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Higher first-pass rates</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Fewer appeals and resubmissions</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Shorter days in A/R</li></ul>
+<p class="ind-d">Understand how your organization operates and uncover opportunities for improvement.</p>
+<ul class="ind-checks"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Map existing workflows</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Identify root causes</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Prioritize opportunities by ROI</li></ul>
 <a class="ind-more" href="#top">Learn more<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
 </div></div>
 </div>
 <div class="ind-item" data-ind="denials">
-<button type="button" class="ind-t" aria-expanded="false">Fewer denials</button>
+<button type="button" class="ind-t" aria-expanded="false">Autonomous workflows</button>
 <div class="ind-body"><div>
-<p class="ind-d">Althais checks every claim against payer rules before it goes out, so fewer come back.</p>
-<ul class="ind-checks"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Catch denials before submission</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Fix modifiers and bundling automatically</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Resubmit in minutes, not days</li></ul>
+<p class="ind-d">Deploy specialized AI agents that turn operational insights into measurable outcomes.</p>
+<ul class="ind-checks"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Automate repetitive tasks</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Connect fragmented systems</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Reduce manual intervention</li></ul>
 <a class="ind-more" href="#top">Learn more<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
 </div></div>
 </div>
 <div class="ind-item" data-ind="costs">
-<button type="button" class="ind-t" aria-expanded="false">Lower billing costs</button>
+<button type="button" class="ind-t" aria-expanded="false">Continuous improvement</button>
 <div class="ind-body"><div>
-<p class="ind-d">Coding and follow-up run without extra staff or outsourcing.</p>
-<ul class="ind-checks"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Replace outsourced coding spend</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Cut hours spent on rework</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Scale without hiring</li></ul>
+<p class="ind-d">Intelligence that compounds with every deployment, making your operations more efficient over time.</p>
+<ul class="ind-checks"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Learn from every deployment</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Reuse validated workflow intelligence</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Scale without increasing overhead</li></ul>
 <a class="ind-more" href="#top">Learn more<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
 </div></div>
 </div>
@@ -374,6 +354,7 @@
 </div>
 </div>
 </section>
+
 
 <div style="position:relative; background:#FFFFFF">
 <section id="stories" style="padding:112px 40px 0">
@@ -410,7 +391,7 @@
 <img src="/static/landing/img/cta-glow.jpg" alt="" class="cta-bg clinics-drift">
 <div class="cta-shade" aria-hidden="true"></div>
 <div class="cta-in">
-<h2>Collect what you earned</h2>
+<h2>Unlock operational value</h2>
 <div id="demo" class="cta-btns" style="scroll-margin-top:320px">
 <a href="/demo" class="cta-pri">Request a demo</a>
 <a href="#top" class="cta-sec">Join Althais</a>

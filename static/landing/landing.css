@@ -507,3 +507,68 @@ html{scroll-behavior:smooth}@media (prefers-reduced-motion:reduce){html{scroll-b
 .em-more{justify-content:center;gap:14px;padding:0}
 .em-word{font-weight:500;font-size:14px;letter-spacing:.4em;margin-right:-.4em;color:#141414;line-height:1}
 .em-word{letter-spacing:.22em;margin-right:-.22em}.em-more{gap:12px}
+/* home header: Cohere-style tabs and mega menus (markup from templates/_mega.html) */
+.tn-tabs{display:flex;align-items:center;gap:4px;margin-left:-8px}
+.tn-tab{height:38px;padding:0 14px;border:0;border-radius:10px;background:none;font:inherit;font-size:15px;color:#141414;cursor:pointer;transition:background .15s}
+.tn-tab:hover,.nav-dd.open .tn-tab{background:rgba(20,20,20,.06)}
+.topnav .mega{--accent:#1F6FEB;--ink:#171717;position:absolute;left:0;right:0;top:100%;z-index:60;overflow:hidden;background:#FFFFFF;color:var(--ink);border-top:1px solid #ECECEC;border-bottom:1px solid #ECECEC;box-shadow:0 28px 40px -32px rgba(15,23,42,.25);opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .18s ease,transform .2s ease,visibility 0s .2s;font-family:Inter,system-ui,sans-serif}
+.topnav .nav-dd.open .mega,.topnav .nav-dd:focus-within .mega{opacity:1;visibility:visible;transform:none;transition:opacity .22s ease,transform .26s cubic-bezier(.2,.8,.2,1),visibility 0s}
+.topnav.mega-swap .mega{transition:none !important}
+.topnav .mega-in{padding:0 40px}
+.topnav .mega-cols{display:grid;grid-template-columns:1.12fr 1fr 1fr 1fr;gap:40px;max-width:1240px;padding:34px 0 44px}
+.topnav .mega-col{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.topnav .mega-h{display:block;margin:0 0 20px;font-size:14.5px;font-weight:400;color:#6B6F76}
+.topnav .mega a{text-decoration:none;color:var(--ink)}
+.topnav .mega-big{display:block;padding:2px 0 22px}
+.topnav .mega-big b{display:block;font-size:27px;font-weight:400;letter-spacing:-.02em;line-height:1.15;transition:color .15s}
+.topnav .mega-big span,.topnav .mega-li span{display:block;margin-top:6px;font-size:15px;color:#6B6F76}
+.topnav .mega-li span{margin-top:4px}
+.topnav .mega-li{display:block;padding:0 0 18px}
+.topnav .mega-li b{display:block;font-size:17px;font-weight:400;line-height:1.3;transition:color .15s}
+.topnav .mega-ic{display:flex;align-items:center;gap:12px;height:36px;font-size:16.5px;transition:color .15s}
+.topnav .mega-ic svg{width:19px;height:19px;flex:0 0 19px;color:#171717;transition:color .15s}
+.topnav .mega-pl{display:block;padding:0 0 18px;font-size:16.5px;transition:color .15s}
+.topnav .mega-more{display:inline-flex;align-items:center;gap:7px;margin-top:10px;font-size:17px}
+.topnav .mega-more svg{transition:transform .2s}.topnav .mega-more:hover svg{transform:translateX(3px)}
+.topnav .mega-big:hover b,.topnav .mega-li:hover b,.topnav .mega-ic:hover,.topnav .mega-ic:hover svg,.topnav .mega-pl:hover,.topnav .mega-more:hover,.topnav .mega a:focus-visible{color:var(--accent);outline:none}
+.topnav .mega-feat{display:none}
+@media (max-width:900px){.tn-tabs{display:none}}
+@media (max-width:1100px){.topnav .mega-cols{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){.topnav .mega{transition:none !important}}
+/* tab visuals: savings band, legend, and the Smarter Operations diagram */
+.vw-chart .lc-gap{fill:#2F7D8E;fill-opacity:.08}
+.vw-chart .lc-sav{fill:#2F7D8E}
+.lc-legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:#4A463E}
+.lc-legend span{display:inline-flex;align-items:center;gap:6px}
+.lc-legend i{display:inline-block;width:16px;height:0;border-top:2px solid #2F7D8E}
+.lc-legend i.lg-old{border-top:2px dashed #8A9196}
+.ind-chat .lc-legend+.vw-chart{margin-top:4px}
+.ops-wrap{margin-top:18px}
+.ops{display:block;width:100%;height:auto}
+.ops-n rect{fill:#FFFFFF;stroke:#D5DCDF;stroke-width:1;transition:stroke .2s}
+.ops-n text{font-size:11.5px;fill:#26241F}
+.ops-n:hover rect{stroke:#2F7D8E}
+.ops-ln{fill:none;stroke:#2F7D8E;stroke-opacity:.55;stroke-width:1.5;stroke-dasharray:4 5;animation:ops-flow 1.6s linear infinite;animation-delay:var(--d)}
+@keyframes ops-flow{to{stroke-dashoffset:-18}}
+.ops-ring{fill:none;stroke:#2F7D8E;stroke-opacity:.25;stroke-width:1;transform-box:fill-box;transform-origin:center;animation:ops-ring 2.6s ease-out infinite}
+@keyframes ops-ring{0%{transform:scale(.85);opacity:1}100%{transform:scale(1.18);opacity:0}}
+.ops-core{fill:#0F2A31}
+.ops-a{font-family:"Roboto Serif",Georgia,serif;font-size:30px;fill:#F2EDE3;dominant-baseline:middle}
+.ops-t{font-size:10px;letter-spacing:.06em;text-transform:uppercase;fill:#4A463E}
+.ops-list{margin-top:auto}
+@media (prefers-reduced-motion:reduce){.ops-ln,.ops-ring{animation:none}}
+.lc-legend i.lg-grn{border-top-color:#3F8F5C}
+/* mega menu type, sized to match Cohere's Products menu */
+.topnav .mega-cols{grid-template-columns:1.15fr 1fr 1fr 1fr}
+.topnav .mega-h{font-size:14.5px;margin-bottom:20px}
+.topnav .mega-big{padding-bottom:22px}
+.topnav .mega-big b{font-size:28px;white-space:nowrap}
+.topnav .mega-big span{font-size:15.5px;margin-top:6px}
+.topnav .mega-ic{height:38px;font-size:17px;gap:12px}
+.topnav .mega-ic svg{width:19px;height:19px;flex-basis:19px}
+.topnav .mega-pl{font-size:17px;padding-bottom:20px}
+.topnav .mega-li{padding-bottom:20px}
+.topnav .mega-li b{font-size:17.5px}
+.topnav .mega-li span{font-size:15.5px;margin-top:5px}
+.topnav .mega-more{font-size:17px}
+.topnav .mega-big b{font-size:22px}.topnav .mega-big span{font-size:14.5px;margin-top:4px}.topnav .mega-big{padding-bottom:20px}

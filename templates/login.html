@@ -27,7 +27,6 @@
 
 <header class="lg2-top">
   <a href="/" class="lg2-brand" aria-label="Althais home"><img src="/static/landing/img/althais-mark-ink.png" alt="" /><span>ALTHAIS</span></a>
-  <button type="button" id="top-switch" class="lg2-toplink">Sign Up</button>
 </header>
 
 <!-- .lg-left stays: the sign-in script toggles a class on it -->
@@ -88,8 +87,9 @@
       </div>
     </form>
 
-    <p class="lg2-legal">By signing up, you agree to the <a href="/legal/terms">Terms of Use</a> and <a href="/legal/privacy">Privacy Policy</a>.</p>
+    <p class="lg2-legal">By signing in, you agree to the <a href="/legal/terms">Terms of Use</a> and <a href="/legal/privacy">Privacy Policy</a>.</p>
 
+    <!-- sign-up is turned off on this page; the sign-in script still expects these elements, so they stay but are never shown -->
     <p class="lg-switch lg2-switch">
       <span id="toggle-prompt">New user?</span>
       <button id="toggle-mode" type="button" class="lg2-link">Sign up</button>
@@ -99,9 +99,5 @@
 
 <script src="/static/althais-login.js"></script>
 <script src="/static/login-v2.js?v={{ asset_v }}"></script>
-<script>
-  /* the top-right link flips between log in and sign up, same as the link under the card */
-  document.getElementById('top-switch').addEventListener('click', function () { document.getElementById('toggle-mode').click(); });
-</script>
 </body>
 </html>

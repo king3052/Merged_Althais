@@ -8,7 +8,9 @@
   var msg = $("msg"), btn = $("btn"), label = $("btn-label");
   var idleLabel = label.textContent;
   var endpoint = form.getAttribute("data-endpoint") || "/request-demo";
-  var fields = ["first_name", "last_name", "email", "practice_name", "phone"];
+  /* Book a demo has first/last name fields; Join Althais (/pilot) shares this script and has one full-name field */
+  var split = !!$("first_name");
+  var fields = (split ? ["first_name", "last_name"] : ["full_name"]).concat(["email", "practice_name", "phone"]);
   var extras = ["job_title", "practice_size", "emr", "interest", "message"];
 
   function showMsg(text, badIds) {
@@ -33,18 +35,18 @@
     e.preventDefault();
     clearMsg();
 
-    var first = $("first_name").value.trim(), last = $("last_name").value.trim();
-    var name = (first + " " + last).trim();
+    var first = split ? $("first_name").value.trim() : "", last = split ? $("last_name").value.trim() : "";
+    var name = split ? (first + " " + last).trim() : $("full_name").value.trim();
     var email = $("email").value.trim();
     var practice = $("practice_name").value.trim();
     var phone = $("phone").value.trim();
 
     var missing = [];
-    if (!first) missing.push("first_name");
-    if (!last) missing.push("last_name");
+    if (split) { if (!first) missing.push("first_name"); if (!last) missing.push("last_name"); }
+    else if (!name) missing.push("full_name");
     if (!email) missing.push("email");
     if (!practice) missing.push("practice_name");
-    if (missing.length) { showMsg("Add your first and last name, work email and practice name to continue.", missing); $(missing[0]).focus(); return; }
+    if (missing.length) { showMsg(split ? "Add your first and last name, work email and practice name to continue." : "Add your name, work email and practice name to continue.", missing); $(missing[0]).focus(); return; }
     if (email.indexOf("@") === -1) { showMsg("That email address does not look right. Please check it.", ["email"]); $("email").focus(); return; }
 
     setBusy(true);

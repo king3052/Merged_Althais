@@ -60,7 +60,7 @@
     if (sessionStorage.getItem("althais_mode") === "register") { sessionStorage.removeItem("althais_mode"); wantsRegister = true; }
   } catch (e) { /* storage blocked: fine */ }
   if (/(?:^|[?&])mode=register(?:&|$)/.test(location.search)) wantsRegister = true;
-  if (wantsRegister) setMode("register");
+  /* sign-up is turned off on the login page: links that ask for it (?mode=register, the sign-out page button) just show log in */
   /* signed out automatically after inactivity, or the session ended elsewhere */
   if (/(?:^|[?&])(idle|expired)=1(?:&|$)/.test(location.search)) showMsg("You were signed out after a while without activity. Sign in again to continue.", "ok");
 

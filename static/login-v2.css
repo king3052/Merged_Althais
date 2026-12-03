@@ -83,3 +83,4 @@ body.lg2{min-height:100vh;background:#EEEFEE;color:#141414;font-family:Inter,sys
 .lg2-brand,.lg2-toplink,.lg2-card{pointer-events:auto}
 .sh{transform:translate(var(--x,0px),var(--y,0px)) rotate(var(--rot)) rotateX(var(--tx,0deg)) rotateY(var(--ty,0deg));will-change:transform}
 .sh.grab{z-index:3}
+.lg2-switch{display:none !important}
