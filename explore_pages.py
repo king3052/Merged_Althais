@@ -324,16 +324,6 @@ PAGES = {
                 MP["/careers"]["faq"][2]])]},
         ],
     },
-    "/contact": {
-        "key": "contact", "name": "Contact Us",
-        "title": "Ready to start?",
-        "sub": MP["/contact"]["lede"],
-        "hero": {"type": "findings", "title": "Reach us", "tag": "We read every message", "rows": [("Email", "hello@althais.com"), ("Reply", "Within one business day")]},
-        "sections": [
-            {"type": "links", "title": "Pick what fits you best", "sub": "", "links": MP["/contact"]["links_grid"]},
-            {"type": "faq", "title": "Before you reach out", "groups": [("", MP["/contact"]["faq"])]},
-        ],
-    },
     "/hipaa-compliance": {
         "key": "hipaa", "name": "HIPAA Compliance",
         "title": "Built for protected health information",

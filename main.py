@@ -80,6 +80,9 @@ import patient_intake
 app.include_router(patient_intake.router)
 import demo_data
 app.include_router(demo_data.router)
+import contact   # /contact page and its message form (sent to contact@althais.com)
+contact._templates = templates
+app.include_router(contact.router)
 import careers   # /careers/<role> pages and job applications (sent to contact@althais.com)
 careers._templates = templates
 app.include_router(careers.router)

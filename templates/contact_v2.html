@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contact Us | Althais</title>
+  <meta name="description" content="Contact Althais. Send us a message, book a demo, or join the pilot. We reply within one business day." />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon/althais-tab-32.png?v=alpha3" />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon/althais-tab.svg?v=alpha3" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/favicon/althais-tab-180.png?v=alpha3" />
+  <link rel="icon" type="image/x-icon" href="/static/favicon/althais-tab.ico?v=alpha3" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&amp;family=Roboto+Serif:opsz,wght@8..144,400&amp;display=swap" />
+  <link rel="stylesheet" href="/static/landing/landing.css?v={{ asset_v }}" />
+  <link rel="stylesheet" href="/static/demo-v2.css?v={{ asset_v }}" />
+</head>
+<body class="dm2 dm2-join">
+{% set logo_href = "/" %}{% include "_home_nav.html" %}
+
+<main class="dm2-main">
+  <section class="dm2-copy">
+    <span class="dm2-eyebrow">Contact us</span>
+    <h1>Ready to start?</h1>
+    <p class="dm2-lede">Tell us about your organization and we'll be in touch, with no commitment required. We're a small team and we read every message.</p>
+    <ol class="dm2-steps">
+      <li><i>01</i><div><b>Send us a message</b><span>Questions, partnerships or anything else. We reply within one business day.</span></div></li>
+      <li><i>02</i><div><b><a href="/demo" class="dm2-inline">Book a demo</a></b><span>See Althais on work like yours, with your specialty and payers.</span></div></li>
+      <li><i>03</i><div><b><a href="/pilot" class="dm2-inline">Join the pilot</a></b><span>Try Althais on your own work before rolling it out.</span></div></li>
+    </ol>
+    <p class="dm2-direct">Prefer email? <a href="mailto:contact@althais.com">contact@althais.com</a></p>
+  </section>
+
+  <section class="dm2-card" id="form-card">
+    <div id="success" class="dm2-success" hidden>
+      <div class="dm2-ok" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></div>
+      <h2>Message sent</h2>
+      <p>Thank you. We'll reply within one business day, and a confirmation is on its way to your inbox.</p>
+      <a href="/" class="dm2-btn">Return to home</a>
+    </div>
+
+    <div id="form-wrap">
+      <h2 class="dm2-form-title">Send us a message</h2>
+      <div id="msg" class="dm2-msg" role="alert" hidden></div>
+      <form id="contact-form" novalidate>
+        <div class="cr-hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off" /></label></div>
+        <input name="full_name" type="text" autocomplete="name" required placeholder="Your name" aria-label="Your name" />
+        <input name="email" type="email" autocomplete="email" required placeholder="Work email" aria-label="Work email" />
+        <input name="organization" type="text" autocomplete="organization" placeholder="Organization (optional)" aria-label="Organization, optional" />
+        <div class="dm2-sel">
+          <select name="topic" aria-label="What is this about?">
+            <option value="" selected>What is this about?</option>
+            {% for t in topics %}<option>{{ t }}</option>{% endfor %}
+          </select>
+        </div>
+        <textarea name="message" rows="5" required placeholder="How can we help?" aria-label="How can we help?"></textarea>
+        <button id="btn" type="submit" class="dm2-btn dm2-submit"><span id="btn-label">Send message</span></button>
+        <p class="dm2-fine">We reply within one business day. Your details are only used to answer your message. See our <a href="/legal/privacy">Privacy Policy</a>.</p>
+      </form>
+    </div>
+  </section>
+</main>
+
+{% include "_home_footer.html" %}
+<script>
+  // contact form: check the basics, send it, show the confirmation
+  (function () {
+    var form = document.getElementById('contact-form'), msg = document.getElementById('msg'), btn = document.getElementById('btn'), label = document.getElementById('btn-label');
+    function show(t) { msg.textContent = t; msg.hidden = false; }
+    form.querySelectorAll('input,textarea,select').forEach(function (el) { el.addEventListener('input', function () { el.classList.remove('bad'); }); });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault(); msg.hidden = true;
+      var f = form.elements, bad = [];
+      if (!f.full_name.value.trim()) bad.push(f.full_name);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.value.trim())) bad.push(f.email);
+      if (!f.message.value.trim()) bad.push(f.message);
+      bad.forEach(function (el) { el.classList.add('bad'); });
+      if (bad.length) { show('Add your name, a valid email and a message to continue.'); bad[0].focus(); return; }
+      btn.disabled = true; label.textContent = 'Sending…';
+      fetch('/contact/message', { method: 'POST', body: new FormData(form) })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok && d.ok, d: d }; }); })
+        .then(function (res) {
+          if (res.ok) { document.getElementById('form-wrap').hidden = true; document.getElementById('success').hidden = false; }
+          else { show((res.d && res.d.error) || 'Something went wrong. Please try again, or email contact@althais.com.'); btn.disabled = false; label.textContent = 'Send message'; }
+        })
+        .catch(function () { show('Something went wrong. Please try again, or email contact@althais.com.'); btn.disabled = false; label.textContent = 'Send message'; });
+    });
+  })();
+</script>
+</body>
+</html>

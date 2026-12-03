@@ -702,3 +702,7 @@ html{scroll-behavior:smooth}@media (prefers-reduced-motion:reduce){html{scroll-b
 .ct-chip{white-space:nowrap;flex:0 0 auto}
 .colony-count small{white-space:nowrap}
 .colony-tip{padding:12px 20px}
+/* Meet the agents now has its own section, after "Powering intelligence across healthcare" */
+.agents-sec{padding:140px 40px 160px;background:#EEECE7}
+.agents-sec .agents{margin-top:0;padding-top:0}
+@media (max-width:900px){.agents-sec{padding:88px 20px 100px}}
