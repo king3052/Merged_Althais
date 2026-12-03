@@ -55,12 +55,11 @@
 <span class="op-ag op-ag-new" data-op-sideagent><i class="new"></i>Referral intake<b>new</b></span>
 </aside>
 <main class="app-main op-main">
-<div class="app-head"><div><h4>Operational Intelligence</h4><p>What your agents are working on, what they've found, and what to automate next.</p></div><div class="op-head-r"><span class="op-ill">Illustrative data</span><span class="app-btn dark"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Deploy agent</span></div></div>
+<div class="app-head"><div><h4>Operational Intelligence <span class="op-preview">Product preview</span></h4><p>Real-time intelligence across your operations.</p></div><div class="op-head-r"><span class="app-btn"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Approvals<em class="op-appr" data-op-appr>1</em></span></div></div>
 <div class="op-kpis">
 <div class="op-kpi"><small>Active agents</small><b data-op-agents>8</b><span class="op-delta up">+1 this week</span></div>
-<div class="op-kpi"><small>Workflows running</small><b>14</b><span class="op-delta">across 5 teams</span></div>
-<div class="op-kpi"><small>Inefficiencies found</small><b data-op-ineff>3</b><span class="op-delta warn">needs review</span></div>
-<div class="op-kpi"><small>Est. monthly impact</small><b>$26.3K</b><span class="op-delta">if recommendations ship</span></div>
+<div class="op-kpi"><small>Inefficiencies found</small><b data-op-ineff>3</b><span class="op-delta">being resolved by agents</span></div>
+<div class="op-kpi"><small>Est. monthly impact</small><b>$26.3K</b><span class="op-delta">projected, illustrative</span></div>
 </div>
 <div class="op-grid">
 <section class="op-card op-feed"><div class="op-card-h"><b>Live activity</b><span class="op-live"><i></i>Live</span></div>
@@ -68,20 +67,12 @@
 <li class="ok"><span class="op-ic"></span><span class="op-tx"><b>Eligibility checks completed</b><small>42 visits verified for tomorrow</small></span><span class="op-tag">Resolved</span><time>2m</time></li>
 <li class="found"><span class="op-ic"></span><span class="op-tx"><b>Inefficiency discovered</b><small>Faxed referrals often arrive without clinical notes</small></span><span class="op-tag">Discovered</span><time>6m</time></li>
 <li class="agent"><span class="op-ic"></span><span class="op-tx"><b>Agent generated: Referral intake</b><small>Split from 3 specialists to request missing notes</small></span><span class="op-tag">New agent</span><time>9m</time></li>
-<li class="opt"><span class="op-ic"></span><span class="op-tx"><b>Claim pre-check optimized</b><small>Modifier 25 added on 6 claims before sending</small></span><span class="op-tag">Optimized</span><time>14m</time></li>
 </ul></section>
-<div class="op-col">
-<section class="op-card"><div class="op-card-h"><b>Recommended automations</b><span class="op-sub">Est. impact / mo</span></div>
-<div class="op-rec"><span class="op-rec-t">Automate eligibility checks<small>Front desk · 3 systems</small></span><b>$12.4K</b><span class="op-go">Deploy</span></div>
-<div class="op-rec"><span class="op-rec-t">Pre-check claims before sending<small>Billing · payer rules</small></span><b>$9.8K</b><span class="op-go">Deploy</span></div>
-<div class="op-rec"><span class="op-rec-t">Request missing referral notes<small>Intake · fax and EMR</small></span><b>$4.1K</b><span class="op-go">Review</span></div>
+<section class="op-card op-auto"><div class="op-card-h"><b>Autonomous workflows</b><span class="op-sub">Authorized only</span></div>
+<div class="op-wfr" data-op-cycle="gen,exec,opt"><span class="op-rec-t">Referral intake<small>Requesting missing notes</small></span><span class="op-st gen"><i></i><b>Generating agent</b></span></div>
+<div class="op-wfr" data-op-cycle="exec,opt,exec"><span class="op-rec-t">Eligibility checks<small>Tomorrow's 42 visits</small></span><span class="op-st exec"><i></i><b>Executing</b></span></div>
+<div class="op-wfr" data-op-cycle="appr,exec,opt"><span class="op-rec-t">Resubmit denied claims<small>4 claims, $2.1K</small></span><span class="op-st appr"><i></i><b>Needs approval</b></span></div>
 </section>
-<section class="op-card"><div class="op-card-h"><b>Workflows running</b><span class="op-sub">Today</span></div>
-<div class="op-wf"><span>Eligibility verification</span><span class="op-bar"><i style="--w:100%"></i></span><em class="done">Done</em></div>
-<div class="op-wf"><span>Claim pre-check</span><span class="op-bar"><i class="run" style="--w:72%"></i></span><em>72%</em></div>
-<div class="op-wf"><span>Referral intake</span><span class="op-bar"><i class="run" style="--w:35%"></i></span><em>35%</em></div>
-</section>
-</div>
 </div>
 </main>
 </div>

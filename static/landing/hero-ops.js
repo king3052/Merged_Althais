@@ -8,6 +8,7 @@
   if (reduce) return;
   var EVENTS = [
     ['found', 'Inefficiency discovered', 'Prior auth status checked by phone, 3x a day', 'Discovered'],
+    ['opt', 'Agent deployed: Auth follow-up', 'Now tracking payer responses automatically', 'Executing'],
     ['agent', 'Agent generated: Auth follow-up', 'Specialist split off to track payer responses', 'New agent'],
     ['ok', 'Prior authorization approved', 'Payer response logged to the patient record', 'Resolved'],
     ['opt', 'Eligibility workflow optimized', 'Skips re-checks for coverage verified this week', 'Optimized'],
@@ -33,7 +34,7 @@
   function step() {
     var e = EVENTS[i++ % EVENTS.length];
     feed.insertBefore(li(e), feed.firstChild);
-    while (feed.children.length > 4) feed.removeChild(feed.lastChild);
+    while (feed.children.length > 3) feed.removeChild(feed.lastChild);
     age();
     if (e[0] === 'found') { ineff = ineff >= 6 ? 3 : ineff + 1; disc = ineff; bump(elIneff, ineff); bump(elDisc, disc); }
     if (e[0] === 'agent') { agents = agents >= 11 ? 8 : agents + 1; bump(elAgents, agents); if (side) { side.classList.remove('flash'); void side.offsetWidth; side.classList.add('flash'); } }
@@ -53,8 +54,23 @@
       else { b.em.textContent = Math.round(b.p) + '%'; b.em.classList.remove('done'); }
     });
   }
+  // autonomous workflows move through their states on their own (a person approves where required)
+  var LABEL = { gen: 'Generating agent', exec: 'Executing', opt: 'Optimized', appr: 'Needs approval' };
+  var flows = [].slice.call(document.querySelectorAll('[data-op-cycle]')).map(function (row, k) {
+    return { el: row.querySelector('.op-st'), seq: row.getAttribute('data-op-cycle').split(','), i: 0, wait: k };
+  });
+  var appr = document.querySelector('[data-op-appr]');
+  function tickFlows() {
+    flows.forEach(function (f) {
+      if (f.wait-- > 0) return;
+      f.i = (f.i + 1) % f.seq.length; f.wait = 1 + Math.floor(Math.random() * 2);
+      var st = f.seq[f.i];
+      f.el.className = 'op-st ' + st + ' swap'; f.el.querySelector('b').textContent = LABEL[st];
+    });
+    if (appr) appr.textContent = flows.filter(function (f) { return f.seq[f.i] === 'appr'; }).length;
+  }
   var timers = [];
-  function start() { if (timers.length) return; timers.push(setInterval(step, 3400), setInterval(tickBars, 1300)); }
+  function start() { if (timers.length) return; timers.push(setInterval(step, 3400), setInterval(tickBars, 1300), setInterval(tickFlows, 2200)); }
   function stop() { timers.forEach(clearInterval); timers = []; }
   if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { es[0].isIntersecting ? start() : stop(); }).observe(feed);
   else start();

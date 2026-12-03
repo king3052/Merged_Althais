@@ -773,3 +773,36 @@ html{scroll-behavior:smooth}@media (prefers-reduced-motion:reduce){html{scroll-b
 .op-wf em{font-style:normal;font-size:11.5px;color:#77776F;text-align:right;font-variant-numeric:tabular-nums}
 .op-wf em.done{color:#2E8B57;font-weight:500}
 @media (prefers-reduced-motion:reduce){.op-ag i.run,.op-live i,.op-list li.enter,.op-list li.enter .op-tx{animation:none}}
+/* hero dashboard, roomier */
+.op-main{gap:22px;padding:28px 28px}
+.op-kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.op-kpi{padding:16px 18px}
+.op-kpi b{font-size:24px;margin-top:6px}
+.op-grid{gap:16px;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+.op-card{padding:16px 18px}
+.op-card-h{padding-bottom:12px;margin-bottom:6px}
+.op-list li{padding:13px 2px;gap:12px}
+.op-rec{padding:13px 0}
+.op-ag{padding:8px 8px 8px 12px}
+/* hero dashboard: autonomous execution */
+.op-preview{display:inline-block;vertical-align:middle;margin-left:10px;padding:3px 9px;border-radius:999px;border:1px solid #E2E2DE;background:#FAFAF8;font:500 11px/1.4 Inter,system-ui,sans-serif;letter-spacing:.02em;color:#77776F}
+.op-appr{margin-left:4px;font-style:normal;font-size:11px;font-weight:600;padding:1px 7px;border-radius:6px;background:#F6E7C8;color:#8A5A12}
+.op-grid{align-items:stretch}
+.op-card{display:flex;flex-direction:column}
+.op-list{flex:1;display:flex;flex-direction:column}
+.op-list li{flex:1}
+.op-auto{gap:0}
+.op-wfr{flex:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid #F3F3F0;font-size:12.5px}
+.op-wfr:last-child{border-bottom:0}
+.op-st{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:999px;font-size:11.5px;white-space:nowrap;transition:background .4s,color .4s}
+.op-st b{font-weight:500}
+.op-st i{width:7px;height:7px;border-radius:50%;flex:0 0 7px}
+.op-st.gen{background:#EDE9FB;color:#5B4BC4}.op-st.gen i{background:#7A68D6;animation:op-blink 1s ease-in-out infinite}
+.op-st.exec{background:#E5EEF7;color:#2F5F96}.op-st.exec i{border:2px solid #9DB6D6;border-top-color:#2F5F96;background:none;width:9px;height:9px;flex-basis:9px;animation:op-spin .9s linear infinite}
+.op-st.opt{background:#E4F2E9;color:#24704A}.op-st.opt i{background:#2E8B57}
+.op-st.appr{background:#FBF0DA;color:#8A5A12}.op-st.appr i{background:#D99A2B;animation:op-blink 1.6s ease-in-out infinite}
+.op-st.swap{animation:op-bump .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes op-blink{50%{opacity:.25}}
+@keyframes op-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.op-st i{animation:none}}
+.op-card-h b,.op-card-h .op-sub{white-space:nowrap}
