@@ -189,6 +189,47 @@
   });
 })();
 
+/* "Recovered revenue" pilot chart: crosshair snaps to the nearest month; month one is measured, the rest projected */
+(function () {
+  var chart = document.querySelector('[data-chart="pilot"]');
+  if (!chart) return;
+  var svg = chart.querySelector('svg'), hit = chart.querySelector('.hit'), xh = chart.querySelector('.xh'), xd = chart.querySelector('.xd'), tip = chart.querySelector('.vw-tip');
+  var W = 460, H = 190, L = 40, R = 14, T = 12, B = 26;
+  hit.addEventListener('mousemove', function (e) {
+    var box = svg.getBoundingClientRect(), sx = (e.clientX - box.left) * W / box.width;
+    var i = Math.max(0, Math.min(11, Math.round((sx - L) / ((W - L - R) / 11))));
+    var x = L + (W - L - R) * i / 11, v = 2500 * (i + 1), y = T + (H - T - B) * (1 - v / 30000);
+    xh.setAttribute('x1', x); xh.setAttribute('x2', x); xd.setAttribute('cx', x); xd.setAttribute('cy', y);
+    tip.innerHTML = '<b>Month ' + (i + 1) + (i ? ' (projected)' : ' (measured)') + '</b><br>$' + v.toLocaleString('en-US') + ' recovered to date';
+    tip.style.left = (x * box.width / W) + 'px'; tip.style.top = (y * box.height / H - 10) + 'px';
+    chart.classList.add('hov'); tip.classList.add('on');
+  });
+  hit.addEventListener('mouseleave', function () { chart.classList.remove('hov'); tip.classList.remove('on'); });
+
+  // each time the tab opens (and the first time it scrolls into view): the line draws in and the numbers count up
+  var card = chart.closest('.ind-chat'), clip = chart.querySelector('.pl-clip');
+  var nums = card.querySelectorAll('[data-to]');
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function play() {
+    if (reduce) return;
+    var t0 = performance.now();
+    (function f(t) {
+      var k = Math.min(1, (t - t0) / 1300), e = 1 - Math.pow(1 - k, 3);
+      clip.setAttribute('width', (L + (W - L) * e).toFixed(1));
+      nums.forEach(function (n) {
+        var to = +n.getAttribute('data-to'), ke = Math.min(1, e * 1.25);
+        n.textContent = (n.getAttribute('data-pre') || '') + Math.round(to * ke).toLocaleString('en-US');
+      });
+      if (k < 1) requestAnimationFrame(f);
+    })(t0);
+  }
+  new MutationObserver(function () { if (!card.hidden) play(); }).observe(card, { attributes: true, attributeFilter: ['hidden'] });
+  if ('IntersectionObserver' in window) {
+    var seen = false;
+    new IntersectionObserver(function (es) { if (es[0].isIntersecting && !seen && !card.hidden) { seen = true; play(); } }, { threshold: 0.4 }).observe(card);
+  }
+})();
+
 /* tab charts: one small line-chart renderer for Recovered Revenue, Autonomous Workflows and Lower Operating Costs.
    Each chart reads its data from data-lc; hover shows a crosshair and tooltip, and the line draws in when its tab opens. */
 (function () {
