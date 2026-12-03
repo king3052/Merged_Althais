@@ -1,0 +1,44 @@
+{# Home-style header (logo, Products / Who We Serve / Resources mega menus, Sign in, Request a demo). Used by landing.html and the product pages. #}
+<nav aria-label="Main" class="topnav">
+<div style="padding:12px 40px; display:flex; align-items:center; gap:40px">
+<a href="{{ logo_href | default('#top') }}" aria-label="Althais home" style="display:flex; align-items:center; gap:12px; min-height:44px">
+<img src="/static/landing/img/althais-mark-ink.png" alt="" style="width:26px; height:26px; display:block">
+<span style="font-weight:500; font-size:14px; letter-spacing:.4em; color:#141414">ALTHAIS</span>
+</a>
+{% import "_mega.html" as mg %}
+<div class="tn-tabs">
+{% for label in ["Products", "Who We Serve", "Company"] %}
+<div class="nav-dd has-mega">
+<button type="button" class="tn-tab" aria-haspopup="true" aria-expanded="false">{{ label }}</button>
+{{ mg.panel(label, mg.MEGA[label]) }}
+</div>
+{% endfor %}
+</div>
+<div style="margin-left:auto; display:flex; align-items:center; gap:14px">
+<a class="navlink signin" href="/login">Sign in</a>
+<a class="ink" href="/demo" style="display:inline-flex; align-items:center; min-height:36px; box-sizing:border-box; padding:0 18px; border-radius:999px; background:#141414; color:#FFFFFF; font-size:14px; font-weight:400; white-space:nowrap">Request a demo</a>
+</div>
+</div>
+</nav>
+<script>
+  // home header mega menus: hover opens (short close delay so the pointer can reach the panel), click/tap toggles, Escape or outside click closes
+  (function () {
+    var hdr = document.currentScript.previousElementSibling, dds = [].slice.call(hdr.querySelectorAll('.nav-dd')), closeT = 0;
+    function set(dd, open) { dd.classList.toggle('open', open); dd.querySelector('button').setAttribute('aria-expanded', open ? 'true' : 'false'); }
+    function sync() { hdr.classList.toggle('mega-open', dds.some(function (o) { return o.classList.contains('open'); })); }
+    dds.forEach(function (dd) {
+      dd.querySelector('button').addEventListener('click', function (e) {
+        e.stopPropagation(); var open = !dd.classList.contains('open');
+        dds.forEach(function (o) { set(o, false); }); set(dd, open); sync();
+      });
+      dd.addEventListener('mouseenter', function () {
+        clearTimeout(closeT);
+        hdr.classList.toggle('mega-swap', dds.some(function (o) { return o !== dd && o.classList.contains('open'); }));
+        dds.forEach(function (o) { if (o !== dd) set(o, false); }); set(dd, true); sync();
+      });
+      dd.addEventListener('mouseleave', function () { closeT = setTimeout(function () { set(dd, false); hdr.classList.remove('mega-swap'); sync(); }, 160); });
+    });
+    document.addEventListener('click', function (e) { if (!hdr.contains(e.target)) { dds.forEach(function (dd) { set(dd, false); }); sync(); } });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { dds.forEach(function (dd) { set(dd, false); }); sync(); } });
+  })();
+</script>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ doc.title }} | Althais</title>
+  <meta name="description" content="Althais {{ doc.title }}." />
+  <link rel="canonical" href="https://althais.com{{ path }}" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon/althais-tab-32.png?v=alpha3" />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon/althais-tab.svg?v=alpha3" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/favicon/althais-tab-180.png?v=alpha3" />
+  <link rel="icon" type="image/x-icon" href="/static/favicon/althais-tab.ico?v=alpha3" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&amp;family=Roboto+Serif:opsz,wght@8..144,400&amp;display=swap" />
+  <link rel="stylesheet" href="/static/landing/landing.css?v={{ asset_v }}" />
+  <link rel="stylesheet" href="/static/landing/product.css?v={{ asset_v }}" />
+  <link rel="stylesheet" href="/static/landing/legal.css?v={{ asset_v }}" />
+</head>
+<body class="pp-body">
+<div id="top" class="pp lg">
+{% set logo_href = "/" %}{% include "_home_nav.html" %}
+
+<main>
+  <section class="lg-hero">
+    <span class="pp-eyebrow">Legal</span>
+    <h1>{{ doc.title }}</h1>
+    <p>{{ doc.updated }}</p>
+  </section>
+
+  <section class="lg-body">
+    <nav class="lg-toc" aria-label="On this page">
+      <span class="pp-eyebrow">On this page</span>
+      <ol>{% for s in doc.sections %}<li><a href="#{{ s.id }}" data-id="{{ s.id }}"><i>{{ s.num }}</i>{{ s.name }}</a></li>{% endfor %}</ol>
+      <a class="lg-other" href="{{ other[0] }}">{{ other[1] }} →</a>
+    </nav>
+    <article class="lg-doc">
+      {% for s in doc.sections %}
+      <section id="{{ s.id }}" class="lg-sec">
+        <h2><i>{{ s.num }}</i>{{ s.name }}</h2>
+        <div class="lg-text">{{ s.html | safe }}</div>
+      </section>
+      {% endfor %}
+      <p class="lg-q">Questions? Email <a href="mailto:hello@althais.com">hello@althais.com</a> or <a href="/contact">contact us</a>.</p>
+    </article>
+  </section>
+</main>
+
+{% include "_home_footer.html" %}
+</div>
+<script>
+  // highlight the section you're reading in the contents list
+  (function () {
+    var links = [].slice.call(document.querySelectorAll('.lg-toc a[data-id]'));
+    if (!('IntersectionObserver' in window)) return;
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) links.forEach(function (l) { l.classList.toggle('on', l.getAttribute('data-id') === e.target.id); }); });
+    }, { rootMargin: '-30% 0px -60% 0px' });
+    document.querySelectorAll('.lg-sec').forEach(function (s) { io.observe(s); });
+  })();
+</script>
+</body>
+</html>

@@ -5,24 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Book a Demo | Althais</title>
   <meta name="description" content="Book an Althais demo and see how AI coding and pre-submission claim checks help your practice collect what it earned. We reply within one business day." />
-  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon/althais-tab-32.png?v=alpha2" />
-  <link rel="icon" type="image/svg+xml" href="/static/favicon/althais-tab.svg?v=alpha2" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/static/favicon/althais-tab-180.png?v=alpha2" />
-  <link rel="icon" type="image/x-icon" href="/static/favicon/althais-tab.ico?v=alpha2" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon/althais-tab-32.png?v=alpha3" />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon/althais-tab.svg?v=alpha3" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/favicon/althais-tab-180.png?v=alpha3" />
+  <link rel="icon" type="image/x-icon" href="/static/favicon/althais-tab.ico?v=alpha3" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Roboto+Serif:opsz,wght@8..144,400&display=swap" />
+  <link rel="stylesheet" href="/static/landing/landing.css?v={{ asset_v }}" />
   <link rel="stylesheet" href="/static/demo-v2.css?v={{ asset_v }}" />
 </head>
 <body class="dm2">
 
-<nav class="dm2-nav" aria-label="Main">
-  <a href="/" class="dm2-brand" aria-label="Althais home"><img src="/static/landing/img/althais-mark-ink.png" alt="" /><span>ALTHAIS</span></a>
-  <div class="dm2-nav-r">
-    <a href="/login" class="dm2-signin">Sign in</a>
-    <a href="/demo" class="dm2-cta">Request a demo</a>
-  </div>
-</nav>
+{% set logo_href = "/" %}{% include "_home_nav.html" %}
 
 <main class="dm2-main">
   <section class="dm2-copy">

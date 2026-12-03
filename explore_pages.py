@@ -1,0 +1,400 @@
+"""
+explore_pages.py: the Explore and Resources pages from the Products menu, rebuilt in the new style
+(templates/site_v2.html, static/landing/product.css + explore.css + explore.js):
+
+  Explore:      /how-it-works, /value-loop, /compare, /roi-calculator
+  Resources:    /pricing, /case-studies, /faq
+  Who We Serve: /solutions, /solutions/private-practices, /solutions/hospital-systems, /solutions/revenue-cycle-teams, /walkthrough
+  Company:      /about, /careers, /contact, /hipaa-compliance
+
+Main.py includes this router before practice_pages and more_pages, so these paths render here; the old versions
+of those pages stay in those modules (their data is reused below, so the wording, tiers and FAQs stay the same).
+
+Each page is a hero plus a list of sections; section types are rendered by templates/site_v2.html:
+  stack (stacked cards), steps (numbered steps with a screenshot), grid, timeline, loop, curve, table, tiers,
+  matrix, calc, cases, faq
+"""
+
+from fastapi import APIRouter, Request
+
+import practice_pages
+import more_pages
+from product_pages import _theme
+from careers import ROLES
+
+router = APIRouter()
+_templates = None   # set by main.py
+
+PP = practice_pages.PAGES
+MP = more_pages.PAGES
+
+
+# themes: hero picture + colors (same keys as the product pages)
+THEMES = {
+    "how-it-works": _theme("silk-teal.jpg", "#061113", "#0E2328", "#7FB4C1", "#5E9E8A", "#BFD2D6", "#EEECE7", "#D9E8EC", "#2F7D8E", "127,180,193"),
+    "value-loop":   _theme("card-lumen.svg", "#0C0B1A", "#1A1838", "#A9A4F5", "#7F78E0", "#D2CFF8", "#EDEBF4", "#E3E1FA", "#5B54C8", "169,164,245"),
+    "compare":      _theme("silk-navy.jpg", "#05091A", "#102039", "#8FB4F0", "#5F8AD6", "#C9D9F4", "#E9EEF5", "#DCE7F8", "#2F5FB0", "143,180,240"),
+    "roi":          _theme("card-glass.jpg", "#071215", "#10291F", "#8FD3A8", "#5FAE80", "#C4E3D0", "#EAEFEA", "#DCEFE3", "#2E7D55", "143,211,168"),
+    "pricing":      _theme("silk-coral.jpg", "#0D0507", "#2B1A21", "#F0B49A", "#D9876A", "#F3D6C9", "#F4EDE9", "#F8E3DA", "#B65A3C", "240,180,154"),
+    "cases":        _theme("cta-glow.jpg", "#0A1520", "#132636", "#9CC3E0", "#6D9CC0", "#CFE1EE", "#E8EEF2", "#DCEAF4", "#2D6A96", "156,195,224"),
+    "faq":          _theme("card-particles.jpg", "#0A0A0B", "#1B1C1F", "#C9CED6", "#8E949E", "#DADDE2", "#ECECEC", "#E6E8EB", "#4A505A", "201,206,214"),
+}
+
+# color families shared by the pages below: (hero, card, acc, acc-strong, soft, tint, hl, ink-acc, rgb)
+PAL = {
+    "teal":     ("#061113", "#0E2328", "#7FB4C1", "#5E9E8A", "#BFD2D6", "#EEECE7", "#D9E8EC", "#2F7D8E", "127,180,193"),
+    "emerald":  ("#071215", "#10291F", "#8FD3A8", "#5FAE80", "#C4E3D0", "#EAEFEA", "#DCEFE3", "#2E7D55", "143,211,168"),
+    "violet":   ("#0C0B1A", "#1A1838", "#A9A4F5", "#7F78E0", "#D2CFF8", "#EDEBF4", "#E3E1FA", "#5B54C8", "169,164,245"),
+    "navy":     ("#05091A", "#102039", "#8FB4F0", "#5F8AD6", "#C9D9F4", "#E9EEF5", "#DCE7F8", "#2F5FB0", "143,180,240"),
+    "graphite": ("#0A0A0B", "#1B1C1F", "#C9CED6", "#8E949E", "#DADDE2", "#ECECEC", "#E6E8EB", "#4A505A", "201,206,214"),
+    "coral":    ("#0D0507", "#2B1A21", "#F0B49A", "#D9876A", "#F3D6C9", "#F4EDE9", "#F8E3DA", "#B65A3C", "240,180,154"),
+    "slate":    ("#0A1520", "#132636", "#9CC3E0", "#6D9CC0", "#CFE1EE", "#E8EEF2", "#DCEAF4", "#2D6A96", "156,195,224"),
+    "plum":     ("#030105", "#1B1424", "#C7B6EC", "#9A86C9", "#DCD2F0", "#EEEBF2", "#E6E0F2", "#6B559A", "199,182,236"),
+}
+
+
+def pal(name, img):
+    return _theme(img, *PAL[name])
+
+
+THEMES.update({
+    "private-practices":   pal("coral", "pastel-swirl.jpg"),
+    "hospital-systems":    pal("navy", "hero-silk.jpg"),
+    "revenue-cycle-teams": pal("emerald", "silk-emerald.jpg"),
+    "solutions":           pal("teal", "hero-art.jpg"),
+    "walkthrough":         pal("violet", "card-lumen.svg"),
+    "about":               pal("violet", "silk-violet.jpg"),
+    "careers":             pal("emerald", "card-glass.jpg"),
+    "contact":             pal("graphite", "silk-silver.jpg"),
+    "hipaa":               pal("slate", "hero-tahoe.jpg"),
+    "multi-specialty-groups": pal("violet", "silk-violet.jpg"),
+    "urgent-care":         pal("coral", "silk-coral.jpg"),
+    "fqhc":                pal("emerald", "card-glass.jpg"),
+    "specialty-clinics":   pal("navy", "silk-navy.jpg"),
+    "medical-billers":     pal("teal", "silk-teal.jpg"),
+    "resources":           pal("plum", "discovery-silk.jpg"),
+})
+
+
+SEG_PAGES = ("private-practices", "hospital-systems", "revenue-cycle-teams", "multi-specialty-groups", "urgent-care", "fqhc", "specialty-clinics", "medical-billers")
+
+
+def _own(href):
+    """Every care setting now has its own page, so send /solutions#x links to /solutions/x."""
+    return "/solutions/" + href.split("#", 1)[1] if href.startswith("/solutions#") else href
+
+
+def _segment(path, key, title, sub_override=None, data=None):
+    """A Who We Serve page, built from the existing segment data (more_pages / marketing_data)."""
+    d = data or MP[path]
+    rows = d["rows"]
+    return {
+        "key": key, "name": d["nav"], "title": title, "sub": sub_override or d["lede"],
+        "hero": {"type": "findings", "title": d["hero"][0]["eyebrow"].replace("Before and after · ", "Before and after · "), "tag": "One organization",
+                 "rows": [(a, b) for a, b, _ in d["hero"][0]["rows"]]},
+        "sections": [
+            {"type": "stack", "title": "What changes with Althais", "sub": "The pressures we hear about most, how the work usually gets done, and what Althais changes.",
+             "cards": [{"eyebrow": rows[0]["eyebrow"], "word": "Problem", "text": rows[0]["text"], "mock": {"type": "list", "title": "The problem", "items": rows[0]["cards"][0]["list"]}},
+                       {"eyebrow": rows[1]["eyebrow"], "word": "Today", "text": rows[1]["text"], "mock": {"type": "list", "title": "How it's done today", "items": rows[1]["cards"][0]["list"]}},
+                       {"eyebrow": rows[2]["eyebrow"], "word": "With Althais", "text": rows[2]["text"], "mock": {"type": "list", "title": "With Althais", "good": True, "items": rows[2]["cards"][0]["list"]}}]},
+            {"type": "stats", "title": d["stats_head"][1] + " " + d["stats_head"][2], "sub": "", "stats": d["stats"], "note": d["stats_note"]},
+            {"type": "quote", "title": "", "sub": "", "quote": d["quote"]},
+            {"type": "fit", "title": "Where teams like yours start", "sub": "", "fit": d["recommend"]},
+            {"type": "links", "title": "Also built for", "sub": "Every kind of care setting.", "links": [dict(l, href=_own(l["href"])) for l in d["links_grid"]]},
+            {"type": "faq", "title": "Questions from teams like yours", "groups": [("", d["faq"])]},
+        ],
+    }
+
+
+_hiw = PP["/how-it-works"]
+_cmp = PP["/compare"]
+_prc = PP["/pricing"]
+
+PAGES = {
+    "/how-it-works": {
+        "key": "how-it-works", "name": "How It Works",
+        "title": "From discovery to deployment",
+        "sub": "Althais learns how your organization works, finds the opportunities worth pursuing, and puts specialized agents to work on them, with your team in control at every step.",
+        "hero": {"type": "flow", "title": "Your Althais rollout", "tag": "Example",
+                 "steps": [("Connect your systems", "done", "Week 1"), ("Discover how work moves", "done", "Discovery Engine"), ("Prioritize opportunities", "done", "Operational Intelligence"),
+                           ("Deploy agents", "run", "Autonomous Workflows"), ("Learn and improve", "todo", "Every deployment")]},
+        "sections": [
+            {"type": "stack", "title": "Five stages, one platform", "sub": "Each stage builds on the last, so every workflow you automate makes the next one easier.",
+             "cards": [
+                 {"eyebrow": "Stage 1 · Connect", "word": "Connect", "text": "Althais connects to your EMR, billing, clearinghouse and payer tools. Your teams keep working the way they do today.",
+                  "mock": {"type": "sources", "title": "Integrations", "initial": "A", "chips": ["EMR", "Billing", "Clearinghouse"], "prompt": "Connect our practice management system"}},
+                 {"eyebrow": "Stage 2 · Discover", "word": "Discover", "text": "Discovery Engine maps how work actually moves across teams and systems, including every handoff and wait.",
+                  "mock": {"type": "flow", "title": "Workflow map · Referral intake", "tag": "Mapped",
+                           "steps": [("Referral received", "done", "Fax"), ("Entered in EMR", "manual", "Typed by hand"), ("Records requested", "warn", "Often missing"), ("Scheduled", "done", "Front desk")]}},
+                 {"eyebrow": "Stage 3 · Prioritize", "word": "Prioritize", "text": "Operational Intelligence ranks every opportunity by the value it can unlock, with the evidence behind each one.",
+                  "mock": {"type": "findings", "title": "Top opportunities", "tag": "Ranked",
+                           "rows": [("Eligibility checks", "Highest value"), ("Claim pre-check", "High value"), ("Denial follow-up", "High value"), ("Referral intake", "Medium")]}},
+                 {"eyebrow": "Stage 4 · Deploy", "word": "Deploy", "text": "Specialized agents take on the work end to end, and only the exceptions reach your team.",
+                  "mock": {"type": "config", "title": "Eligibility Agent", "sub": "My agent",
+                           "fields": [("Description", "Verify insurance eligibility for tomorrow's visits and flag anything that needs attention.", "area"), ("Review", "Send exceptions to the front desk", "select")]}},
+                 {"eyebrow": "Stage 5 · Improve", "word": "Improve", "text": "Every outcome is recorded and fed back, so agents get sharper and the next deployment starts further ahead.",
+                  "mock": {"type": "findings", "title": "Payer playbooks", "tag": "Updated daily", "rows": [("Medicare Part B", "Ready"), ("Commercial PPO", "Ready"), ("Medicaid managed care", "Learning")]}},
+             ]},
+            {"type": "timeline", "title": "Live in 30 to 60 days, with a pilot first", "sub": "Most organizations go live in weeks, starting with a small pilot on real work.",
+             "steps": _hiw["timeline"]},
+            {"type": "faq", "title": "Questions about getting started", "groups": [("", _hiw["faq"])]},
+        ],
+    },
+    "/value-loop": {
+        "key": "value-loop", "name": "The Althais Value Loop",
+        "title": "Intelligence that compounds",
+        "sub": "Every deployment teaches Althais more about how your organization runs, so each workflow you improve makes the next one faster, smarter and more valuable.",
+        "hero": {"type": "flow", "title": "The Value Loop", "tag": "Always on",
+                 "steps": [("Discover", "done", "How work moves"), ("Prioritize", "done", "What's worth fixing"), ("Automate", "run", "Agents at work"), ("Learn", "todo", "Feeds the next loop")]},
+        "sections": [
+            {"type": "loop", "title": "One loop, running continuously", "sub": "Four stages feed each other. The more workflows go through the loop, the more Althais knows, and the more each new workflow is worth.",
+             "stages": [("Discover", "search", "Discovery Engine maps how work moves across teams and systems.", "/products/discovery-engine"),
+                        ("Prioritize", "chart", "Operational Intelligence ranks opportunities by the value they unlock.", "/products/operational-intelligence"),
+                        ("Automate", "bolt", "Autonomous Workflows puts specialized agents to work on the top opportunities.", "/products/autonomous-workflows"),
+                        ("Learn", "loop", "Outcomes flow back into Data Vault as playbooks, so the next loop starts smarter.", "/products/data-vault")]},
+            {"type": "curve", "title": "Why it compounds", "sub": "Traditional automation is built one project at a time and stays flat. With Althais, what's learned in one workflow carries into the next.",
+             "note": "Conceptual illustration, not measured data."},
+            {"type": "grid", "title": "What carries forward", "sub": "Each pass through the loop leaves something behind that makes the next one easier.",
+             "items": [("layers", "Shared playbooks", "Payer rules and procedures learned once are available to every agent."),
+                       ("check", "Validated workflows", "Workflows proven in one team can be reused in another."),
+                       ("clock", "Faster deployments", "Each new agent starts from what Althais already knows about you."),
+                       ("shield", "You stay in control", "Your data stays private to your organization, and people approve what matters.")]},
+            {"type": "faq", "title": "Questions about the Value Loop", "groups": [("", [
+                ("What does compounding mean in practice?", "What Althais learns in one workflow, such as a payer's rules or a common cause of delay, is reused in the next. Each deployment starts further ahead than the last."),
+                ("How soon does the loop start?", "With the first workflow. A pilot on real work is the first full pass through the loop."),
+                ("Do we stay in control?", "Yes. Your team decides what gets automated, which actions need approval, and who can see each source of data.")])]},
+        ],
+    },
+    "/compare": {
+        "key": "compare", "name": "Compare Althais",
+        "title": "Beyond traditional automation",
+        "sub": "Most tools were built to store records or automate one task. Althais understands the whole workflow, from the visit to the payment, and improves it over time.",
+        "hero": {"type": "doc", "title": "Side by side", "meta": "Typical setup",
+                 "table": {"head": ["", "Althais", "Traditional"], "rows": [["Note to claim", "One flow", "Separate tools"], ["Checks", "Before it leaves", "After a denial"], ["Denials", "Appeal drafted", "Worked by hand"]]}},
+        "sections": [
+            {"type": "stack", "title": "Four reasons teams choose Althais", "sub": "The difference shows up in the everyday work.",
+             "cards": [
+                 {"eyebrow": "One flow", "word": "Connected", "text": _cmp["rows"][0]["text"],
+                  "mock": {"type": "flow", "title": "One visit in Althais", "tag": "Example", "steps": [(t, "done", "") for t, _ in _cmp["rows"][0]["cards"][0]["items"]]}},
+                 {"eyebrow": "Explainable coding", "word": "Explained", "text": _cmp["rows"][1]["text"],
+                  "mock": {"type": "doc", "title": "Suggested codes", "meta": "Example",
+                           "table": {"head": ["Code", "Why", "Confidence"], "rows": [[c[1], c[2], c[3]] for c in _cmp["rows"][1]["cards"][0]["codes"]]}}},
+                 {"eyebrow": "Checked first", "word": "Checked", "text": _cmp["rows"][2]["text"],
+                  "mock": {"type": "findings", "title": "Before sending", "tag": "Example", "rows": [(a, b) for a, b, _ in _cmp["rows"][2]["cards"][0]["rows"]]}},
+                 {"eyebrow": "Althea", "word": "Assisted", "text": _cmp["rows"][3]["text"],
+                  "mock": {"type": "sources", "title": "Althea", "initial": "A", "chips": ["Chart", "Codes", "Claims"], "prompt": "Althea, scribe my visit with Maria Alvarez"}},
+             ]},
+            {"type": "grid", "title": "And six more", "sub": "", "items": [(ic, t, x) for ic, (t, x) in zip(["layers", "doc", "clock", "users", "spark", "tag"], _cmp["grid"])]},
+            {"type": "table", "title": "Althais and a traditional EMR", "sub": "Side by side, task by task.", "cols": _cmp["table"]["cols"], "rows": _cmp["table"]["rows"]},
+            {"type": "timeline", "title": "Moving over without starting over", "sub": "", "steps": _cmp["timeline"]},
+            {"type": "faq", "title": "Questions about switching", "groups": [("", _cmp["faq"])]},
+        ],
+    },
+    "/roi-calculator": {
+        "key": "roi", "name": "ROI Calculator",
+        "title": "Discover your operational potential",
+        "sub": "Enter your own numbers to see what denied claims and manual billing work cost your organization today, and what you could keep by cutting them.",
+        "hero": {"type": "config", "title": "Your organization", "sub": "Your numbers",
+                 "fields": [("Claims per month", "1,200", "select"), ("Average claim value", "$180", "select"), ("Current denial rate", "10%", "select")]},
+        "sections": [
+            {"type": "calc", "title": "Run the numbers", "sub": "Move the sliders to match your organization. Nothing you enter is saved or sent anywhere."},
+            {"type": "grid", "title": "What goes into the estimate", "sub": "",
+             "items": [("doc", "Unrecovered denials", "Denied claims that are never appealed or resubmitted, so the revenue is written off."),
+                       ("clock", "Manual billing time", "The hours your team spends on billing work each week, at what that time costs."),
+                       ("chart", "What you'd keep", "The share of both you could recover by cutting denials and manual work.")]},
+            {"type": "faq", "title": "About the calculator", "groups": [("", MP["/roi-calculator"]["faq"])]},
+        ],
+    },
+    "/pricing": {
+        "key": "pricing", "name": "Pricing",
+        "title": "Priced around your volume",
+        "sub": _prc["lede"],
+        "hero": {"type": "findings", "title": "Every tier includes", "tag": "All plans", "rows": [(a, b) for a, b, _ in _prc["hero"][0]["rows"]]},
+        "sections": [
+            {"type": "tiers", "title": "Choose your starting point", "sub": "Three tiers, from independent practices to full health systems.", "tiers": _prc["tiers"], "note": _prc["tiers_note"]},
+            {"type": "matrix", "title": "Everything in each tier, side by side", "sub": "", "matrix": _prc["matrix"]},
+            {"type": "faq", "title": "Questions about pricing", "groups": [("", _prc["faq"])]},
+        ],
+    },
+    "/case-studies": {
+        "key": "cases", "name": "Case Studies",
+        "title": "Organizations putting Althais to work",
+        "sub": MP["/case-studies"]["lede"],
+        "hero": {"type": "findings", "title": "Before and after", "tag": "One health system",
+                 "rows": [(m, f"{b} → {a}") for m, b, a in MP["/case-studies"]["cases"][0]["stats"]]},
+        "sections": [
+            {"type": "cases", "title": "In their own words", "sub": "Results from individual organizations; yours will depend on your volume, payers and specialties.", "cases": MP["/case-studies"]["cases"]},
+            {"type": "faq", "title": "Questions about results", "groups": [("", MP["/case-studies"]["faq"])]},
+        ],
+    },
+    "/faq": {
+        "key": "faq", "name": "FAQs",
+        "title": "Questions, answered",
+        "sub": MP["/faq"]["lede"],
+        "hero": {"type": "sources", "title": "Ask Althais", "initial": "?", "chips": ["Getting started", "Coding and claims", "Security and pricing"],
+                 "prompt": "How long does implementation take?"},
+        "sections": [
+            {"type": "faq", "title": "Everything people ask before getting started", "groups": MP["/faq"]["faq_groups"], "wide": True},
+        ],
+    },
+
+    # ── Who We Serve ─────────────────────────────────────────────────────────────
+    "/solutions/private-practices": _segment("/solutions/private-practices", "private-practices", "A full billing team, without hiring one"),
+    "/solutions/hospital-systems": _segment("/solutions/hospital-systems", "hospital-systems", "One standard, across every facility"),
+    "/solutions/revenue-cycle-teams": _segment("/solutions/revenue-cycle-teams", "revenue-cycle-teams", "Your team, at full throughput"),
+    "/solutions": {
+        "key": "solutions", "name": "All Solutions",
+        "title": "Built for every care setting",
+        "sub": MP["/solutions"]["lede"],
+        "hero": {"type": "findings", "title": "Who it's for", "tag": "8 settings", "rows": [(c, "Built for") for c in MP["/solutions"]["hero"][0]["chips"][:5]]},
+        "sections": [
+            {"type": "links", "title": "Find your starting point", "sub": "Pick the setting closest to yours.", "links": [dict(l, href=_own(l["href"]), go="See how") for l in MP["/solutions"]["links_grid"]]},
+            {"type": "matrix", "title": "Where each kind of team usually starts", "sub": "", "matrix": MP["/solutions"]["matrix"]},
+            {"type": "faq", "title": "Questions about fit", "groups": [("", MP["/solutions"]["faq"])]},
+        ],
+    },
+    "/walkthrough": {
+        "key": "walkthrough", "name": "Walkthrough",
+        "title": "One visit, start to finish",
+        "sub": MP["/walkthrough"]["lede"],
+        "hero": {"type": "doc", "title": "You say", "meta": "The visit",
+                 "lines": [MP["/walkthrough"]["rows"][0]["cards"][0]["text"]]},
+        "sections": [
+            {"type": "steps", "title": "Follow the encounter", "sub": "From the note to the follow-through, with a person deciding at every step that matters.",
+             "steps": [{"title": r["eyebrow"], "text": r["text"], "shot": {"src": r["cards"][0]["src"], "alt": r["cards"][0]["alt"]}}
+                       for r in MP["/walkthrough"]["rows"] if r["cards"][0].get("type") == "shot"]},
+            {"type": "faq", "title": "Questions about the flow", "groups": [("", MP["/walkthrough"]["faq"])]},
+        ],
+    },
+
+    "/solutions/multi-specialty-groups": _segment("", "multi-specialty-groups", "Every specialty, one way of working",
+                                                  data=more_pages._segment_page("multi-specialty-groups", "", "")),
+    "/solutions/urgent-care": _segment("", "urgent-care", "Built for the pace of walk-in care", data=more_pages._segment_page("urgent-care", "", "")),
+    "/solutions/fqhc": _segment("", "fqhc", "Built for how community health centers get paid", data=more_pages._segment_page("fqhc", "", "")),
+    "/solutions/specialty-clinics": _segment("", "specialty-clinics", "Coding logic built for your specialty", data=more_pages._segment_page("specialty-clinics", "", "")),
+    "/solutions/medical-billers": _segment("", "medical-billers", "One queue for every claim you touch", data=more_pages._segment_page("medical-billers", "", "")),
+
+    "/resources": {
+        "key": "resources", "name": "Resources",
+        "title": "Guides, updates and insights",
+        "sub": MP["/resources"]["lede"],
+        "hero": {"type": "list", "title": "Topics", "good": True, "items": [label for key, label in MP["/resources"]["categories"]][:5]},
+        "sections": [
+            {"type": "articles", "title": "Browse the library", "sub": "Want the full piece? Ask and we'll send it over.",
+             "articles": MP["/resources"]["articles"], "categories": MP["/resources"]["categories"]},
+            {"type": "faq", "title": "About our resources", "groups": [("", MP["/resources"]["faq"])]},
+        ],
+    },
+
+    # ── Company ──────────────────────────────────────────────────────────────────
+    "/about": {
+        "key": "about", "name": "Our Story", "template": "about_v2.html",
+        "ctx": {"story": MP["/about"]["story"], "people": MP["/about"]["people"], "faq": MP["/about"]["faq"]},
+        "title": "Built by two people tired of denied claims",
+        "sub": MP["/about"]["lede"],
+        "hero": {"type": "doc", "title": "Why we're building Althais", "meta": "Our story",
+                 "lines": [MP["/about"]["story"][1], MP["/about"]["story"][2]]},
+        "sections": [
+            {"type": "story", "title": MP["/about"]["story"][0], "sub": "", "big": MP["/about"]["story"][1], "text": MP["/about"]["story"][2]},
+            {"type": "people", "title": "Two co-founders, one problem", "sub": "", "people": MP["/about"]["people"]},
+            {"type": "links", "title": "Keep exploring", "sub": "",
+             "links": [{"eyebrow": "Careers", "title": "Work with us", "text": MP["/careers"]["lede"], "href": "/careers", "go": "See careers"},
+                       {"eyebrow": "Contact", "title": "Talk to the founders", "text": "We're a small team and read every message.", "href": "/contact", "go": "Get in touch"},
+                       {"eyebrow": "Platform", "title": "See how it works", "text": "From discovery to deployment, in five stages.", "href": "/how-it-works", "go": "How it works"}]},
+            {"type": "faq", "title": "Questions about Althais", "groups": [("", MP["/about"]["faq"])]},
+        ],
+    },
+    "/careers": {
+        "key": "careers", "name": "Careers", "light": True,
+        "title": "Help clinicians spend more time with patients",
+        "sub": "We're a small team rethinking how healthcare operates. If you're excited about building AI that solves real operational challenges, we'd love to hear from you.",
+        "light_ctas": [("View roles", "#roles"), ("Email us", "mailto:contact@althais.com")],
+        "light_end": ("Don't see your role?", "Email us", "mailto:contact@althais.com"),
+        "hero": None,
+        "sections": [
+            {"type": "links", "id": "roles", "title": "Open roles", "sub": "Pick a role to read more and apply.",
+             "links": [{"eyebrow": r["team"] + " · " + r["type"], "title": r["title"], "text": r["summary"], "href": "/careers/" + slug, "go": "View role and apply"}
+                       for slug, r in ROLES.items()]},
+            {"type": "grid", "title": "Why Althais", "sub": "A small team, a real problem, and work that reaches patients.",
+             "items": [(ic, t, x) for ic, (t, x) in zip(["spark", "check", "users"], MP["/careers"]["grid"])]},
+            {"type": "faq", "title": "Questions about working here", "groups": [("", [
+                ("Do you have open roles?", "Yes. We're hiring a Software Engineer and a GTM Engineer; see the open roles above."),
+                ("How do I apply?", "Pick a role and fill out the short application. It goes straight to the founders."),
+                ("Don't see a role that fits?", "Email contact@althais.com with what you'd like to work on and a link to something you've built."),
+                MP["/careers"]["faq"][2]])]},
+        ],
+    },
+    "/contact": {
+        "key": "contact", "name": "Contact Us",
+        "title": "Ready to start?",
+        "sub": MP["/contact"]["lede"],
+        "hero": {"type": "findings", "title": "Reach us", "tag": "We read every message", "rows": [("Email", "hello@althais.com"), ("Reply", "Within one business day")]},
+        "sections": [
+            {"type": "links", "title": "Pick what fits you best", "sub": "", "links": MP["/contact"]["links_grid"]},
+            {"type": "faq", "title": "Before you reach out", "groups": [("", MP["/contact"]["faq"])]},
+        ],
+    },
+    "/hipaa-compliance": {
+        "key": "hipaa", "name": "HIPAA Compliance",
+        "title": "Built for protected health information",
+        "sub": PP["/hipaa-compliance"]["lede"],
+        "hero": {"type": "list", "title": "HIPAA safeguards", "good": True, "items": [t for t, _ in PP["/hipaa-compliance"]["hero"][0]["items"]]},
+        "sections": [
+            {"type": "stack", "title": "How patient information is protected", "sub": "Access, accountability and training, built in.",
+             "cards": [{"eyebrow": r["eyebrow"], "word": w, "text": r["text"],
+                        "mock": ({"type": "findings", "title": r["cards"][0]["eyebrow"], "tag": "Example", "rows": [(a, b) for a, b, _ in r["cards"][0]["rows"]]} if r["cards"][0]["type"] == "rows"
+                                 else {"type": "list", "title": r["cards"][0]["eyebrow"], "good": True, "items": [t for t, _ in r["cards"][0]["items"]]})}
+                       for r, w in zip(PP["/hipaa-compliance"]["rows"], ["Access", "Accountability", "Training"])]},
+            {"type": "matrix", "title": "What Althais handles, and what stays with you", "sub": "", "matrix": PP["/hipaa-compliance"]["matrix"]},
+            {"type": "grid", "title": "The safeguards", "sub": "", "items": [(ic, t, x) for ic, (t, x) in zip(["doc", "shield", "users", "clock", "db", "check"], PP["/hipaa-compliance"]["grid"])]},
+            {"type": "faq", "title": "Questions about HIPAA", "groups": [("", PP["/hipaa-compliance"]["faq"])]},
+        ],
+    },
+}
+
+
+# ── Legal pages: same wording as templates/privacy.html and terms.html, laid out in the new style ─────────────
+import re as _re
+
+
+def _legal(template_name):
+    """Pull the title, date and numbered sections out of an old legal template, so the words stay exactly the same."""
+    src = open("templates/" + template_name, encoding="utf-8").read()
+    title = _re.search(r"<h1[^>]*>(.*?)</h1>", src, _re.S).group(1).strip()
+    updated = _re.search(r'<p class="hero-sub[^"]*">(.*?)</p>', src, _re.S).group(1).strip()
+    sections = []
+    for h, body in _re.findall(r"<h2[^>]*>(.*?)</h2>\s*(.*?)\s*</div>", src, _re.S):
+        body = _re.sub(r' style="[^"]*"', "", body).strip()
+        num, _, name = h.partition(". ")
+        sections.append({"id": "s" + num.strip(), "num": num.strip(), "name": name.strip() or h, "html": body})
+    return {"title": title, "updated": updated, "sections": sections}
+
+
+LEGAL = {"/legal/privacy": _legal("privacy.html"), "/legal/terms": _legal("terms.html")}
+
+
+def _legal_view(path):
+    def view(request: Request):
+        d = LEGAL[path]
+        other = ("/legal/terms", "Terms of Use") if path == "/legal/privacy" else ("/legal/privacy", "Privacy Policy")
+        return _templates.TemplateResponse(request, "legal_v2.html", {"doc": d, "path": path, "other": other})
+    view.__name__ = "legal_" + path.rsplit("/", 1)[1]
+    return view
+
+
+for _path in LEGAL:
+    router.add_api_route(_path, _legal_view(_path), methods=["GET"], include_in_schema=False)
+
+
+def _view(path):
+    def view(request: Request):
+        page = PAGES[path]
+        ctx = {"page": page, "theme": THEMES[page["key"]], "path": path}
+        ctx.update(page.get("ctx", {}))
+        return _templates.TemplateResponse(request, page.get("template", "site_v2.html"), ctx)
+    view.__name__ = "explore_" + path.strip("/").replace("-", "_")
+    return view
+
+
+for _path in PAGES:
+    router.add_api_route(_path, _view(_path), methods=["GET"], include_in_schema=False)

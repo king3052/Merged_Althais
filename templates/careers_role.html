@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ role.title }} | Careers at Althais</title>
+  <meta name="description" content="{{ role.summary }}" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon/althais-tab-32.png?v=alpha3" />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon/althais-tab.svg?v=alpha3" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/favicon/althais-tab-180.png?v=alpha3" />
+  <link rel="icon" type="image/x-icon" href="/static/favicon/althais-tab.ico?v=alpha3" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&amp;family=Roboto+Serif:opsz,wght@8..144,400&amp;display=swap" />
+  <link rel="stylesheet" href="/static/landing/landing.css?v={{ asset_v }}" />
+  <link rel="stylesheet" href="/static/demo-v2.css?v={{ asset_v }}" />
+</head>
+<body class="dm2 dm2-join cr">
+{% set logo_href = "/" %}{% include "_home_nav.html" %}
+
+<main class="dm2-main">
+  <section class="dm2-copy">
+    <a href="/careers#roles" class="cr-back">← All roles</a>
+    <span class="dm2-eyebrow">{{ role.team }} · {{ role.type }}</span>
+    <h1>{{ role.title }}</h1>
+    <p class="dm2-lede">{{ role.summary }}</p>
+    <h2 class="cr-h">What you'll do</h2>
+    <ul class="cr-list">{% for x in role.do %}<li>{{ x }}</li>{% endfor %}</ul>
+    <h2 class="cr-h">What we're looking for</h2>
+    <ul class="cr-list">{% for x in role.look %}<li>{{ x }}</li>{% endfor %}</ul>
+  </section>
+
+  <section class="dm2-card" id="form-card">
+    <div id="success" class="dm2-success" hidden>
+      <div class="dm2-ok" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></div>
+      <h2>Application sent</h2>
+      <p>Thank you for applying for {{ role.title }}. We read every application and will be in touch. A confirmation is on its way to your inbox.</p>
+      <a href="/careers" class="dm2-btn">Back to careers</a>
+    </div>
+
+    <div id="form-wrap">
+      <h2 class="dm2-form-title">Apply for {{ role.title }}</h2>
+      <div id="msg" class="dm2-msg" role="alert" hidden></div>
+      <form id="apply-form" novalidate>
+        <input type="hidden" name="role" value="{{ slug }}" />
+        <div class="cr-hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off" /></label></div>
+        <div class="dm2-row">
+          <input name="first_name" type="text" autocomplete="given-name" required placeholder="First name" aria-label="First name" />
+          <input name="last_name" type="text" autocomplete="family-name" required placeholder="Last name" aria-label="Last name" />
+        </div>
+        <input name="email" type="email" autocomplete="email" required placeholder="Email" aria-label="Email" />
+        <div class="dm2-row">
+          <input name="phone" type="tel" autocomplete="tel" placeholder="Phone (optional)" aria-label="Phone, optional" />
+          <input name="location" type="text" autocomplete="address-level2" placeholder="Where you're based" aria-label="Where you're based" />
+        </div>
+        <input name="linkedin" type="url" placeholder="LinkedIn profile URL" aria-label="LinkedIn profile URL" />
+        <input name="portfolio" type="url" placeholder="Portfolio, GitHub or website (optional)" aria-label="Portfolio, GitHub or website, optional" />
+        <label class="cr-file">
+          <input name="resume" id="resume" type="file" accept=".pdf,.doc,.docx" />
+          <span class="cr-file-btn">Attach resume</span><span class="cr-file-name" id="resume-name">PDF or Word, up to 8 MB</span>
+        </label>
+        <textarea name="note" rows="5" placeholder="Why Althais? Tell us about something you've built." aria-label="Why Althais? Tell us about something you've built."></textarea>
+        <button id="btn" type="submit" class="dm2-btn dm2-submit"><span id="btn-label">Submit application</span></button>
+        <p class="dm2-fine">Your application goes straight to the founders. Your details are only used to consider you for this role. See our <a href="/legal/privacy">Privacy Policy</a>.</p>
+      </form>
+    </div>
+  </section>
+</main>
+
+{% include "_home_footer.html" %}
+<script>
+  // application form: check the basics, send it, show the confirmation
+  (function () {
+    var form = document.getElementById('apply-form'), msg = document.getElementById('msg'), btn = document.getElementById('btn'), label = document.getElementById('btn-label');
+    var file = document.getElementById('resume'), fname = document.getElementById('resume-name');
+    file.addEventListener('change', function () { fname.textContent = file.files.length ? file.files[0].name : 'PDF or Word, up to 8 MB'; });
+    function show(t) { msg.textContent = t; msg.hidden = false; msg.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+    form.querySelectorAll('input,textarea').forEach(function (el) { el.addEventListener('input', function () { el.classList.remove('bad'); }); });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault(); msg.hidden = true;
+      var f = form.elements, bad = [];
+      ['first_name', 'last_name'].forEach(function (k) { if (!f[k].value.trim()) bad.push(f[k]); });
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.value.trim())) bad.push(f.email);
+      bad.forEach(function (el) { el.classList.add('bad'); });
+      if (bad.length) { show('Add your first and last name and a valid email to continue.'); bad[0].focus(); return; }
+      if (!file.files.length && !f.linkedin.value.trim()) { f.linkedin.classList.add('bad'); show('Attach your resume or add your LinkedIn profile.'); return; }
+      if (file.files.length && file.files[0].size > 8 * 1024 * 1024) { show('Your resume is over 8 MB. Please attach a smaller file.'); return; }
+      btn.disabled = true; label.textContent = 'Sending…';
+      fetch('/careers/apply', { method: 'POST', body: new FormData(form) })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok && d.ok, d: d }; }); })
+        .then(function (res) {
+          if (res.ok) { document.getElementById('form-wrap').hidden = true; document.getElementById('success').hidden = false; window.scrollTo({ top: 0, behavior: 'smooth' }); }
+          else { show((res.d && res.d.error) || 'Something went wrong. Please try again, or email contact@althais.com.'); btn.disabled = false; label.textContent = 'Submit application'; }
+        })
+        .catch(function () { show('Something went wrong. Please try again, or email contact@althais.com.'); btn.disabled = false; label.textContent = 'Submit application'; });
+    });
+  })();
+</script>
+</body>
+</html>

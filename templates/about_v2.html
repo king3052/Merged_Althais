@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Our Story | Althais</title>
+  <meta name="description" content="Why we're building Althais: an agentic platform that gives healthcare teams their time back." />
+  <meta property="og:title" content="Our Story | Althais" />
+  <meta property="og:description" content="Why we're building Althais: an agentic platform that gives healthcare teams their time back." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="{{ request.base_url }}static/og/althais-og.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="{{ request.base_url }}static/og/althais-og.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon/althais-tab-32.png?v=alpha3" />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon/althais-tab.svg?v=alpha3" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/favicon/althais-tab-180.png?v=alpha3" />
+  <link rel="icon" type="image/x-icon" href="/static/favicon/althais-tab.ico?v=alpha3" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&amp;family=Roboto+Serif:opsz,wght@8..144,400&amp;family=Jost:wght@400;500&amp;display=swap" />
+  <link rel="stylesheet" href="/static/landing/landing.css?v={{ asset_v }}" />
+  <link rel="stylesheet" href="/static/landing/product.css?v={{ asset_v }}" />
+  <link rel="stylesheet" href="/static/landing/explore.css?v={{ asset_v }}" />
+  <link rel="stylesheet" href="/static/landing/about.css?v={{ asset_v }}" />
+</head>
+<body class="pp-body">
+{% import "_v2_parts.html" as v2 %}{% set ARROW = v2.ARROW %}
+
+<div id="top" class="pp sv ab" style="--accent:#326574;{% for k, v in theme.vars.items() %}--{{ k }}:{{ v }};{% endfor %}">
+{% set logo_href = "/" %}{% include "_home_nav.html" %}
+
+<main>
+<!-- hero: light, centred -->
+<section class="ab-hero">
+  <span class="pp-eyebrow">About</span>
+  <h1>Where healthcare work meets real intelligence</h1>
+  <p>Althais is an agentic platform that helps healthcare organizations run more efficiently, so the people who care for patients can spend their time doing it.</p>
+</section>
+
+<!-- mission, with floating shapes -->
+<section class="ab-mission">
+  <div class="ab-mission-in">
+    <div class="ab-mission-t rv">
+      <span class="pp-eyebrow">Our mission</span>
+      <p>Clinicians didn't train for years to spend their evenings typing notes and fixing claims. We believe AI's best use in healthcare is giving people their time back, by understanding how an organization really works and quietly taking the busywork off their plate.</p>
+    </div>
+    <div class="ab-blobs" aria-hidden="true">
+      <span class="ab-b b1"></span><span class="ab-b b2"></span><span class="ab-b b3"></span><span class="ab-b b4"></span><span class="ab-b b5"></span>
+      <svg class="ab-grain" width="0" height="0"><filter id="ab-noise"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch" result="n"/><feColorMatrix in="n" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .32 0" result="g"/><feComposite in="g" in2="SourceGraphic" operator="in" result="gi"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="gi"/></feMerge></filter></svg>
+    </div>
+  </div>
+</section>
+
+<!-- story: stacked chapter cards -->
+<section class="ab-story">
+  <div class="pp-wrap">
+    <span class="pp-eyebrow rv">Our story</span>
+    <h2 class="pp-h2 rv">From the paperwork problem to an agentic platform</h2>
+    <div class="ab-stack">
+
+      <article class="ab-card c1" style="--i:0">
+        <span class="pp-eyebrow ab-tag">The problem</span>
+        <div class="ab-card-l">
+          <h3>Foundations</h3>
+          <p>{{ story[1] }}</p>
+          <p>Between the visit and the payment sits a pile of notes, codes, checks and claims, and too often it lands on the people who should be with patients.</p>
+        </div>
+        <div class="ab-card-r">
+          <div class="ab-todo">
+            <span class="ab-todo-h">After clinic</span>
+            {% for t in ["Finish today's notes", "Fix denied claims", "Chase payer portals", "Re-enter the same data twice"] %}<span class="ab-todo-i"><i></i>{{ t }}</span>{% endfor %}
+          </div>
+        </div>
+      </article>
+
+      <article class="ab-card c2" style="--i:1">
+        <span class="pp-eyebrow ab-tag">The founding</span>
+        <div class="ab-card-l">
+          <h3>Built for the people doing the work</h3>
+          <p>Althais started with a simple idea: build the layer between the visit and the payment that we wished existed, so clinicians and their teams get their evenings back.</p>
+        </div>
+        <div class="ab-card-r">
+          <div class="ab-backed">
+            <span class="ab-backed-h">Built with</span>
+            <div class="ab-backers"><span>Antler</span></div>
+            <div class="ab-note"><span class="ab-note-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></span><span><b>We read every message</b>Questions, ideas or feedback go straight to the team.</span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="ab-card c3" style="--i:2">
+        <span class="pp-eyebrow ab-tag">The first pilot</span>
+        <div class="ab-card-l">
+          <h3>Proof on real claims</h3>
+          <p>In our first pilot with one clinician, Althais checked the same 144 claims the practice had already billed, and found revenue to recover on 25 of them.</p>
+          <p>That was $2,500 recovered in month one, from work that had already been done.</p>
+          <a href="/case-studies" class="pp-more">See case studies {{ ARROW | safe }}</a>
+        </div>
+        <div class="ab-card-r">
+          <div class="ab-stats">
+            <div><b>144</b><span>claims checked</span></div>
+            <div><b>25</b><span>with revenue recovered</span></div>
+            <div class="wide"><b>$2,500</b><span>recovered in month one</span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="ab-card c4" style="--i:3">
+        <span class="pp-eyebrow ab-tag">Today</span>
+        <div class="ab-card-l">
+          <h3>Agentic AI for healthcare operations</h3>
+          <p>Today Althais understands how healthcare organizations operate, identifies inefficiencies, and deploys specialized agents to automate the work, with people in control.</p>
+          <a href="/how-it-works" class="pp-more">See how it works {{ ARROW | safe }}</a>
+        </div>
+        <div class="ab-card-r">
+          <div class="ab-agents">
+            {% for ini, name, role in [("E", "Verify tomorrow's eligibility", "Patient access agent"), ("C", "Check claims before sending", "Revenue cycle agent"), ("R", "Request missing referral notes", "Intake agent")] %}
+            <div class="ab-agent a{{ loop.index }}"><span class="ab-av">{{ ini }}</span><span class="ab-an"><b>{{ name }}</b><em>{{ role }}</em></span><span class="ab-run">Run <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11l6-6M6 5h5v5"/></svg></span></div>
+            {% endfor %}
+          </div>
+        </div>
+      </article>
+
+    </div>
+  </div>
+</section>
+
+<section class="sv-sec">
+  <div class="pp-wrap">
+    <h2 class="pp-h2 rv">Keep exploring</h2>
+    <div class="sv-links">
+      {% for eb, t, x, href, go in [("Careers", "Work with us", "We're a small team building software that takes paperwork off clinicians' plates.", "/careers", "See careers"),
+                                    ("Contact", "Talk to the founders", "We're a small team and read every message.", "/contact", "Get in touch"),
+                                    ("Platform", "See how it works", "From discovery to deployment, in five stages.", "/how-it-works", "How it works")] %}
+      <a class="sv-link rv" href="{{ href }}"><span class="pp-eyebrow">{{ eb }}</span><h3>{{ t }}</h3><p>{{ x }}</p><span class="pp-more">{{ go }} {{ ARROW | safe }}</span></a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="sv-sec sv-tint">
+  <div class="pp-wrap">
+    <h2 class="pp-h2 pp-center rv">Questions about Althais</h2>
+    <div class="sv-faq">
+      <div class="sv-faq-g rv">{% for q, a in faq %}<details><summary>{{ q }}<span class="sv-pm" aria-hidden="true"></span></summary><p>{{ a }}</p></details>{% endfor %}</div>
+    </div>
+  </div>
+</section>
+
+<section class="cta-band">
+  <img src="/static/landing/img/cta-glow.jpg" alt="" class="cta-bg">
+  <div class="cta-shade" aria-hidden="true"></div>
+  <div class="cta-in">
+    <h2>Unlock operational value</h2>
+    <div class="cta-btns"><a href="/demo" class="cta-pri">Request a demo</a><a href="/pilot" class="cta-sec">Join Althais</a></div>
+  </div>
+</section>
+</main>
+
+{% include "_home_footer.html" %}
+</div>
+<script src="/static/landing/product.js?v={{ asset_v }}"></script>
+<script src="/static/landing/about.js?v={{ asset_v }}"></script>
+</body>
+</html>

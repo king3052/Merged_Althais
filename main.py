@@ -80,6 +80,12 @@ import patient_intake
 app.include_router(patient_intake.router)
 import demo_data
 app.include_router(demo_data.router)
+import careers   # /careers/<role> pages and job applications (sent to contact@althais.com)
+careers._templates = templates
+app.include_router(careers.router)
+import explore_pages   # new-style Explore and Resources pages; included first so they take these paths
+explore_pages._templates = templates
+app.include_router(explore_pages.router)
 import platform_pages
 platform_pages._templates = templates
 app.include_router(platform_pages.router)
@@ -90,6 +96,9 @@ v4_preview._templates = templates
 app.include_router(v4_preview.router)
 import more_pages
 app.include_router(more_pages.router)
+import product_pages   # /products/<slug>: the Products menu pages
+product_pages._templates = templates
+app.include_router(product_pages.router)
 import demo_api
 app.include_router(demo_api.router)
 import precheck       # check a batch of claims before it's sent (/precheck)

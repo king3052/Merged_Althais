@@ -1,5 +1,5 @@
 {# Site header shared by the landing page and every footer page (platform_page.html): logo at the far left, Book A Demo at
-   the far right, Platform / How It Works / Resources menus in the middle. Styles live in static/althais-landing.css (.nav*). #}
+   the far right, Platform / How It Works / Resources menus (Products / Who We Serve / Company on rc pages) in the middle. Styles live in static/althais-landing.css (.nav*). #}
 {% set NAV_MENUS = [
   ("Platform", [("/platform/ai-scribe", "AI Scribe", "Record the visit, get the note"),
                 ("/platform/medical-coding", "Medical Coding", "Codes with confidence and reasons"),
@@ -17,23 +17,24 @@
                  ("/roi-calculator", "ROI Calculator", "What denials cost you"),
                  ("/faq", "FAQs", "Questions, answered")]),
 ]%}
-{# The landing page (nav_style = "rc") uses a Products / Who We Serve / Resources header with Login and Request Demo #}
+{# The landing page (nav_style = "rc") uses a Products / Who We Serve / Company header with Login and Request Demo #}
 {% if nav_style == "rc" %}{% set NAV_MENUS = [
-  ("Products", [("/platform/ai-scribe", "AI Scribe", "Record the visit, get the note"),
-                ("/platform/medical-coding", "Medical Coding", "Codes with confidence and reasons"),
-                ("/platform/claims-insurance", "Claims & Insurance", "Check, send and track claims"),
-                ("/platform/althea", "Althea Assistant", "Ask about the visit on screen"),
-                ("/platform/team-onboarding", "Team & Onboarding", "Invite, train and set access")]),
+  ("Products", [("/products/discovery-engine", "Discovery Engine", "Understand how work gets done"),
+                ("/products/operational-intelligence", "Operational Intelligence", "Identify high-value opportunities"),
+                ("/products/autonomous-workflows", "Autonomous Workflows", "Deploy specialized AI agents"),
+                ("/how-it-works", "How It Works", "From discovery to deployment"),
+                ("/pricing", "Pricing", "Priced around your volume"),
+                ("/faq", "FAQs", "Questions, answered")]),
   ("Who We Serve", [("/solutions/private-practices", "Private Practices", "Physician groups and solo practices"),
                     ("/solutions/hospital-systems", "Hospital Systems", "Emergency and hospital care"),
                     ("/solutions/revenue-cycle-teams", "Revenue Cycle Teams", "Billing and coding staff"),
+                    ("/walkthrough", "Walkthrough", "One visit, start to finish"),
                     ("/solutions", "All Solutions", "Every setting Althais is built for")]),
-  ("Resources", [("/how-it-works", "How It Works", "From the visit to the payment"),
-                 ("/resources", "Resources", "Guides, coding updates and insights"),
-                 ("/case-studies", "Case Studies", "Practices using Althais"),
-                 ("/security", "Security", "Encryption, access and audit logs"),
-                 ("/pricing", "Pricing", "Tiers priced around claim volume"),
-                 ("/faq", "FAQs", "Questions, answered")]),
+  ("Company", [("/about", "Our Story", "Why we're building Althais"),
+               ("/careers", "Careers", "Build Althais with us"),
+               ("/contact", "Contact Us", "Talk to the team"),
+               ("/resources", "Resources", "Guides, updates and insights"),
+               ("/hipaa-compliance", "HIPAA Compliance", "How patient data is protected")]),
 ] %}{% set nav_cta = "Request Demo" %}{% endif %}
 {# Desktop mega menus (Cohere-style): each tab opens a full-width panel under the header with labelled columns. The phone menu below still uses NAV_MENUS. #}
 {% import "_mega.html" as mg %}{% set ICONS = mg.ICONS %}{% set MEGA = mg.MEGA %}

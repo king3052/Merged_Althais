@@ -5,99 +5,55 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Join Althais</title>
   <meta name="description" content="Join Althais. Tell us about your practice and we will be in touch within one business day about using Althais on your own visits." />
-  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon/althais-tab-32.png?v=alpha2" />
-  <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon/althais-tab-16.png?v=alpha2" />
-  <link rel="icon" type="image/svg+xml" href="/static/favicon/althais-tab.svg?v=alpha2" />
-  <link rel="icon" type="image/png" sizes="48x48" href="/static/favicon/althais-tab-48.png?v=alpha2" />
-  <link rel="icon" type="image/png" sizes="192x192" href="/static/favicon/android-chrome-192x192.png?v=alpha2" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/static/favicon/althais-tab-180.png?v=alpha2" />
-  <link rel="icon" type="image/x-icon" href="/static/favicon/althais-tab.ico?v=alpha2" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon/althais-tab-32.png?v=alpha3" />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon/althais-tab.svg?v=alpha3" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/favicon/althais-tab-180.png?v=alpha3" />
+  <link rel="icon" type="image/x-icon" href="/static/favicon/althais-tab.ico?v=alpha3" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Inter:wght@600&display=swap" />
-  <script src="/static/js/theme.js"></script>
-  <link rel="stylesheet" href="/static/althais-landing.css" />
-  <link rel="stylesheet" href="/static/althais-demo.css" />
-  <link rel="stylesheet" href="/static/althais-dark.css" />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&family=Inter:wght@600&display=swap" />
-  <link rel="stylesheet" href="/static/auth-rc.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&amp;family=Roboto+Serif:opsz,wght@8..144,400&amp;display=swap" />
+  <link rel="stylesheet" href="/static/landing/landing.css?v={{ asset_v }}" />
+  <link rel="stylesheet" href="/static/demo-v2.css?v={{ asset_v }}" />
 </head>
-<body class="demo-page rcl rcx">
+<body class="dm2 dm2-join">
+{% set logo_href = "/" %}{% include "_home_nav.html" %}
 
-{% set nav_style = "rc" %}{% include "_site_nav.html" %}
+<main class="dm2-main">
+  <section class="dm2-copy">
+    <span class="dm2-eyebrow">Join Althais</span>
+    <h1>Try Althais on your own work.</h1>
+    <p class="dm2-lede">Tell us about your organization and we'll be in touch about getting you started. We'll talk through how Althais would fit the way your team already works.</p>
+    <ol class="dm2-steps">
+      <li><i>01</i><div><b>Tell us about your organization</b><span>A few details so we know who we're talking to.</span></div></li>
+      <li><i>02</i><div><b>We reach out</b><span>We reply within one business day to talk about getting started.</span></div></li>
+      <li><i>03</i><div><b>Start with a pilot</b><span>Try Althais on real work before rolling it out, with no commitment.</span></div></li>
+    </ol>
+  </section>
 
-<main class="rx-main">
-  <div class="wrap demo-grid">
-
-    <div class="demo-copy">
-      <div class="top">
-        <div class="eyebrow">Join Althais</div>
-        <h1 class="display">Try Althais on<br /><span class="em">your own visits.</span></h1>
-        <p class="lede">Tell us about your practice and we will be in touch about getting you started. We will talk through how Althais would fit the way you already work.</p>
-      </div>
-
-      <div class="dm-block">
-        <div class="eyebrow">How it works</div>
-        <ol class="dm-list">
-          <li><i>01</i><div><b>Tell us about your practice</b><span>A few details so we know who we are talking to.</span></div></li>
-          <li><i>02</i><div><b>We reach out</b><span>We reply within one business day to talk about getting started.</span></div></li>
-          <li><i>03</i><div><b>Talk it through</b><span>We go over how Althais would fit your workflow and what taking part involves.</span></div></li>
-        </ol>
-      </div>
+  <section class="dm2-card" id="form-card">
+    <div id="success" class="dm2-success" hidden>
+      <div class="dm2-ok" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></div>
+      <h2>Request received</h2>
+      <p>Thank you. We'll email you within one business day to talk about getting started, and a confirmation is on its way to your inbox.</p>
+      <a href="/" class="dm2-btn">Return to home</a>
     </div>
 
-    <div class="card form-card" id="form-card">
-
-      <div id="success" class="success" hidden>
-        <div class="ok-ico" aria-hidden="true">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
-        </div>
-        <h2>Request received.</h2>
-        <p>Thank you. We will email you within one business day to talk about getting started, and a confirmation is on its way to your inbox.</p>
-        <a href="/" class="btn btn-dark btn-lg">Return To Home</a>
-      </div>
-
-      <div id="form-wrap">
-        <div class="eyebrow">Your Details</div>
-        <h2 class="form-title">Tell us about your practice.</h2>
-
-        <div id="msg" class="msg-err" role="alert" hidden></div>
-
-        <form id="demo-form" data-endpoint="/request-pilot" novalidate>
-          <div class="fields">
-            <div class="field">
-              <label for="full_name">Your name</label>
-              <input id="full_name" name="full_name" type="text" autocomplete="name" required placeholder="Dr. Jane Smith" />
-            </div>
-            <div class="field">
-              <label for="email">Work email</label>
-              <input id="email" name="email" type="email" autocomplete="email" required placeholder="jane@practice.com" />
-            </div>
-            <div class="field">
-              <label for="practice_name">Practice name</label>
-              <input id="practice_name" name="practice_name" type="text" autocomplete="organization" required placeholder="Mercy Cardiology" />
-            </div>
-            <div class="field">
-              <label for="phone">Phone <span class="opt">optional</span></label>
-              <input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="+1 (555) 000-0000" />
-            </div>
-          </div>
-          <div class="form-actions">
-            <button id="btn" type="submit" class="btn btn-dark btn-lg submit">
-              <span id="btn-label">Join Althais</span>
-              <svg class="arr" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
-            </button>
-            <p class="fine"><span class="dot"></span> We reply within one business day. Your details are only used to get in touch about joining Althais. See our <a href="/legal/privacy">privacy policy</a>.</p>
-          </div>
-        </form>
-      </div>
+    <div id="form-wrap">
+      <h2 class="dm2-form-title">Tell us about your organization</h2>
+      <div id="msg" class="dm2-msg" role="alert" hidden></div>
+      <form id="demo-form" data-endpoint="/request-pilot" novalidate>
+        <input id="full_name" name="full_name" type="text" autocomplete="name" required placeholder="Your name" aria-label="Your name" />
+        <input id="email" name="email" type="email" autocomplete="email" required placeholder="Work email" aria-label="Work email" />
+        <input id="practice_name" name="practice_name" type="text" autocomplete="organization" required placeholder="Organization name" aria-label="Organization name" />
+        <input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="Phone number (optional)" aria-label="Phone number, optional" />
+        <button id="btn" type="submit" class="dm2-btn dm2-submit"><span id="btn-label">Join Althais</span></button>
+        <p class="dm2-fine">We reply within one business day. Your details are only used to get in touch about joining Althais. See our <a href="/legal/privacy">Privacy Policy</a>.</p>
+      </form>
     </div>
-
-  </div>
+  </section>
 </main>
 
-{% include "_site_footer.html" %}
-
-<script src="/static/althais-demo.js"></script>
+{% include "_home_footer.html" %}
+<script src="/static/althais-demo.js?v={{ asset_v }}"></script>
 </body>
 </html>

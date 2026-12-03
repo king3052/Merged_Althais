@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ page.name }} | Althais</title>
+  <meta name="description" content="{{ page.sub }}" />
+  <meta property="og:title" content="{{ page.name }} | Althais" />
+  <meta property="og:description" content="{{ page.sub }}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="{{ request.base_url }}static/og/althais-og.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="{{ request.base_url }}static/og/althais-og.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon/althais-tab-32.png?v=alpha3" />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon/althais-tab.svg?v=alpha3" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/favicon/althais-tab-180.png?v=alpha3" />
+  <link rel="icon" type="image/x-icon" href="/static/favicon/althais-tab.ico?v=alpha3" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&amp;family=Roboto+Serif:opsz,wght@8..144,400&amp;family=Jost:wght@400;500&amp;display=swap" />
+  <link rel="stylesheet" href="/static/landing/landing.css?v={{ asset_v }}" />
+  <link rel="stylesheet" href="/static/landing/product.css?v={{ asset_v }}" />
+  <link rel="stylesheet" href="/static/landing/explore.css?v={{ asset_v }}" />
+</head>
+<body class="pp-body">
+{% import "_v2_parts.html" as v2 %}{% set ICONS = v2.ICONS %}{% set ARROW = v2.ARROW %}{% set mock = v2.mock %}
+{% set CENTER = ["timeline","loop","tiers","faq","calc","cases","matrix","table","curve","stats","quote","story","people"] %}
+{% set CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' %}
+
+<div id="top" class="pp sv pp-{{ page.key }}{% if page.light %} sv-light{% endif %}" style="--accent:#326574;{% for k, v in theme.vars.items() %}--{{ k }}:{{ v }};{% endfor %}">
+{% set logo_href = "/" %}{% include "_home_nav.html" %}
+
+<main>
+{% if page.light %}
+<section class="sv-lhero">
+  <span class="pp-eyebrow">{{ page.name }}</span>
+  <h1>{{ page.title }}</h1>
+  <p>{{ page.sub }}</p>
+  <div class="pp-btns">{% for label, href in page.light_ctas %}<a href="{{ href }}" class="pp-btn {% if loop.first %}sv-btn-dark{% else %}sv-btn-line{% endif %}">{{ label }}</a>{% endfor %}</div>
+</section>
+{% else %}
+<section class="pp-hero">
+  <div class="pp-hero-in">
+    <span class="pp-eyebrow">{{ page.name }}</span>
+    <h1>{{ page.title }}</h1>
+    <p class="pp-lede">{{ page.sub }}</p>
+    <div class="pp-btns"><a href="/demo" class="pp-btn pp-btn-light">Request a demo</a>{% if path != "/how-it-works" %}<a href="/how-it-works" class="pp-btn pp-btn-ghost">See how it works</a>{% else %}<a href="/value-loop" class="pp-btn pp-btn-ghost">The Value Loop</a>{% endif %}</div>
+  </div>
+  <div class="pp-stage">
+    <img src="/static/landing/img/{{ theme.img }}" alt="" class="pp-stage-bg">
+    <div class="pp-window">
+      <div class="pp-win-bar"><span class="pp-dots"><i></i><i></i><i></i></span><span class="pp-win-title"><img src="/static/landing/img/althais-mark-cream.png" alt="">{{ page.name }}</span></div>
+      {{ mock(page.hero) }}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% for s in page.sections %}
+{% set tint = loop.index is even %}
+<section{% if s.id %} id="{{ s.id }}"{% endif %} class="sv-sec sv-s-{{ s.type }}{% if tint %} sv-tint{% endif %}{% if s.type == 'stack' %} pp-impact{% endif %}">
+  <div class="pp-wrap">
+    {% if s.title %}<h2 class="pp-h2 rv{% if s.type in CENTER %} pp-center{% endif %}">{{ s.title }}</h2>{% endif %}
+    {% if s.sub %}<p class="pp-sub rv{% if s.type in CENTER %} pp-center{% endif %}">{{ s.sub }}</p>{% endif %}
+
+    {% if s.type == "stack" %}
+    <div class="pp-stack{% if s.cards | length > 3 %} sv-long{% endif %}">
+      {% for c in s.cards %}
+      <article class="pp-card" style="--i:{{ loop.index0 }}">
+        <span class="pp-eyebrow pp-card-tag">{{ c.eyebrow }}</span>
+        <div class="pp-card-l"><h3 class="pp-word">{{ c.word }}</h3><p>{{ c.text }}</p><a href="/demo" class="pp-link">Request a demo</a></div>
+        <div class="pp-card-r">{{ mock(c.mock) }}</div>
+      </article>
+      {% endfor %}
+    </div>
+
+    {% elif s.type == "steps" %}
+    <div class="sv-steps" data-steps>
+      <ol class="sv-step-list">
+        {% for st in s.steps %}
+        <li><button type="button" class="sv-step{% if loop.first %} on{% endif %}" data-i="{{ loop.index0 }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
+          <span class="sv-num">{{ '%02d' % loop.index }}</span><span class="sv-step-t">{{ st.title }}</span><span class="sv-step-x">{{ st.text }}</span>
+          <span class="sv-bar"><i></i></span></button></li>
+        {% endfor %}
+      </ol>
+      <div class="sv-shot">
+        {% for st in s.steps %}<img src="{{ st.shot.src }}" alt="{{ st.shot.alt }}" loading="lazy" class="{% if loop.first %}on{% endif %}" data-i="{{ loop.index0 }}">{% endfor %}
+      </div>
+    </div>
+
+    {% elif s.type == "grid" %}
+    <div class="pp-grid sv-grid-{{ s['items'] | length }}">
+      {% for icon, name, text in s['items'] %}
+      <div class="pp-feat rv"><svg class="pp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ ICONS[icon] | safe }}</svg><h3>{{ name }}</h3><p>{{ text }}</p></div>
+      {% endfor %}
+    </div>
+
+    {% elif s.type == "timeline" %}
+    <ol class="sv-time">
+      {% for when, name, text in s.steps %}
+      <li class="rv"><span class="sv-dot"></span><span class="sv-when">{{ when }}</span><h3>{{ name }}</h3><p>{{ text }}</p></li>
+      {% endfor %}
+    </ol>
+
+    {% elif s.type == "loop" %}
+    <div class="sv-loop" data-loop>
+      <div class="sv-ring" aria-hidden="true">
+        <svg viewBox="0 0 400 400"><circle cx="200" cy="200" r="150" class="sv-ring-track"/><circle cx="200" cy="200" r="150" class="sv-ring-run" pathLength="100"/></svg>
+        {% for name, icon, text, href in s.stages %}<span class="sv-node n{{ loop.index0 }}{% if loop.first %} on{% endif %}" data-i="{{ loop.index0 }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">{{ ICONS[icon] | safe }}</svg></span>{% endfor %}
+        <span class="sv-core"><img src="/static/landing/img/althais-mark-cream.png" alt=""></span>
+      </div>
+      <ol class="sv-loop-list">
+        {% for name, icon, text, href in s.stages %}
+        <li><button type="button" class="sv-stage{% if loop.first %} on{% endif %}" data-i="{{ loop.index0 }}"><span class="sv-num">{{ '%02d' % loop.index }}</span><b>{{ name }}</b><span>{{ text }}</span></button><a href="{{ href }}" class="pp-more">Learn more {{ ARROW | safe }}</a></li>
+        {% endfor %}
+      </ol>
+    </div>
+
+    {% elif s.type == "curve" %}
+    <div class="sv-curve rv">
+      <div class="sv-legend"><span><i class="lg-new"></i>With Althais</span><span><i class="lg-old"></i>Traditional automation</span></div>
+      <svg viewBox="0 0 900 340" role="img" aria-label="Conceptual chart: value from traditional automation grows slowly and stays flat, while value with Althais rises faster with every deployment">
+        <defs><linearGradient id="svfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="sv-stop1"/><stop offset="1" class="sv-stop2"/></linearGradient></defs>
+        <line x1="40" y1="300" x2="880" y2="300" class="sv-axis"/><line x1="40" y1="20" x2="40" y2="300" class="sv-axis"/>
+        <text x="46" y="16" class="sv-ax">↑ Value created</text><text x="880" y="326" text-anchor="end" class="sv-ax">Workflows deployed →</text>
+        <path class="sv-area" d="M40,290 C300,280 520,230 880,40 L880,300 L40,300 Z" fill="url(#svfill)"/>
+        <path class="sv-old" d="M40,290 C300,270 600,250 880,232"/>
+        <path class="sv-new" d="M40,290 C300,280 520,230 880,40"/>
+        <circle cx="880" cy="40" r="6" class="sv-end"/><text x="866" y="30" text-anchor="end" class="sv-lbl">With Althais</text>
+        <text x="866" y="222" text-anchor="end" class="sv-lbl sv-lbl-old">Traditional</text>
+      </svg>
+      {% if s.note %}<p class="sv-note">{{ s.note }}</p>{% endif %}
+    </div>
+
+    {% elif s.type == "table" %}
+    <div class="sv-table-wrap rv">
+      <table class="sv-table">
+        <thead><tr><th></th>{% for c in s.cols %}<th{% if loop.first %} class="us"{% endif %}>{{ c }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for r in s.rows %}<tr><th>{{ r[0] }}</th>{% for v in r[1:] %}<td{% if loop.first %} class="us"{% endif %}>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+      </table>
+    </div>
+
+    {% elif s.type == "tiers" %}
+    <div class="sv-tiers">
+      {% for t in s.tiers %}
+      <div class="sv-tier rv{% if t.featured %} featured{% endif %}">
+        <span class="pp-eyebrow">{{ t['for'] }}</span>
+        <h3>{{ t.name }}</h3>
+        <p>{{ t.text }}</p>
+        <a href="{{ t.href }}" class="pp-btn {% if t.featured %}pp-btn-light{% else %}sv-btn-dark{% endif %}">{{ t.button }}</a>
+        {% if t.plus %}<span class="sv-plus">{{ t.plus }}</span>{% endif %}
+        <ul>{% for f in t.features %}<li>{{ CHECK | safe }}{{ f }}</li>{% endfor %}</ul>
+      </div>
+      {% endfor %}
+    </div>
+    {% if s.note %}<p class="sv-note pp-center">{{ s.note | safe }}</p>{% endif %}
+
+    {% elif s.type == "matrix" %}
+    <div class="sv-table-wrap rv"{% if path == "/pricing" %} id="compare-tiers"{% endif %}>
+      <table class="sv-table sv-matrix">
+        <thead><tr><th></th>{% for c in s.matrix.cols %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+        {% for group, rows in s.matrix.groups %}
+        <tbody><tr class="sv-group"><th colspan="{{ s.matrix.cols | length + 1 }}">{{ group }}</th></tr>
+          {% for name, vals in rows %}<tr><th>{{ name }}</th>{% for v in vals %}<td>{% if v is sameas true %}<span class="sv-yes" aria-label="Included">{{ CHECK | safe }}</span>{% elif v is sameas false %}<span class="sv-no" aria-label="Not included">–</span>{% else %}{{ v }}{% endif %}</td>{% endfor %}</tr>{% endfor %}
+        </tbody>
+        {% endfor %}
+      </table>
+    </div>
+
+    {% elif s.type == "calc" %}
+    <div class="sv-calc" id="roi">
+      <form class="sv-calc-in rv" onsubmit="return false">
+        {% for id, label, mn, mx, st, val in [("claims", "Claims per month", 50, 20000, 50, 1200), ("value", "Average claim value", 40, 1500, 10, 180), ("denial", "Current denial rate", 1, 30, 0.5, 10),
+                                              ("lost", "Denials never recovered", 0, 100, 5, 50), ("hours", "Billing hours per week", 0, 200, 1, 20), ("rate", "Hourly cost of billing staff", 15, 120, 1, 35),
+                                              ("cut", "If you cut both by", 0, 80, 5, 30)] %}
+        <label class="sv-field"><span>{{ label }}<output id="o-{{ id }}"></output></span><input type="range" id="r-{{ id }}" min="{{ mn }}" max="{{ mx }}" step="{{ st }}" value="{{ val }}"></label>
+        {% endfor %}
+      </form>
+      <div class="sv-calc-out rv" aria-live="polite">
+        <span class="pp-eyebrow">Denials and billing time cost you</span>
+        <div class="sv-big" id="res-cost">$0</div><span class="sv-per">per year, today</span>
+        <ul>
+          <li><span>Revenue lost to unrecovered denials</span><b id="res-denied">$0</b></li>
+          <li><span>Billing staff time</span><b id="res-time">$0</b></li>
+          <li class="g"><span>You'd keep each year at <span id="res-cut-pct">30%</span> less</span><b id="res-keep">$0</b></li>
+          <li class="g"><span>Hours back each week</span><b id="res-hours">0</b></li>
+        </ul>
+        <p>An estimate from the numbers you enter, not a quote or a promise. Book a demo and we'll look at your real claims.</p>
+        <a href="/demo" class="pp-btn pp-btn-light">Book a demo</a>
+      </div>
+    </div>
+
+    {% elif s.type == "cases" %}
+    <div class="sv-cases">
+      {% for c in s.cases %}
+      <article class="sv-case rv">
+        <span class="pp-eyebrow">{{ c.label }}</span>
+        <blockquote>“{{ c.quote }}”</blockquote>
+        <span class="sv-who"><b>{{ c.role }}</b>{{ c.org }}</span>
+        {% if c.stats %}<ul>{% for m, b, a in c.stats %}<li><span>{{ m }}</span><b><s>{{ b }}</s> → {{ a }}</b></li>{% endfor %}</ul>{% endif %}
+        <a href="{{ c.href }}" class="pp-more">Read more {{ ARROW | safe }}</a>
+      </article>
+      {% endfor %}
+    </div>
+
+    {% elif s.type == "articles" %}
+    <div class="sv-arts" data-arts>
+      <div class="sv-filters" role="group" aria-label="Filter by topic">
+        <button type="button" class="sv-filter on" data-cat="all" aria-pressed="true">All</button>
+        {% for key, label in s.categories %}<button type="button" class="sv-filter" data-cat="{{ key }}" aria-pressed="false">{{ label }}</button>{% endfor %}
+      </div>
+      <div class="sv-art-grid">
+        {% for a in s.articles %}
+        <article class="sv-art{% if a.featured %} featured{% endif %}" data-cat="{{ a.category }}">
+          <span class="pp-eyebrow">{{ a.category_label }}</span>
+          <h3>{{ a.title }}</h3>
+          <p>{{ a.excerpt }}</p>
+          <div class="sv-art-foot"><span>{{ a.meta }}</span><a href="mailto:contact@althais.com?subject={{ ('Article request: ' ~ a.title) | urlencode }}" class="pp-more">Request it {{ ARROW | safe }}</a></div>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% elif s.type == "colony" %}
+    <div class="sv-colony rv">
+      <canvas data-colony aria-label="Animation: a river of little Althais agents. When a tangled problem appears, a few of them gather, merge into one, split into specialists and untangle it together." role="img"></canvas>
+      <p class="sv-colony-hint">Click anywhere in the river to give them a problem.</p>
+    </div>
+
+    {% elif s.type == "stats" %}
+    <div class="sv-stats">
+      {% for value, label in s.stats %}<div class="sv-stat rv"><b>{{ value }}</b><span>{{ label }}</span></div>{% endfor %}
+    </div>
+    {% if s.note %}<p class="sv-note pp-center">{{ s.note }}</p>{% endif %}
+
+    {% elif s.type == "quote" %}
+    <figure class="sv-quote rv">
+      <blockquote>“{{ s.quote.text }}”</blockquote>
+      <figcaption><span class="sv-q-av">{{ s.quote.initials }}</span><span><b>{{ s.quote.role }}</b>{{ s.quote.org }}</span></figcaption>
+    </figure>
+
+    {% elif s.type == "links" %}
+    <div class="sv-links sv-links-{{ s.links | length if s.links | length < 4 else 4 }}">
+      {% for l in s.links %}
+      <a class="sv-link rv" href="{{ l.href }}">
+        <span class="pp-eyebrow">{{ l.eyebrow }}</span>
+        <h3>{{ l.title }}</h3>
+        <p>{{ l.text }}</p>
+        <span class="pp-more">{{ l.go or "Learn more" }} {{ ARROW | safe }}</span>
+      </a>
+      {% endfor %}
+    </div>
+
+    {% elif s.type == "story" %}
+    <div class="sv-story rv">
+      <p class="sv-story-big">{{ s.big }}</p>
+      <p class="sv-story-x">{{ s.text }}</p>
+    </div>
+
+    {% elif s.type == "people" %}
+    <div class="sv-people">
+      {% for ini, name, role, line in s.people %}
+      <div class="sv-person rv"><span class="sv-p-av">{{ ini }}</span><b>{{ name }}</b><span class="pp-eyebrow">{{ role }}</span>{% if line %}<p>{{ line }}</p>{% endif %}</div>
+      {% endfor %}
+    </div>
+
+    {% elif s.type == "fit" %}
+    <div class="sv-fit rv">
+      <div><span class="pp-eyebrow">Usually starts on</span><h3>{{ s.fit.tier }}</h3><p>{{ s.fit.text }}</p><a href="/pricing" class="pp-more">See pricing {{ ARROW | safe }}</a></div>
+      <div><span class="pp-eyebrow">Most-used tools</span><ul>{% for name, href in s.fit.tools %}<li>{{ name }}</li>{% endfor %}</ul></div>
+    </div>
+
+    {% elif s.type == "faq" %}
+    <div class="sv-faq{% if s.wide %} wide{% endif %}">
+      {% for group, qs in s.groups %}
+      <div class="sv-faq-g rv">
+        {% if group %}<h3>{{ group }}</h3>{% endif %}
+        {% for q, a in qs %}<details><summary>{{ q }}<span class="sv-pm" aria-hidden="true"></span></summary><p>{{ a }}</p></details>{% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endfor %}
+
+{% if page.light %}{% if page.light_end %}<section class="sv-lend"><h2>{{ page.light_end[0] }}</h2><a href="{{ page.light_end[2] }}" class="pp-btn sv-btn-dark">{{ page.light_end[1] }}</a></section>{% endif %}{% else %}<section class="cta-band">
+  <img src="/static/landing/img/cta-glow.jpg" alt="" class="cta-bg">
+  <div class="cta-shade" aria-hidden="true"></div>
+  <div class="cta-in">
+    <h2>Unlock operational value</h2>
+    <div class="cta-btns"><a href="/demo" class="cta-pri">Request a demo</a><a href="/pilot" class="cta-sec">Join Althais</a></div>
+  </div>
+</section>{% endif %}
+</main>
+
+{% include "_home_footer.html" %}
+</div>
+<script src="/static/landing/product.js?v={{ asset_v }}"></script>
+<script src="/static/landing/explore.js?v={{ asset_v }}"></script>
+{% if page.sections | selectattr("type", "equalto", "colony") | list %}<script src="/static/landing/colony.js?v={{ asset_v }}"></script>{% endif %}
+</body>
+</html>

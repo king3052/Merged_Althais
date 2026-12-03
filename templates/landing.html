@@ -14,13 +14,10 @@
   <meta property="og:image:alt" content="Althais logo" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="{{ request.base_url }}static/og/althais-og.png" />
-  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon/althais-tab-32.png?v=alpha2" />
-  <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon/althais-tab-16.png?v=alpha2" />
-  <link rel="icon" type="image/svg+xml" href="/static/favicon/althais-tab.svg?v=alpha2" />
-  <link rel="icon" type="image/png" sizes="48x48" href="/static/favicon/althais-tab-48.png?v=alpha2" />
-  <link rel="icon" type="image/png" sizes="192x192" href="/static/favicon/android-chrome-192x192.png?v=alpha2" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/static/favicon/althais-tab-180.png?v=alpha2" />
-  <link rel="icon" type="image/x-icon" href="/static/favicon/althais-tab.ico?v=alpha2" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon/althais-tab-32.png?v=alpha3" />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon/althais-tab.svg?v=alpha3" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/favicon/althais-tab-180.png?v=alpha3" />
+  <link rel="icon" type="image/x-icon" href="/static/favicon/althais-tab.ico?v=alpha3" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&amp;family=Roboto+Serif:opsz,wght@8..144,400&amp;family=Jost:wght@300;400;500;600&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap" />
@@ -29,49 +26,7 @@
 <body>
 <div id="top" class="page" style="--accent:#326574; font-family:'Inter', Jost, system-ui, sans-serif; -webkit-font-smoothing:antialiased">
 
-<nav aria-label="Main" class="topnav">
-<div style="padding:12px 40px; display:flex; align-items:center; gap:40px">
-<a href="#top" aria-label="Althais home" style="display:flex; align-items:center; gap:12px; min-height:44px">
-<img src="/static/landing/img/althais-mark-ink.png" alt="" style="width:26px; height:26px; display:block">
-<span style="font-weight:500; font-size:14px; letter-spacing:.4em; color:#141414">ALTHAIS</span>
-</a>
-{% import "_mega.html" as mg %}
-<div class="tn-tabs">
-{% for label in ["Products", "Who We Serve", "Resources"] %}
-<div class="nav-dd has-mega">
-<button type="button" class="tn-tab" aria-haspopup="true" aria-expanded="false">{{ label }}</button>
-{{ mg.panel(label, mg.MEGA[label]) }}
-</div>
-{% endfor %}
-</div>
-<div style="margin-left:auto; display:flex; align-items:center; gap:14px">
-<a class="navlink signin" href="/login">Sign in</a>
-<a class="ink" href="/demo" style="display:inline-flex; align-items:center; min-height:36px; box-sizing:border-box; padding:0 18px; border-radius:999px; background:#141414; color:#FFFFFF; font-size:14px; font-weight:400; white-space:nowrap">Request a demo</a>
-</div>
-</div>
-</nav>
-<script>
-  // home header mega menus: hover opens (short close delay so the pointer can reach the panel), click/tap toggles, Escape or outside click closes
-  (function () {
-    var hdr = document.currentScript.previousElementSibling, dds = [].slice.call(hdr.querySelectorAll('.nav-dd')), closeT = 0;
-    function set(dd, open) { dd.classList.toggle('open', open); dd.querySelector('button').setAttribute('aria-expanded', open ? 'true' : 'false'); }
-    function sync() { hdr.classList.toggle('mega-open', dds.some(function (o) { return o.classList.contains('open'); })); }
-    dds.forEach(function (dd) {
-      dd.querySelector('button').addEventListener('click', function (e) {
-        e.stopPropagation(); var open = !dd.classList.contains('open');
-        dds.forEach(function (o) { set(o, false); }); set(dd, open); sync();
-      });
-      dd.addEventListener('mouseenter', function () {
-        clearTimeout(closeT);
-        hdr.classList.toggle('mega-swap', dds.some(function (o) { return o !== dd && o.classList.contains('open'); }));
-        dds.forEach(function (o) { if (o !== dd) set(o, false); }); set(dd, true); sync();
-      });
-      dd.addEventListener('mouseleave', function () { closeT = setTimeout(function () { set(dd, false); hdr.classList.remove('mega-swap'); sync(); }, 160); });
-    });
-    document.addEventListener('click', function (e) { if (!hdr.contains(e.target)) { dds.forEach(function (dd) { set(dd, false); }); sync(); } });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { dds.forEach(function (dd) { set(dd, false); }); sync(); } });
-  })();
-</script>
+{% include "_home_nav.html" %}
 
 <section data-ref="hero" style="position:relative; overflow:hidden; color:#141414">
 <canvas data-ref="canvas" aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; display:block"></canvas>
@@ -180,47 +135,19 @@
 <a href="#top" style="margin-top:28px; align-self:flex-start; display:inline-flex; align-items:center; min-height:52px; box-sizing:border-box; padding:0 26px; border-radius:999px; background:#FFFFFF; color:#141414; font-size:18px; font-weight:400">Explore Althais</a>
 </div>
 
-<div class="proc win clean" data-ref="proc" style="right:24px; top:50%; transform:translateY(-50%); width:min(560px, 45%); height:410px">
-<div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="win-title"><img src="/static/landing/img/althais-mark-cream.png" alt="">Visit review</span><span class="live"><b></b>Live</span></div>
-<div class="win-body">
-<div class="pt"><span class="av">JM</span><span class="pt-main"><span class="pt-name">J. Morales · 54</span><span class="pt-sub">Established patient · Commercial PPO</span></span><span class="pt-time">9:40 AM</span></div>
-<div class="steps">
-<div class="step"><span class="bar"><i style="transform:scaleX(clamp(0, calc(var(--t) / 5), 1))"></i></span><span class="lbl">Codes</span></div>
-<div class="step"><span class="bar"><i style="transform:scaleX(clamp(0, calc((var(--t) - 5) / 5), 1))"></i></span><span class="lbl">Checks</span></div>
-<div class="step"><span class="bar"><i style="transform:scaleX(clamp(0, calc((var(--t) - 10) / 5), 1))"></i></span><span class="lbl">Claim</span></div>
-</div>
-<div class="stage-wrap">
-
-<div class="stage" style="opacity:min(clamp(0, calc(var(--t) * 3), 1), clamp(0, calc((5 - var(--t)) * 3), 1))">
-<span class="stage-h">Suggested codes</span>
-<div class="row" style="opacity:clamp(0, calc((var(--t) - 0.5) * 4), 1)"><span class="code">J20.9</span><span class="desc">Acute bronchitis, unspecified<small>Linked to note · line 4</small></span><span class="conf"><span class="meter"><i style="width:96%"></i></span>96%</span></div>
-<div class="row" style="opacity:clamp(0, calc((var(--t) - 1.2) * 4), 1)"><span class="code">99213</span><span class="desc">Office visit, established, low MDM<small>Linked to note · assessment</small></span><span class="conf"><span class="meter"><i style="width:92%"></i></span>92%</span></div>
-<div class="row" style="opacity:clamp(0, calc((var(--t) - 1.9) * 4), 1)"><span class="code">94640</span><span class="desc">Nebulizer treatment<small>Needs dose documented</small></span><span class="pill warn">Review</span></div>
-</div>
-
-<div class="stage" style="opacity:min(clamp(0, calc((var(--t) - 5) * 3), 1), clamp(0, calc((10 - var(--t)) * 3), 1))">
-<span class="stage-h">CMS edit checks</span>
-<div class="chk" style="opacity:clamp(0, calc((var(--t) - 5.5) * 4), 1)"><span class="ok"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></span><span class="desc">NCCI procedure-to-procedure<small>3 code pairs checked · 0 conflicts</small></span><span class="pill ok">Passed</span></div>
-<div class="chk" style="opacity:clamp(0, calc((var(--t) - 6.3) * 4), 1)"><span class="ok"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></span><span class="desc">Medically unlikely edits<small>Units within MUE limits</small></span><span class="pill ok">Passed</span></div>
-<div class="chk" style="opacity:clamp(0, calc((var(--t) - 7.1) * 4), 1)"><span class="ok"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></span><span class="desc">Diagnosis supports procedure<small>J20.9 → 99213, 94640</small></span><span class="pill ok">Passed</span></div>
-<div class="chk" style="opacity:clamp(0, calc((var(--t) - 7.9) * 4), 1)"><span class="ok"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></span><span class="desc">Modifier 25 applied<small>Separate E/M on same day</small></span><span class="pill ok">Added</span></div>
-</div>
-
-<div class="stage" style="opacity:min(clamp(0, calc((var(--t) - 10) * 3), 1), clamp(0, calc((15 - var(--t)) * 3), 1))">
-<span class="stage-h">Claim ready for review</span>
-<div class="sum" style="opacity:clamp(0, calc((var(--t) - 10.5) * 4), 1)">
-<div class="li"><span class="code">99213-25</span><span>Office visit</span><span class="amt">$128.00</span></div>
-<div class="li"><span class="code">94640</span><span>Nebulizer treatment</span><span class="amt">$42.00</span></div>
-<div class="li tot"><span>Total charge</span><span class="amt">$170.00</span></div>
-</div>
-<div class="send" style="opacity:clamp(0, calc((var(--t) - 11.4) * 4), 1)"><span>Send for team approval</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
-</div>
-
+<div class="proc win clean ag" data-ref="proc" style="right:24px; top:50%; transform:translateY(-50%); width:min(560px, 45%); height:430px" aria-hidden="true">
+<div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="win-title"><img src="/static/landing/img/althais-mark-cream.png" alt="">Agent Command Center</span><span class="live"><b></b>Live</span></div>
+<div class="win-body ag-body">
+<div class="ag-kpis"><div><b>6</b><small>Active workflows</small></div><div><b>4</b><small>Agents running</small></div><div><b class="warn">3</b><small>New inefficiencies</small></div></div>
+<span class="ag-h">Active workflows</span>
+<div class="ag-wf"><span class="ag-dot run"></span><span class="ag-n">Eligibility checks<small>Patient access agent</small></span><span class="ag-bar"><i style="--d:0s"></i></span><span class="ag-st ok">Running</span></div>
+<div class="ag-wf"><span class="ag-dot run"></span><span class="ag-n">Claim pre-check<small>Revenue cycle agent</small></span><span class="ag-bar"><i style="--d:-2.2s"></i></span><span class="ag-st ok">Running</span></div>
+<div class="ag-wf"><span class="ag-dot warn"></span><span class="ag-n">Referral intake<small>Intake agent</small></span><span class="ag-bar paused"><i></i></span><span class="ag-st warn">Needs review</span></div>
+<span class="ag-h">Discovered inefficiencies</span>
+<div class="ag-finds"><span class="ag-find"><em>New</em>Faxed referrals missing notes</span><span class="ag-find"><em>New</em>Manual payer status calls</span></div>
+<div class="ag-deploy"><span class="done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Discover</span><span class="done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Prioritize</span><span class="now"><i></i>Deploy</span><span>Monitor</span></div>
 </div>
 </div>
-</div>
-
-<span class="stat-chip" aria-hidden="true">98% first-pass rate</span>
 </article>
 
 <article data-ref="card1" style="margin-top:-24px; position:sticky; top:132px; height:600px; overflow:hidden; border-radius:24px; transform-origin:50% 0; transition:none; background:#050607; color:#FFFFFF">
@@ -232,19 +159,15 @@
 <p style="margin:18px 0 0; font-size:15px; line-height:1.45; text-wrap:balance; color:#FFFFFF">Purpose-built intelligence prioritizes high-value opportunities and deploys specialized agents across your healthcare workflows.</p>
 <a href="#top" style="margin-top:28px; align-self:flex-start; display:inline-flex; align-items:center; min-height:52px; box-sizing:border-box; padding:0 26px; border-radius:999px; background:#FFFFFF; color:#141414; font-size:18px; font-weight:400">Explore models</a>
 </div>
-<div class="proc win glass" style="right:64px; top:50%; transform:translateY(-50%); width:min(500px, 42%)">
-<div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="win-title"><img src="/static/landing/img/althais-mark-cream.png" alt="">Coding review</span><span class="lock"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Private</span></div>
-<div class="win-body">
-<span class="stage-h">Visit note</span>
-<p class="note">Patient reports <mark class="m1">productive cough for 6 days</mark> with low-grade fever. <mark class="m1">Wheezing on exam</mark>, lungs otherwise clear. <mark class="m2">Nebulizer treatment given in office</mark>, symptoms improved. <mark class="m3">Low-complexity decision making.</mark></p>
-<div class="tags"><span class="t1">J20.9</span><span class="t2">94640</span><span class="t3">99213</span></div>
-<span class="stage-h" style="margin-top:6px">Visit level</span>
-<div class="em"><span>99212</span><span class="on">99213</span><span>99214</span><span>99215</span></div>
-<div class="stats">
-<div><small>Overcoding risk</small><b>Low</b></div>
-<div><small>Undercoding risk</small><b>None</b></div>
-<div><small>Confidence</small><b>94%</b></div>
+<div class="proc win glass mx" style="right:64px; top:50%; transform:translateY(-50%); width:min(520px, 43%)" aria-hidden="true">
+<div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="win-title"><img src="/static/landing/img/althais-mark-cream.png" alt="">Workflow Analysis</span><span class="lock"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Private</span></div>
+<div class="win-body mx-body">
+<span class="stage-h">Analyzing · Prior authorization</span>
+<div class="mx-flow"><span class="mx-scan"></span>
+<span class="mx-node">Order</span><span class="mx-node">Benefits</span><span class="mx-node">Request</span><span class="mx-node hot">Payer wait</span><span class="mx-node">Follow-up</span>
 </div>
+<div class="mx-card mx-cause"><span class="mx-k">Root cause</span><b>Requests sent without clinical notes</b><span class="mx-conf"><span class="mx-meter"><i></i></span>High confidence</span></div>
+<div class="mx-card mx-rec"><span class="mx-k">Recommended automation</span><b>Attach notes and track every request with an intake agent</b><span class="mx-go">Deploy agent <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></div>
 </div>
 </div>
 </article>
@@ -257,16 +180,29 @@
 <p style="margin:18px 0 0; font-size:15px; line-height:1.45; text-wrap:balance; color:#3A3833">Every deployment strengthens Althais’ understanding of healthcare operations, enabling smarter automation and continuous improvement across workflows.</p>
 <a class="ink" href="#top" style="margin-top:28px; align-self:flex-start; display:inline-flex; align-items:center; min-height:52px; box-sizing:border-box; padding:0 26px; border-radius:999px; background:#141414; color:#FFFFFF; font-size:18px; font-weight:400">Learn more</a>
 </div>
-<div class="proc win vault" style="right:72px; top:50%; transform:translateY(-50%); width:min(480px, 40%)">
-<div class="vault-h"><span>Payer playbooks</span><span class="nb"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add payer</span></div>
-<div class="vrow"><span class="shield"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><span class="vmain"><b>Medicare Part B</b><small>2,418 claims · 98.1% first pass</small></span><svg class="spark" width="64" height="24" viewBox="0 0 64 24" fill="none"><path d="M1 18 L10 16 L19 17 L28 12 L37 13 L46 8 L55 7 L63 4" stroke="#7FD49A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="pill ok">Ready</span></div>
-<div class="vrow"><span class="shield"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><span class="vmain"><b>Commercial PPO</b><small>1,284 claims · 96.7% first pass</small></span><svg class="spark" width="64" height="24" viewBox="0 0 64 24" fill="none"><path d="M1 20 L10 18 L19 14 L28 15 L37 11 L46 12 L55 7 L63 6" stroke="#7FD49A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="pill ok">Ready</span></div>
-<div class="vrow"><span class="shield amber"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="vmain"><b>Medicaid managed care</b><small>312 claims · new denial rule</small></span><svg class="spark" width="64" height="24" viewBox="0 0 64 24" fill="none"><path d="M1 12 L10 14 L19 11 L28 16 L37 13 L46 15 L55 10 L63 9" stroke="#E8B86A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="pill warn">Learning</span></div>
-<div class="vfoot"><b></b>Updated from yesterday's remittances</div>
+<div class="proc win vault lib" style="right:72px; top:50%; transform:translateY(-50%); width:min(500px, 41%)" aria-hidden="true">
+<div class="vault-h"><span>Workflow Library</span><span class="nb"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add playbook</span></div>
+<div class="lib-row"><span class="lib-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="lib-n">Eligibility verification<small>Reused across 4 teams</small></span><svg class="lib-spark" viewBox="0 0 64 22"><path d="M1 18 L12 15 L22 16 L32 11 L42 9 L52 6 L63 3"/></svg><span class="lib-tag ok">Validated</span></div>
+<div class="lib-row"><span class="lib-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="lib-n">Claim pre-check<small>Payer rules kept current</small></span><svg class="lib-spark" viewBox="0 0 64 22"><path d="M1 17 L12 16 L22 12 L32 13 L42 8 L52 7 L63 4"/></svg><span class="lib-tag ok">Validated</span></div>
+<div class="lib-row learn"><span class="lib-ic amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="lib-n">Referral intake<small>Learning from new outcomes</small><span class="lib-prog"><i></i></span></span><span class="lib-tag learn">Learning</span></div>
+<div class="lib-opt"><span class="lib-pulse"></span><span>Optimized overnight</span><b>3 playbooks improved</b></div>
 </div>
 </article>
 <div aria-hidden="true" style="height:220px"></div>
 
+</div>
+
+<div class="agents" id="agents">
+<span class="agents-eyebrow">Meet the agents</span>
+<h2 class="agents-h">A colony that works together</h2>
+<p class="agents-sub">Althais agents work as a team. When they find a problem, they gather, split into specialists, and get it done together.</p>
+<div class="colony">
+<canvas data-colony role="img" aria-label="Animation: a river of little Althais agents. When a tangled problem appears, a few of them gather, merge into one, split into specialists and untangle it together."></canvas>
+<div class="colony-ui" aria-hidden="true">
+<span class="colony-tip"><span class="ct-long">Click anywhere in the river to give them a problem</span><span class="ct-short">Tap the river to give them a problem</span></span>
+<span class="colony-count"><b data-colony-solved>0</b><small>Problems solved</small></span>
+</div>
+</div>
 </div>
 </section>
 
@@ -401,38 +337,13 @@
 
 </div>
 
-<footer id="contact" class="foot" style="background:#161517; color:#F2EDE3">
-<div style="padding:56px 32px 40px">
-<div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:48px">
-<a href="#top" aria-label="Althais home" style="flex:0 0 auto; align-self:flex-start; display:block"><img src="/static/landing/img/althais-mark-cream.png" alt="" style="width:68px; height:68px; display:block"></a>
-<div style="display:flex; flex-wrap:wrap; gap:48px 120px; font-size:16.5px; line-height:1.4">
-<div style="min-width:180px; display:flex; flex-direction:column; align-items:flex-start; gap:12px">
-<span style="font-size:14.5px; font-weight:500; color:#9A958B">Connect</span>
-<a href="mailto:support@althais.com">support@althais.com</a><a href="/demo">Book a Demo</a><a href="mailto:support@althais.com">Contact Us</a><a href="https://www.linkedin.com/company/althaishealth" target="_blank" rel="noopener" style="display:inline-flex; align-items:center; gap:6px">LinkedIn <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"></path></svg></a>
-</div>
-<div style="min-width:180px; display:flex; flex-direction:column; align-items:flex-start; gap:12px">
-<span style="font-size:14.5px; font-weight:500; color:#9A958B">Legal</span>
-<a href="/legal/privacy">Privacy Policy</a><a href="/legal/terms">Terms of Use</a><a href="#top">Security</a>
-</div>
-</div>
-</div>
-<div style="margin-top:72px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:24px">
-<div style="display:flex; flex-direction:column; gap:8px; font-size:14.5px; color:#9A958B">
-<span>Backed by Antler · NVIDIA Inception Program</span>
-<span>Althais ©2026</span>
-</div>
-<div style="display:flex; flex-wrap:wrap; align-items:center; gap:28px">
-<a href="/legal/privacy" style="font-size:16px; text-decoration:underline; text-underline-offset:4px">Manage Cookies</a>
-<button type="button" style="display:inline-flex; align-items:center; gap:10px; min-height:48px; padding:0 16px; background:transparent; border:1px solid rgba(242,237,227,.3); color:#F2EDE3; font:16px Jost, sans-serif; cursor:pointer"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>English<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
-</div>
-</div>
-</div>
-</footer>
+{% include "_home_footer.html" %}
 
 </div>
 
 <script src="/static/landing/landing.js?v={{ asset_v }}"></script>
 <script src="/static/landing/globe.js?v={{ asset_v }}"></script>
 <script src="/static/landing/flow.js?v={{ asset_v }}"></script>
+<script src="/static/landing/colony.js?v={{ asset_v }}"></script>
 </body>
 </html>

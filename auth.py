@@ -580,16 +580,22 @@ APP_URL = os.environ.get("APP_URL", "https://app.althais.com")
 FROM_EMAIL = "noreply@app.althais.com"
 
 
-def send_email(to: str, subject: str, html: str) -> bool:
-    """Send an email via Resend. Returns True on success."""
+def send_email(to: str, subject: str, html: str, attachments=None, reply_to: str = "") -> bool:
+    """Send an email via Resend. Returns True on success.
+    attachments: optional list of {"filename": ..., "content": <base64 string>}; reply_to: optional reply address."""
     if not RESEND_API_KEY:
         print(f"[EMAIL] No RESEND_API_KEY set, would send to {to}: {subject}")
         return False
     try:
         import requests as _requests
+        payload = {"from": f"Althais <{FROM_EMAIL}>", "to": [to], "subject": subject, "html": html}
+        if attachments:
+            payload["attachments"] = attachments
+        if reply_to:
+            payload["reply_to"] = reply_to
         r = _requests.post(
             "https://api.resend.com/emails",
-            json={"from": f"Althais <{FROM_EMAIL}>", "to": [to], "subject": subject, "html": html},
+            json=payload,
             headers={"Authorization": f"Bearer {RESEND_API_KEY}"},
             timeout=10,
         )

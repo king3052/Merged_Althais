@@ -1,0 +1,33 @@
+/* Privacy Policy and Terms (templates/legal_v2.html): light header, contents list beside the text. */
+.lg{background:#FFFFFF}
+html{scroll-padding-top:96px}
+.lg-hero{padding:140px 40px 72px;text-align:center;background:#EEECE7}
+.lg-hero .pp-eyebrow{color:#3A3833}
+.lg-hero h1{margin:20px 0 0;font-weight:400;font-size:clamp(44px,5vw,76px);letter-spacing:-.025em;line-height:1.05;color:#141414}
+.lg-hero p{margin:18px 0 0;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:#6B6F76}
+
+.lg-body{display:grid;grid-template-columns:280px minmax(0,760px);gap:80px;justify-content:center;max-width:1200px;margin:0 auto;padding:80px 40px 120px}
+.lg-toc{position:sticky;top:110px;align-self:start}
+.lg-toc .pp-eyebrow{font-size:12px;color:#6B6F76}
+.lg-toc ol{list-style:none;margin:16px 0 0;padding:0;border-left:1px solid #E3E3E0}
+.lg-toc li a{display:flex;gap:10px;padding:8px 0 8px 16px;margin-left:-1px;border-left:2px solid transparent;font-size:15px;color:#3A3833;transition:color .2s,border-color .2s}
+.lg-toc li a i{font-style:normal;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:12.5px;color:#9AA0A6;padding-top:2px}
+.lg-toc li a:hover{color:#141414}
+.lg-toc li a.on{color:#141414;border-left-color:#2F7D8E}
+.lg-toc li a.on i{color:#2F7D8E}
+.lg-other{display:inline-block;margin-top:28px;font-size:15px;color:#2F7D8E !important}
+
+.lg-sec{padding:0 0 40px;margin-bottom:40px;border-bottom:1px solid #ECECEA}
+.lg-sec:last-of-type{border-bottom:0}
+.lg-sec h2{display:flex;align-items:baseline;gap:14px;margin:0;font-weight:400;font-size:clamp(24px,2.2vw,30px);letter-spacing:-.015em;color:#141414}
+.lg-sec h2 i{font-style:normal;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:14px;color:#2F7D8E}
+.lg-text{margin-top:16px}
+.lg-text p{margin:0 0 14px;font-size:17px;line-height:1.7;color:#3A3833}
+.lg-text a,.lg-q a{color:#2F7D8E !important;text-decoration:underline;text-underline-offset:3px}
+.lg-q{margin:8px 0 0;font-size:16px;color:#6B6F76}
+
+@media (max-width:900px){
+  .lg-hero{padding:100px 20px 48px}
+  .lg-body{grid-template-columns:1fr;gap:40px;padding:48px 20px 80px}
+  .lg-toc{position:relative;top:auto}
+}

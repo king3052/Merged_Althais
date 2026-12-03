@@ -54,3 +54,40 @@ body.dm2{min-height:100vh;background:#E4ECF2;color:#141414;font-family:Inter,sys
   .dm2-row{grid-template-columns:1fr}
   .dm2-nav{padding:10px 20px}
 }
+/* the page now uses the site header (templates/_home_nav.html, styled by landing.css); keep this page's own type */
+.dm2 h1,.dm2 h2{font-family:Inter,system-ui,-apple-system,sans-serif !important;font-variation-settings:normal}
+.dm2 .topnav{border-bottom:1px solid #E6E8EA}
+.dm2 a.dm2-btn,.dm2 a.dm2-btn:hover{color:#FFFFFF}
+
+/* Join Althais (templates/pilot.html): same layout as Book a demo, on a warm cream field with numbered steps */
+body.dm2-join{background:#EEECE7}
+.dm2-eyebrow{display:block;margin-bottom:18px;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#3A3833}
+.dm2-join .dm2-copy h1{font-size:clamp(36px,4vw,60px)}
+.dm2-steps{list-style:none;margin:40px 0 0;padding:0;max-width:520px;border-top:1px solid rgba(20,20,20,.14)}
+.dm2-steps li{display:grid;grid-template-columns:48px 1fr;gap:12px;padding:20px 0;border-bottom:1px solid rgba(20,20,20,.14)}
+.dm2-steps i{font-style:normal;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:13px;letter-spacing:.04em;color:#6B6F76;padding-top:3px}
+.dm2-steps b{display:block;font-weight:400;font-size:20px;letter-spacing:-.01em}
+.dm2-steps span{display:block;margin-top:6px;font-size:15.5px;line-height:1.5;color:#3A3833}
+.dm2-form-title{margin:0 0 24px;font-weight:400;font-size:28px;letter-spacing:-.015em}
+.dm2-join .foot{margin-top:0}
+
+/* Careers role pages (templates/careers_role.html): same fields as the demo form, plus a resume picker */
+#apply-form{display:flex;flex-direction:column;gap:16px}
+#apply-form input:not([type=file]):not([type=hidden]),#apply-form textarea{width:100%;height:54px;padding:0 16px;border:1px solid #8C9094;border-radius:3px;background:#FFFFFF;font:inherit;font-size:16px;color:#141414;outline:none;box-sizing:border-box;transition:border-color .15s,box-shadow .15s}
+#apply-form textarea{height:auto;min-height:120px;padding:14px 16px;resize:vertical;line-height:1.45}
+#apply-form input::placeholder,#apply-form textarea::placeholder{color:#3A3D40;opacity:1}
+#apply-form input:focus,#apply-form textarea:focus{border-color:#141414;box-shadow:0 0 0 3px rgba(47,125,142,.18)}
+#apply-form .bad{border-color:#C83838 !important;box-shadow:0 0 0 3px rgba(200,56,56,.12)}
+.cr-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.cr-file{display:flex;align-items:center;gap:14px;padding:10px;border:1px dashed #8C9094;border-radius:3px;cursor:pointer;background:#FAFAF8}
+.cr-file input{position:absolute;opacity:0;width:1px;height:1px}
+.cr-file-btn{flex:0 0 auto;padding:9px 16px;border-radius:999px;background:#141414;color:#FFFFFF;font-size:14.5px}
+.cr-file-name{font-size:14.5px;color:#4A4F55;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cr-file:focus-within{border-color:#141414}
+.cr-back{display:inline-block;margin-bottom:28px;font-size:15px;color:#3A3833;text-decoration:none}
+.cr-back:hover{color:#141414}
+.cr .dm2-copy h1{font-size:clamp(40px,4.4vw,64px)}
+.cr-h{margin:40px 0 0;font-weight:400;font-size:22px;letter-spacing:-.01em}
+.cr-list{margin:14px 0 0;padding:0;list-style:none;max-width:560px}
+.cr-list li{position:relative;padding:10px 0 10px 22px;border-bottom:1px solid rgba(20,20,20,.1);font-size:16.5px;line-height:1.5;color:#2A2833}
+.cr-list li::before{content:"";position:absolute;left:2px;top:19px;width:7px;height:7px;border-radius:50%;background:#6B5A3E}
