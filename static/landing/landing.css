@@ -806,3 +806,14 @@ html{scroll-behavior:smooth}@media (prefers-reduced-motion:reduce){html{scroll-b
 @keyframes op-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.op-st i{animation:none}}
 .op-card-h b,.op-card-h .op-sub{white-space:nowrap}
+/* tab charts on smaller windows: the card keeps a readable width, and its panel grows to fit instead of clipping */
+@media (max-width:1240px){
+  .ind-grid{gap:48px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+  .ind-panel{height:auto;min-height:640px;padding:48px 0;box-sizing:border-box}
+  .ind-chat{width:90%;height:auto;min-height:456px}
+}
+@media (max-width:900px){
+  .ind-panel{min-height:0;padding:28px 0}
+  .ind-chat{width:92%;min-height:0}
+}
+@media (max-width:900px){.ind-grid{grid-template-columns:1fr;gap:40px}}
