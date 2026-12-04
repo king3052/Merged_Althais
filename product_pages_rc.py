@@ -17,12 +17,12 @@ STEPS = [("Capture", "Record the visit, upload audio or paste a transcript."),
          ("Track", "The claim is sent, followed to payment, and denials come back ready.")]
 
 QUOTES = {
-    "tarin": ("The coding engine caught a bundling error I would have missed, the kind that comes back as a denial two weeks later when you’ve already moved on.",
+    "tarin": ("I’ve seen clinics get their revenue swallowed by miscoded claims denied by insurance and their time taken up by repetitive booking systems for patients. I was an early advisor to Althais to help clinics keep what they earned and catch those errors before claims go out while saving time on administrative work.",
               "Dr. James Tarin", "Tarin Health DPC · Pecos, TX", "/static/logos/tarin-health.png"),
     "cox": ("NCCI real-time checking is something I’ve been asking vendors to build for years. Most practices don’t find out about bundling conflicts until after the rejection.",
             "Bryan Cox", "Director, Revenue Cycle · MCH, Odessa, TX", ""),
-    "gupta": ("Small clinics running lean can’t afford a billing department. Althais is built for exactly that setting, and the Althea voice layer is something I haven’t seen anywhere else.",
-              "Dr. Ashish Gupta", "MD MBA, Deputy CMO · Hamilton Health Box", "/static/logos/hamilton-healthbox.png"),
+    "gupta": ("Clinics that I run and that I have seen do not have a good way of transferring information between systems and I deal with miscommunication daily. Patient and staff onboarding becomes repetitive manual work.",
+              "Dr. Ashish Gupta", "CMO · Hamilton Health Box", "/static/logos/hamilton-healthbox.png"),
 }
 
 PRODUCTS = {
