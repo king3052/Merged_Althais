@@ -49,8 +49,10 @@ from auth import Base, SessionLocal, engine
 MODEL = "none (deterministic rules)"
 PROMPT_VERSION = ""
 PURPOSE = "agent"
-RULE_FILES = ("lost_money.py", "recovery.py", "claim_rules.py", "money_checks.py", "precheck.py", "agent_loop.py")
-SUBMITTABLE = ("corrected", "resend")            # Phase 1: fixes that go back electronically. Letters stay in Recovery.
+RULE_FILES = ("lost_money.py", "recovery.py", "claim_rules.py", "money_checks.py", "precheck.py", "agent_loop.py", "agent_letters.py")
+SUBMITTABLE = ("corrected", "resend")            # fixes that go back electronically, through the test clearinghouse
+LETTER_KINDS = ("appeal", "reconsideration")     # letters the clinic sends (agent_letters.py); opt-in per clinic
+PLAYBOOK_KINDS = SUBMITTABLE + LETTER_KINDS
 MAX_RETRIES = 3
 UNKNOWN_AFTER = dt.timedelta(minutes=10)         # a send still "sending" after this needs a person to check Claim.MD
 
@@ -72,6 +74,7 @@ def _version_of(files) -> str:
 
 
 RULES_VERSION = _version_of(RULE_FILES)
+MODEL_CLIENT = None          # tests put a fake model client here; in the app, agent_model makes the real one when it's on
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -193,7 +196,27 @@ class ClinicProfile(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
 
 
-TABLES = ("agent_tasks", "agent_proposals", "agent_submissions", "agent_ledger", "agent_audit", "clinic_profiles")
+class PlaybookRule(Base):
+    """A clinic's own rule, learned from its billers' edits and rejections and switched on by an admin.
+    add_modifier: always add `mod` to `code` for this payer. suppress: stop proposing `fix` for this payer (and reason code)."""
+    __tablename__ = "agent_playbook_rules"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    payer: Mapped[str] = mapped_column(String(128), default="")
+    action: Mapped[str] = mapped_column(String(16))                 # add_modifier | suppress
+    code: Mapped[str] = mapped_column(String(32), default="")
+    mod: Mapped[str] = mapped_column(String(4), default="")
+    fix: Mapped[str] = mapped_column(String(64), default="")
+    carc: Mapped[str] = mapped_column(String(8), default="")
+    status: Mapped[str] = mapped_column(String(16), default="suggested", index=True)   # suggested | active | dismissed
+    support: Mapped[int] = mapped_column(Integer, default=0)
+    examples: Mapped[str] = mapped_column(Text, default="[]")       # proposal ids and reviewers' reasons (no patient data)
+    decided_by: Mapped[str] = mapped_column(String(255), default="")
+    decided_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
+
+
+TABLES = ("agent_tasks", "agent_proposals", "agent_submissions", "agent_ledger", "agent_audit", "clinic_profiles", "agent_playbook_rules")
 Base.metadata.create_all(engine, tables=[Base.metadata.tables[t] for t in TABLES])
 
 
@@ -422,8 +445,8 @@ def save_profile(db: Session, org: str, data: dict, who: str, note: str = "") ->
     if len(json.dumps(data)) > 200_000:
         raise ValueError("The profile is too large.")
     pb = data.get("enabledPlaybooks", DEFAULT_PLAYBOOKS)
-    if not isinstance(pb, list) or any(p not in SUBMITTABLE for p in pb):
-        raise ValueError(f"enabledPlaybooks can hold: {', '.join(SUBMITTABLE)}.")
+    if not isinstance(pb, list) or any(p not in PLAYBOOK_KINDS for p in pb):
+        raise ValueError(f"enabledPlaybooks can hold: {', '.join(PLAYBOOK_KINDS)}.")
     version, _ = current_profile(db, org)
     db.add(ClinicProfile(org_key=org, version=version + 1, data=json.dumps(data), created_by=(who or "")[:255], note=(note or "")[:255]))
     db.flush()
@@ -479,19 +502,24 @@ class ProposalOut(BaseModel):
     claim_ref: str
     payer: str
     dos: str
-    old_lines: List[LineOut]
-    new_lines: List[LineOut]
-    edits: List[dict]
+    old_lines: List[LineOut] = Field(default_factory=list)
+    new_lines: List[LineOut] = Field(default_factory=list)
+    edits: List[dict] = Field(default_factory=list)
     dollars: float = Field(ge=0)
     evidence: dict
     flags: List[Flag] = Field(default_factory=list)
     blocked: bool = False
+    letter: str = ""
+    placeholders: List[str] = Field(default_factory=list)
+    citations: List[str] = Field(default_factory=list)
+    needs_from_biller: List[str] = Field(default_factory=list)
+    playbook_rules: List[int] = Field(default_factory=list)
 
     @field_validator("kind")
     @classmethod
     def _kind(cls, v):
-        if v not in SUBMITTABLE:
-            raise ValueError("Phase 1 only proposes corrected or resent claims")
+        if v not in PLAYBOOK_KINDS:
+            raise ValueError("the agents propose corrected or resent claims, and appeal or reconsideration letters")
         return v
 
 
@@ -541,7 +569,17 @@ def tool_propose_fix(db: Session, org: str, case, edits_override: Optional[List[
     """recovery.py's fix for the case, built as the corrected claim, then checked by the rules engine."""
     import recovery
     doc, old = tool_get_claim(case)
-    edits = edits_override if edits_override is not None else recovery.edits_for(case)
+    used_rules: List[int] = []
+    if edits_override is not None:
+        edits = edits_override
+    else:
+        edits = recovery.edits_for(case)
+        codes = {l["code"] for l in old}
+        for r in active_rules(db, org, case.payer, "add_modifier"):
+            e = {"op": "add_modifier", "code": r.code, "mod": r.mod}
+            if r.code in codes and e not in edits and not any(l["code"] == r.code and r.mod in l["mods"] for l in old):
+                edits.append(e)
+                used_rules.append(r.id)
     new_edi = recovery._claim_for(case, doc, {"edits": edits}, for_claimmd=True)
     new_claim, new = _lines_of(new_edi)
     if new_claim is None:
@@ -552,7 +590,18 @@ def tool_propose_fix(db: Session, org: str, case, edits_override: Optional[List[
                 "note": tool_get_note_excerpt(case)}
     return ProposalOut(case_id=case.id, kind=case.kind, claim_ref=case.claim_id, payer=case.payer, dos=case.dos, old_lines=old, new_lines=new,
                        edits=edits, dollars=tool_compute_impact(case), evidence=evidence, flags=flags,
-                       blocked=any(f["severity"] == "error" for f in flags))
+                       blocked=any(f["severity"] == "error" for f in flags), playbook_rules=used_rules)
+
+
+def tool_propose_letter(db: Session, org: str, case, client=None) -> Tuple[ProposalOut, dict]:
+    """agent_letters.py's letter for the case (the model writes the argument when it's on), as a proposal."""
+    import agent_letters
+    out, meta = agent_letters.propose_letter(db, org, case, client=client)
+    evidence = {"finding": case.title, "why": case.why, "action": case.action, "carc": case.carc, "carcText": lm.CARC.get(case.carc, ""),
+                "rule": case.kind, "remarks": [], "note": None}
+    return ProposalOut(case_id=case.id, kind=case.kind, claim_ref=case.claim_id, payer=case.payer, dos=case.dos, dollars=tool_compute_impact(case),
+                       evidence=evidence, flags=out["flags"], blocked=out["blocked"], letter=out["letter"], placeholders=out["placeholders"],
+                       citations=out["citations"], needs_from_biller=out["needs_from_biller"]), meta
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -613,11 +662,19 @@ def _run_analysis(db: Session, task: AgentTask, actor: str):
             queued_cases.add(int(json.loads(t.payload or "{}").get("case")))
         except Exception:
             pass
-    ready = db.scalars(select(recovery.RecoveryCase).where(recovery.RecoveryCase.org_key == org, recovery.RecoveryCase.status == "READY",
-                                                         recovery.RecoveryCase.kind.in_(enabled))).all()
+    RC = recovery.RecoveryCase
+    ready = db.scalars(select(RC).where(RC.org_key == org, RC.status == "READY", RC.kind.in_([k for k in enabled if k in SUBMITTABLE]))).all()
+    letters = [k for k in enabled if k in LETTER_KINDS]
+    if letters:
+        ready += db.scalars(select(RC).where(RC.org_key == org, RC.status == "OPEN", RC.kind.in_(letters))).all()
+    done_cases = set(db.scalars(select(AgentProposal.case_id).where(AgentProposal.org_key == org, AgentProposal.status == "rejected")))
     fix_tasks = []
     for case in ready:
-        if case.id in open_cases or case.id in queued_cases:
+        if case.id in open_cases or case.id in queued_cases or case.id in done_cases:
+            continue
+        rule = suppressed_by(db, org, case)
+        if rule is not None:
+            audit(db, org, actor, "suppressed_by_playbook", task_id=task.id, inputs={"case": case.id, "rule": rule.id}, detail=f"playbook rule {rule.id}")
             continue
         fix_tasks.append(new_task(db, org, "fix_claim", {"case": case.id}, actor))
     db.commit()
@@ -631,22 +688,30 @@ def _run_fix(db: Session, task: AgentTask, actor: str):
     org = task.org_key
     cid = int(json.loads(task.payload or "{}").get("case") or 0)
     case = db.scalar(select(recovery.RecoveryCase).where(recovery.RecoveryCase.org_key == org, recovery.RecoveryCase.id == cid))
-    if case is None or case.status != "READY":
+    letter = case is not None and case.kind in LETTER_KINDS
+    if case is None or case.status != ("OPEN" if letter else "READY"):
         move(db, task, "failed", actor, "The Recovery case is gone or no longer ready.")
         return
+    meta = {"model": MODEL, "prompt_version": PROMPT_VERSION}
     try:
-        out = tool_propose_fix(db, org, case)
+        if letter:
+            out, meta = tool_propose_letter(db, org, case, client=MODEL_CLIENT)
+        else:
+            out = tool_propose_fix(db, org, case)
     except (ValueError, ValidationError) as e:
         move(db, task, "failed", actor, f"No proposal: {str(e)[:300]}")
         return
     doc = out.model_dump()
     p = AgentProposal(org_key=org, task_id=task.id, case_id=case.id, kind=out.kind, payer=out.payer[:128], dollars=out.dollars, status="open",
-                      blocked=out.blocked, rules_version=RULES_VERSION, model=MODEL, prompt_version=PROMPT_VERSION,
-                      profile_version=task.profile_version, sealed=_seal(doc))
+                      blocked=out.blocked, rules_version=RULES_VERSION, model=(meta.get("model") or MODEL)[:64],
+                      prompt_version=(meta.get("prompt_version") or "")[:32], profile_version=task.profile_version, sealed=_seal(doc))
     db.add(p)
     db.flush()
-    audit(db, org, actor, "proposal_made", task_id=task.id, proposal_id=p.id, inputs={"case": case.id, "edits": out.edits, "flags": doc["flags"]},
-          model=MODEL, detail=f"{out.kind}, ${out.dollars:,.2f}" + (", blocked by the rules" if out.blocked else ""))
+    audit(db, org, actor, "proposal_made", task_id=task.id, proposal_id=p.id,
+          inputs={"case": case.id, "edits": out.edits, "flags": doc["flags"], "model_input": meta.get("input_hash", "")},
+          model=p.model, version=(p.prompt_version or RULES_VERSION),
+          detail=f"{out.kind}, ${out.dollars:,.2f}" + (", blocked by the checks" if out.blocked else "") +
+                 (f", playbook rules {out.playbook_rules}" if out.playbook_rules else ""))
     move(db, task, "proposed", actor)
 
 
@@ -707,7 +772,9 @@ def proposal_view(p: AgentProposal) -> dict:
             "profileVersion": p.profile_version, "decidedBy": p.decided_by, "reason": p.reason,
             "decidedAt": p.decided_at.isoformat(timespec="seconds") + "Z" if p.decided_at else "",
             "claimRef": doc.get("claim_ref", ""), "dos": doc.get("dos", ""), "oldLines": doc.get("old_lines", []), "newLines": doc.get("new_lines", []),
-            "edits": doc.get("edits", []), "editedEdits": doc.get("edited_edits"), "evidence": doc.get("evidence", {}), "flags": doc.get("flags", [])}
+            "edits": doc.get("edits", []), "editedEdits": doc.get("edited_edits"), "evidence": doc.get("evidence", {}), "flags": doc.get("flags", []),
+            "letter": doc.get("letter", ""), "placeholders": doc.get("placeholders", []), "citations": doc.get("citations", []),
+            "needsFromBiller": doc.get("needs_from_biller", []), "playbookRules": doc.get("playbook_rules", [])}
 
 
 def _task_of(db, p: AgentProposal) -> AgentTask:
@@ -732,8 +799,22 @@ def decide(db: Session, org: str, pid: int, who: str, decision: str, reason: str
         p.status = "rejected"
     elif decision == "approve":
         if p.blocked:
-            raise IllegalTransition("The rules engine found a problem in this claim. Edit it, or reject it.")
+            raise IllegalTransition("The checks found a problem in this proposal. Edit it, or reject it.")
+        if p.kind in LETTER_KINDS and doc.get("placeholders"):
+            raise IllegalTransition("Fill in the bracketed parts of the letter first (Edit).")
         p.status = "approved"
+    elif decision == "edit" and p.kind in LETTER_KINDS:
+        import agent_letters
+        text_ = next((e.get("text") for e in (edits or []) if isinstance(e, dict) and e.get("op") == "letter"), None)
+        if not isinstance(text_, str) or len(text_.strip()) < 80:
+            raise ValueError("Send the edited letter: [{\"op\": \"letter\", \"text\": \"...\"}].")
+        left = agent_letters.placeholders(text_)
+        if left:
+            raise IllegalTransition("Fill in the bracketed parts first: " + "; ".join(left[:3])[:300])
+        doc.update({"edited_letter": text_[:20000], "letter": text_[:20000], "placeholders": []})
+        p.sealed = _seal(doc)
+        p.blocked = False                 # a person read and rewrote it
+        p.status = "edited"
     elif decision == "edit":
         if not isinstance(edits, list) or not all(isinstance(e, dict) for e in edits):
             raise ValueError("Edits are a list of changes.")
@@ -753,6 +834,7 @@ def decide(db: Session, org: str, pid: int, who: str, decision: str, reason: str
          inputs={"proposal": p.id, "edits": edits, "reason": reason})
     audit(db, org, who, f"proposal_{p.status}", task_id=task.id, proposal_id=p.id, inputs={"edits": edits, "reason": reason},
           model=p.model, detail=(f"reason given" if reason else ""))
+    learn_playbooks(db, org)
     db.commit()
     return p
 
@@ -793,6 +875,8 @@ def submit(db: Session, org: str, pid: int, who: str) -> dict:
     case = db.scalar(select(recovery.RecoveryCase).where(recovery.RecoveryCase.org_key == org, recovery.RecoveryCase.id == p.case_id))
     if case is None:
         raise LookupError("The Recovery case is gone.")
+    if p.kind in LETTER_KINDS:
+        return _record_letter(db, org, p, task, case, doc, who)
     edits = doc.get("edited_edits") if doc.get("edited_edits") is not None else doc.get("edits", [])
     edi = recovery._claim_for(case, recovery._open(case), {"edits": edits}, for_claimmd=True)
     key = idempotency_key(org, p.id, edits)
@@ -858,6 +942,132 @@ def submit(db: Session, org: str, pid: int, who: str) -> dict:
     audit(db, org, who, "submission_sent", task_id=task.id, proposal_id=p.id, inputs={"reference": s.reference}, detail=f"submission {s.id}, {s.environment}")
     db.commit()
     return {"ok": True, "status": "sent", "submission": s.id, "reference": s.reference, "environment": s.environment, "message": s.message}
+
+
+def _record_letter(db: Session, org: str, p: AgentProposal, task: AgentTask, case, doc: dict, who: str) -> dict:
+    """An approved letter isn't sent by Althais: the clinic mails, faxes or uploads it. Recorded once, and the ledger
+    waits for the payer's answer like any other fix."""
+    import recovery
+    text_ = doc.get("letter") or ""
+    key = idempotency_key(org, p.id, [{"op": "letter", "sha": hashlib.sha256(text_.encode()).hexdigest()}])
+    existing = db.scalar(select(AgentSubmission).where(AgentSubmission.idempotency_key == key))
+    if existing is not None:
+        return {"ok": True, "status": "already_" + existing.status, "submission": existing.id, "environment": existing.environment,
+                "message": existing.message}
+    s = AgentSubmission(org_key=org, proposal_id=p.id, idempotency_key=key, edi_sha=hashlib.sha256(text_.encode()).hexdigest(), status="sent",
+                        environment="clinic", reference="letter", sent_at=_now(),
+                        message="Letter approved. Download it and send it to the payer's appeals address, fax or portal.")
+    db.add(s)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        return {"ok": True, "status": "already_sent"}
+    sent_day = dt.date.today().isoformat()
+    db.add(AgentLedger(org_key=org, proposal_id=p.id, submission_id=s.id, claim_ref=case.claim_id, orig_payer_claim_id=case.payer_claim_id or "",
+                       code=case.code or "", expected=p.dollars, status="waiting", sent_day=sent_day))
+    case.status, case.sent_via, case.sent_at, case.reference = "SENT", "clinic", _now(), "letter"
+    case.basis_date = max(case.basis_date or "", sent_day)
+    recovery._log(case, f"Letter approved by {who} in Agent review; the clinic sends it", who)
+    move(db, task, "submitted", who, inputs={"submission": s.id})
+    audit(db, org, who, "letter_approved", task_id=task.id, proposal_id=p.id, inputs={"letter_sha": s.edi_sha}, detail=f"submission {s.id}, clinic sends")
+    db.commit()
+    return {"ok": True, "status": "sent", "submission": s.id, "environment": "clinic", "reference": "letter", "message": s.message}
+
+
+# ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+#  Playbooks: rules each clinic's billers teach the agents
+# ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+MIN_SUPPORT = int(os.environ.get("PLAYBOOK_MIN_SUPPORT") or 3)
+
+
+def _payer_key(p: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", (p or "").lower())
+
+
+def active_rules(db: Session, org: str, payer: str, action: str) -> List[PlaybookRule]:
+    rows = db.scalars(select(PlaybookRule).where(PlaybookRule.org_key == org, PlaybookRule.status == "active", PlaybookRule.action == action)).all()
+    return [r for r in rows if _payer_key(r.payer) == _payer_key(payer)]
+
+
+def suppressed_by(db: Session, org: str, case) -> Optional[PlaybookRule]:
+    for r in active_rules(db, org, case.payer, "suppress"):
+        if (r.fix or "") == (case.fix or case.kind or "") and (not r.carc or r.carc == (case.carc or "")):
+            return r
+    return None
+
+
+def learn_playbooks(db: Session, org: str) -> int:
+    """Look at the clinic's decided proposals. The same added modifier in 3+ edits, or the same fix rejected 3+ times
+    for one payer, becomes a suggested rule for an admin to switch on. Returns how many new suggestions."""
+    import recovery
+    decided = db.scalars(select(AgentProposal).where(AgentProposal.org_key == org, AgentProposal.status.in_(("edited", "rejected")))).all()
+    adds: Dict[tuple, list] = {}
+    rejects: Dict[tuple, list] = {}
+    for p in decided:
+        doc = _unseal(p.sealed)
+        if p.status == "edited" and p.kind in SUBMITTABLE:
+            before = {(e.get("op"), e.get("code"), e.get("mod")) for e in doc.get("edits") or []}
+            for e in doc.get("edited_edits") or []:
+                k = (e.get("op"), e.get("code"), e.get("mod"))
+                if k[0] == "add_modifier" and k not in before:
+                    adds.setdefault((_payer_key(p.payer), p.payer, k[1], k[2]), []).append({"proposal": p.id, "reason": p.reason[:200]})
+        elif p.status == "rejected":
+            case = db.scalar(select(recovery.RecoveryCase).where(recovery.RecoveryCase.org_key == org, recovery.RecoveryCase.id == p.case_id))
+            fix = (case.fix or case.kind) if case else p.kind
+            carc = (case.carc or "") if case else ""
+            rejects.setdefault((_payer_key(p.payer), p.payer, fix, carc), []).append({"proposal": p.id, "reason": p.reason[:200]})
+    new = 0
+    existing = db.scalars(select(PlaybookRule).where(PlaybookRule.org_key == org)).all()
+
+    def find(**kw):
+        return next((r for r in existing if all(getattr(r, k) == v for k, v in kw.items() if k != "payer") and _payer_key(r.payer) == kw["payer"]), None)
+    for (pk, payer, code, mod), ex in adds.items():
+        if len(ex) < MIN_SUPPORT:
+            continue
+        r = find(payer=pk, action="add_modifier", code=code, mod=mod)
+        if r is None:
+            r = PlaybookRule(org_key=org, payer=payer, action="add_modifier", code=code or "", mod=mod or "", status="suggested")
+            db.add(r)
+            existing.append(r)
+            new += 1
+        r.support, r.examples = len(ex), json.dumps(ex[-10:])
+    for (pk, payer, fix, carc), ex in rejects.items():
+        if len(ex) < MIN_SUPPORT:
+            continue
+        r = find(payer=pk, action="suppress", fix=fix, carc=carc)
+        if r is None:
+            r = PlaybookRule(org_key=org, payer=payer, action="suppress", fix=fix or "", carc=carc or "", status="suggested")
+            db.add(r)
+            existing.append(r)
+            new += 1
+        r.support, r.examples = len(ex), json.dumps(ex[-10:])
+    if new:
+        db.flush()
+        audit(db, org, "system", "playbook_suggested", detail=f"{new} new rule suggestion(s) from reviewers' decisions")
+    return new
+
+
+def set_rule(db: Session, org: str, rid: int, status: str, who: str) -> PlaybookRule:
+    if status not in ("active", "dismissed"):
+        raise ValueError("Turn it on or dismiss it.")
+    r = db.scalar(select(PlaybookRule).where(PlaybookRule.org_key == org, PlaybookRule.id == rid))
+    if r is None:
+        raise LookupError("No such rule.")
+    r.status, r.decided_by, r.decided_at = status, (who or "")[:255], _now()
+    audit(db, org, who, f"playbook_{status}", inputs={"rule": rid}, detail=f"rule {rid}: {r.action} {r.code} {r.mod} {r.fix} {r.carc}".strip())
+    db.commit()
+    return r
+
+
+def rule_view(r: PlaybookRule) -> dict:
+    if r.action == "add_modifier":
+        text_ = f"For {r.payer}: always add modifier {r.mod} to {r.code}."
+    else:
+        text_ = f"For {r.payer}: stop proposing '{r.fix}'" + (f" for reason code {r.carc}" if r.carc else "") + "."
+    return {"id": r.id, "payer": r.payer, "action": r.action, "code": r.code, "mod": r.mod, "fix": r.fix, "carc": r.carc, "status": r.status,
+            "support": r.support, "text": text_, "examples": json.loads(r.examples or "[]"), "decidedBy": r.decided_by}
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -964,7 +1174,7 @@ def reset_demo(db: Session, org: str, who: str) -> dict:
     if not is_sandbox(org):
         raise PermissionError("Only a clinic in test mode can be reset.")
     scope(db, org)
-    for model in (AgentLedger, AgentSubmission, AgentProposal, AgentTask, ClinicProfile):
+    for model in (AgentLedger, AgentSubmission, AgentProposal, AgentTask, ClinicProfile, PlaybookRule):
         db.execute(model.__table__.delete().where(model.org_key == org))
     db.execute(recovery.RecoveryCase.__table__.delete().where(recovery.RecoveryCase.org_key == org))
     db.execute(monitor.PaymentFile.__table__.delete().where(monitor.PaymentFile.org_key == org))

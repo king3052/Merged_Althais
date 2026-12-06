@@ -290,6 +290,46 @@ def demo_answer(request: Request, db=Depends(_db)):
         return _err(e, 403)
 
 
+@router.get("/api/agent/proposals/{pid}/letter.pdf")
+def letter_pdf(pid: int, request: Request, db=Depends(_db)):
+    from fastapi.responses import Response
+    import recovery
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    p = db.scalar(select(al.AgentProposal).where(al.AgentProposal.org_key == org, al.AgentProposal.id == pid))
+    if p is None or p.kind not in al.LETTER_KINDS:
+        return JSONResponse({"error": "No such letter."}, status_code=404)
+    text_ = al.proposal_view(p)["letter"]
+    al.audit(db, org, u.email, "letter_downloaded", task_id=p.task_id, proposal_id=p.id)
+    db.commit()
+    return Response(recovery.letter_pdf(text_), media_type="application/pdf",
+                    headers={"Content-Disposition": f"attachment; filename=appeal-{p.id}.pdf", "Cache-Control": "no-store"})
+
+
+@router.get("/api/agent/playbooks")
+def playbooks(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    rows = db.scalars(select(al.PlaybookRule).where(al.PlaybookRule.org_key == org).order_by(al.PlaybookRule.status, al.PlaybookRule.support.desc())).all()
+    return {"rules": [al.rule_view(r) for r in rows], "minSupport": al.MIN_SUPPORT}
+
+
+@router.post("/api/agent/playbooks/{rid}/{action}")
+def playbook_decide(rid: int, action: str, request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db, "admin")
+    if bad:
+        return bad
+    try:
+        r = al.set_rule(db, org, rid, {"activate": "active", "dismiss": "dismissed"}.get(action, ""), u.email)
+        return al.rule_view(r)
+    except LookupError as e:
+        return _err(e, 404)
+    except ValueError as e:
+        return _err(e)
+
+
 # ── the page ──
 
 PAGE = """<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
@@ -308,16 +348,18 @@ textarea,input.ed{font:13px inherit;border:1px solid var(--line);border-radius:3
 .st .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.st .v{font-size:22px;font-weight:600}.st .s{font-size:13px;color:var(--ink2)}
 .st.paid{border-color:var(--good)}.st.paid .v{color:var(--good)}
 .testbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--accent-soft);border-radius:4px;padding:8px 12px;margin:8px 0;font-size:14px}
+.letter{white-space:pre-wrap;font:13px/1.55 ui-monospace,Menlo,monospace;background:#fff;border:1px solid var(--line);border-radius:3px;padding:12px;max-height:420px;overflow:auto}
+mark{background:#fde68a}a.btn{display:inline-block;padding:6px 12px;border:1px solid var(--line);border-radius:3px;text-decoration:none;color:var(--ink);font-size:14px}
 .ok{color:var(--good)}.err{color:var(--bad)}.pill{display:inline-block;padding:1px 8px;border-radius:9px;background:var(--accent-soft);font-size:12px}
 </style></head><body><main>
 <h1>Agent review</h1>
-<p class=sub>The agents read your payment files, find claims they can fix, and propose the corrected claim. Nothing is sent until you approve it. Sends go to <b id=conn>…</b> only.</p>
+<p class=sub>The agents read your payment files, find claims they can fix, and propose the fix: a corrected claim, or an appeal letter. Nothing goes out until you approve it. Sends go to <b id=conn>…</b> only.</p>
 <div class=strip id=strip></div>
 <div class=testbar id=testbar hidden><b>Test mode</b> · made-up claims, nothing reaches a payer
 <button class=ghost onclick=rs()>Reset the test clinic</button><button class=ghost onclick=sa()>Simulate the payer's answer</button></div>
 <div class=drop id=drop>Drop 835 / 837 files here, or click to choose<input id=pick type=file multiple hidden></div>
 <p id=msg></p>
-<div class=tabs><button data-t=queue class=on>Review queue</button><button data-t=done>Decided</button><button data-t=ledger>Ledger</button><button data-t=activity>Activity</button></div>
+<div class=tabs><button data-t=queue class=on>Review queue</button><button data-t=done>Decided</button><button data-t=ledger>Ledger</button><button data-t=playbooks>Playbooks</button><button data-t=activity>Activity</button></div>
 <div id=out></div>
 <p class=more>/*CPT*/</p>
 <script>
@@ -328,7 +370,23 @@ const post=(u,b)=>j(u,{method:'POST',headers:{'Content-Type':'application/json'}
 const ln=(l,o)=>{const k=l.code+(l.mods.length?'-'+l.mods.join('-'):'');const same=o&&o.some(x=>x.code===l.code&&x.mods.join()===l.mods.join());
 return `<div class='${same?'':'chg'}'>${e(k)} &nbsp; ${l.units} × ${m(l.charge)}</div>`};
 const fx=r=>{if(!r||r==='resend')return 'send it again';const a=r.split(':');if(a[0]==='add_modifier')return `add modifier ${a[2]} to ${a[1]}`;if(a[0]==='add_line')return `add ${a[1]}`;return r};
-function card(p){const ev=p.evidence||{};const sub=p.submission;
+function lcard(p){const sub=p.submission;const hl=t=>e(t).replace(/\[([^\]]{2,300})\]/g,'<mark>[$1]</mark>');
+let h=`<div class=prop id=p${p.id}><h3>${e(p.kind==='reconsideration'?'Reconsideration letter':'Appeal letter')} · ${e(p.payer)} · ${m(p.dollars)}</h3>
+<div class=ev>Claim ${e(p.claimRef)} · visit ${e(p.dos)} · ${e((p.evidence||{}).finding)}</div>
+<pre class=letter>${hl(p.letter)}</pre>
+${p.placeholders.length?`<div class=flag>${p.placeholders.length} part(s) in brackets to fill before it can be approved.</div>`:''}
+${(p.flags||[]).map(f=>`<div class=flag>${f.severity==='error'?'Blocked: ':'Note: '}${e(f.message)}</div>`).join('')}
+${p.citations.length?`<div class=ev>References: ${p.citations.map(e).join(', ')}</div>`:''}
+<div class=ver>Written by: ${e(p.model)}${p.promptVersion?' · prompt '+e(p.promptVersion):''} · rules ${e(p.rulesVersion)} · clinic profile v${p.profileVersion} · task ${p.taskId}</div>
+<div class=bar><a class='btn ghost' href='/api/agent/proposals/${p.id}/letter.pdf'>Download PDF</a>`;
+if(p.status==='open'){h+=`<button onclick=ap(${p.id}) ${p.blocked||p.placeholders.length?'disabled title="Fill the brackets or fix the flagged parts first (Edit)"':''}>Approve letter</button>
+<button class=ghost onclick=le(${p.id})>Edit</button><button class=ghost onclick=rj(${p.id})>Reject</button><span id=r${p.id}></span></div><div id=x${p.id}></div>`}
+else{h+=`<span class=pill>${e(p.status)}</span> by ${e(p.decidedBy)} ${p.reason?'· '+e(p.reason):''} ${sub?'· '+e(sub.message):''}</div>`}
+return h+'</div>'}
+function le(id){const p=P[id];$('x'+id).innerHTML=`<p class=ev>Fill every [bracket] from the chart or the payer, and change anything you'd say differently.</p>
+<textarea id=l${id} rows=18>${e(p.letter)}</textarea><input class=ed id=w${id} placeholder="What did you change, and why?"><div class=bar><button onclick=le2(${id})>Approve this letter</button></div>`}
+function le2(id){act(id,()=>post(`/api/agent/proposals/${id}/edit`,{confirm:true,edits:[{op:'letter',text:$('l'+id).value}],reason:$('w'+id).value}))}
+function card(p){if(p.letter)return lcard(p);const ev=p.evidence||{};const sub=p.submission;
 let h=`<div class=prop id=p${p.id}><h3>${e(p.kind==='resend'?'Send again':'Corrected claim')} · ${e(p.payer)} · ${m(p.dollars)}</h3>
 <div class=ev>Claim ${e(p.claimRef)} · visit ${e(p.dos)} · ${e(ev.finding)}</div>
 <div class=cols><div><b>As sent</b><div class=lines>${p.oldLines.map(l=>ln(l,p.newLines)).join('')}</div></div>
@@ -358,6 +416,11 @@ o.innerHTML=`<div class=cards><div class='card hero'><div class=k>Paid on fixes<
 <div class=card><div class=k>Sent</div><div class=v>${t.sent}</div><div class=s>${t.waiting} waiting on the payer</div></div></div>
 <div class=wrap><table><tr><th>Claim</th><th>Payer</th><th>Sent</th><th>Status</th><th>Payment file</th><th class=n>Expected</th><th class=n>Paid</th></tr>
 ${d.rows.map(r=>`<tr><td>${e(r.claimRef)} ${e(r.code)}</td><td>${e(r.payer)}</td><td>${e(r.sentDay)}</td><td>${e(r.status)} ${e(r.carc)}</td><td>${e(r.remitDate)}</td><td class=n>${m(r.expected)}</td><td class=n>${m(r.paid)}</td></tr>`).join('')}</table></div>`}
+else if(tab==='playbooks'){const d=await j('/api/agent/playbooks');
+o.innerHTML=`<p class=sub>When billers make the same edit, or reject the same kind of proposal, ${d.minSupport} or more times for a payer, the agents suggest a rule for this clinic. An admin turns it on; from then on every proposal follows it.</p>`+
+(d.rules.length?d.rules.map(r=>`<div class=prop><h3>${e(r.text)}</h3><div class=ev>Seen ${r.support} times · ${e(r.status)}${r.decidedBy?' by '+e(r.decidedBy):''}</div>
+${r.examples.filter(x=>x.reason).slice(0,3).map(x=>`<div class=ev>“${e(x.reason)}”</div>`).join('')}
+${r.status==='suggested'?`<div class=bar><button onclick="pb(${r.id},'activate')">Turn on</button><button class=ghost onclick="pb(${r.id},'dismiss')">Dismiss</button></div>`:''}</div>`).join(''):'<p class=sub>No rules yet. They come from your billers’ decisions in the queue.</p>')}
 else{const d=await j('/api/agent/audit');o.innerHTML=`<p class='${d.verify.ok?'ok':'err'}'>${d.verify.ok?'Log intact: '+d.verify.rows+' entries, hash chain verified.':'Log check failed at entry '+d.verify.brokenAt+': '+e(d.verify.why)}</p>
 <div class=wrap><table><tr><th>When</th><th>Who</th><th>What</th><th>Task</th><th>Proposal</th><th>Version</th><th>Detail</th></tr>
 ${d.rows.map(r=>`<tr><td style='white-space:nowrap'>${e(r.at)}</td><td>${e(r.actor)}</td><td>${e(r.action)}</td><td>${r.task||''}</td><td>${r.proposal||''}</td><td>${e(r.version)}</td><td>${e(r.detail)}</td></tr>`).join('')}</table></div>`}
@@ -365,6 +428,7 @@ ${d.rows.map(r=>`<tr><td style='white-space:nowrap'>${e(r.at)}</td><td>${e(r.act
 async function act(id,f){const s=$('r'+id)||$('msg');try{const d=await f();s&&(s.textContent=d.message||d.status||'Done');setTimeout(load,600)}catch(x){(s||$('msg')).innerHTML='<span class=err>'+e(x.message)+'</span>'}}
 function ap(id){if(confirm('Approve this corrected claim and send it to '+$('conn').textContent+'?'))act(id,()=>post(`/api/agent/proposals/${id}/approve`,{confirm:true}))}
 function sd(id){if(confirm('Send it now?'))act(id,()=>post(`/api/agent/proposals/${id}/send`,{confirm:true}))}
+async function pb(id,a){try{await post(`/api/agent/playbooks/${id}/${a}`);load()}catch(x){$('msg').innerHTML='<span class=err>'+e(x.message)+'</span>'}}
 function rj(id){$('x'+id).innerHTML=`<textarea id=t${id} rows=2 placeholder="Why is this wrong? (required: it teaches the playbooks)"></textarea><div class=bar><button class=bad onclick=rj2(${id})>Reject</button></div>`}
 function rj2(id){act(id,()=>post(`/api/agent/proposals/${id}/reject`,{reason:$('t'+id).value}))}
 function ed(id){const p=P[id];$('x'+id).innerHTML=`<p class=ev>Change the edits (one per line: <code>add_modifier CODE MOD</code>, <code>add_line CODE CHARGE</code>, <code>set_member_id VALUE</code>):</p>
