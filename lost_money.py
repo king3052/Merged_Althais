@@ -1756,7 +1756,7 @@ def build_837(claims: List[dict]) -> str:
     hl = 1
     for c in claims:
         hl += 1
-        body += [f"HL*{hl}*1*22*0", f"SBR*P*18*******{c.get('ind', 'CI')}", f"NM1*IL*1*DOE*PAT****MI*M{c['id']}",
+        body += [f"HL*{hl}*1*22*0", f"SBR*P*18*******{c.get('ind', 'CI')}", f"NM1*IL*1*{c.get('patient', ('DOE', 'PAT'))[0]}*{c.get('patient', ('DOE', 'PAT'))[1]}****MI*M{c['id']}",
                  f"NM1*PR*2*{c['payer']}*****PI*{c.get('payer_id', '00001')}",
                  f"CLM*{c['id']}*{sum(l[2] for l in c['lines']):.2f}***20:B:1*Y*A*Y*Y", "HI*ABK:J029",
                  f"NM1*82*1*{c.get('prov', 'SMITH')}*{PROVS.get(c.get('prov', 'SMITH'), ('ALEX', '1111111112'))[0]}****XX*{PROVS.get(c.get('prov', 'SMITH'), ('ALEX', '1111111112'))[1]}"]
