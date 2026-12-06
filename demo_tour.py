@@ -193,7 +193,8 @@ def tour_html(day: dt.date, loaded: bool, can_load: bool) -> str:
     load = ("<span class='chip good'>Sample clinic loaded in this account</span>" if loaded else
             ("<button class='btn ghost' id=load>Load the sample clinic into this account</button>" if can_load else
              "<span class=chip title='This account has real Recovery items, so the sample stays out of it.'>Real clinic account: sample not loaded</span>"))
-    recovery_btn = ("<a class=btn href=/v4/revenue/recovery target=_blank>Open it in Recovery &rarr;</a>" if loaded else
+    recovery_btn = ("<a class=btn href=/v4/revenue/review target=_blank>Watch the agents fix them &rarr;</a>"
+                    "<a class='btn ghost' href=/v4/revenue/recovery target=_blank>Open Recovery</a>" if loaded else
                     "<span class=muted style='font-size:14px'>Load the sample clinic (top right) to open these in Recovery.</span>")
     chart = ""
     try:

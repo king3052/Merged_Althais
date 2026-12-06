@@ -256,6 +256,40 @@ def admin_status(request: Request, db=Depends(_db)):
             "testClearinghouse": bool(os.environ.get("CLAIMMD_TEST_ACCOUNT_KEY")), "ai": ai_client.status() if hasattr(ai_client, "status") else {}}
 
 
+@router.get("/api/agent/summary")
+def pipeline(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    return al.summary(db, org)
+
+
+@router.post("/api/agent/demo/reset")
+async def demo_reset(request: Request, db=Depends(_db)):
+    """Test-mode clinics only: clear and load the demo claims."""
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    if (await _body(request)).get("confirm") is not True:
+        return JSONResponse({"error": "Confirm to reset the test clinic."}, status_code=400)
+    try:
+        return al.reset_demo(db, org, u.email)
+    except PermissionError as e:
+        return _err(e, 403)
+
+
+@router.post("/api/agent/demo/answer")
+def demo_answer(request: Request, db=Depends(_db)):
+    """Test-mode clinics only: the payer's answer to everything sent."""
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    try:
+        return al.simulate_answer(db, org, u.email)
+    except PermissionError as e:
+        return _err(e, 403)
+
+
 # ── the page ──
 
 PAGE = """<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
@@ -270,10 +304,17 @@ PAGE = """<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=view
 .flag{font-size:13px;color:var(--bad)}.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
 button.ghost{background:var(--card);color:var(--ink);border-color:var(--line)}button.bad{background:var(--bad);border-color:var(--bad)}
 textarea,input.ed{font:13px inherit;border:1px solid var(--line);border-radius:3px;padding:6px;width:100%}
+.strip{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0}.st{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 12px}
+.st .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.st .v{font-size:22px;font-weight:600}.st .s{font-size:13px;color:var(--ink2)}
+.st.paid{border-color:var(--good)}.st.paid .v{color:var(--good)}
+.testbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--accent-soft);border-radius:4px;padding:8px 12px;margin:8px 0;font-size:14px}
 .ok{color:var(--good)}.err{color:var(--bad)}.pill{display:inline-block;padding:1px 8px;border-radius:9px;background:var(--accent-soft);font-size:12px}
 </style></head><body><main>
 <h1>Agent review</h1>
 <p class=sub>The agents read your payment files, find claims they can fix, and propose the corrected claim. Nothing is sent until you approve it. Sends go to <b id=conn>…</b> only.</p>
+<div class=strip id=strip></div>
+<div class=testbar id=testbar hidden><b>Test mode</b> · made-up claims, nothing reaches a payer
+<button class=ghost onclick=rs()>Reset the test clinic</button><button class=ghost onclick=sa()>Simulate the payer's answer</button></div>
 <div class=drop id=drop>Drop 835 / 837 files here, or click to choose<input id=pick type=file multiple hidden></div>
 <p id=msg></p>
 <div class=tabs><button data-t=queue class=on>Review queue</button><button data-t=done>Decided</button><button data-t=ledger>Ledger</button><button data-t=activity>Activity</button></div>
@@ -286,12 +327,13 @@ async function j(u,o){const r=await fetch(u,Object.assign({credentials:'same-ori
 const post=(u,b)=>j(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
 const ln=(l,o)=>{const k=l.code+(l.mods.length?'-'+l.mods.join('-'):'');const same=o&&o.some(x=>x.code===l.code&&x.mods.join()===l.mods.join());
 return `<div class='${same?'':'chg'}'>${e(k)} &nbsp; ${l.units} × ${m(l.charge)}</div>`};
+const fx=r=>{if(!r||r==='resend')return 'send it again';const a=r.split(':');if(a[0]==='add_modifier')return `add modifier ${a[2]} to ${a[1]}`;if(a[0]==='add_line')return `add ${a[1]}`;return r};
 function card(p){const ev=p.evidence||{};const sub=p.submission;
 let h=`<div class=prop id=p${p.id}><h3>${e(p.kind==='resend'?'Send again':'Corrected claim')} · ${e(p.payer)} · ${m(p.dollars)}</h3>
 <div class=ev>Claim ${e(p.claimRef)} · visit ${e(p.dos)} · ${e(ev.finding)}</div>
 <div class=cols><div><b>As sent</b><div class=lines>${p.oldLines.map(l=>ln(l,p.newLines)).join('')}</div></div>
 <div><b>As the agent would send it</b><div class=lines>${p.newLines.map(l=>ln(l,p.oldLines)).join('')}</div></div></div>
-<div class=ev><b>Why:</b> ${e(ev.why)}<br><b>Payer said:</b> ${ev.carc?e(ev.carc)+' '+e(ev.carcText):'nothing yet'} · <b>Fix:</b> ${e(ev.rule||'send it again')}</div>
+<div class=ev><b>Why:</b> ${e(ev.why)}<br><b>Payer said:</b> ${ev.carc?e(ev.carc)+' '+e(ev.carcText):'nothing yet'} · <b>Fix:</b> ${e(fx(ev.rule))}</div>
 ${(p.flags||[]).map(f=>`<div class=flag>${f.severity==='error'?'Blocked: ':'Check: '}${e(f.message)}</div>`).join('')}
 <div class=ver>Rules ${e(p.rulesVersion)} · model: ${e(p.model)} · clinic profile v${p.profileVersion} · task ${p.taskId}</div>`;
 if(p.status==='open'){h+=`<div class=bar><button onclick=ap(${p.id}) ${p.blocked?'disabled title="The rules engine found a problem"':''}>Approve and send</button>
@@ -301,15 +343,21 @@ ${sub?` · send: <b class='${sub.status==='sent'?'ok':'err'}'>${e(sub.status)}</
 ${(p.status==='approved'||p.status==='edited')&&(!sub||sub.status==='failed')?`<button class=ghost onclick=sd(${p.id})>Send</button>`:''}</div>
 ${sub&&sub.message?`<div class=ev>${e(sub.message)}</div>`:''}`}
 return h+'</div>'}
-async function load(){const o=$('out');o.innerHTML='Loading…';try{
+async function strip(){try{const s=await j('/api/agent/summary');const st=(k,l,x,c)=>`<div class='st ${c||''}'><div class=k>${l}</div><div class=v>${k==='paid'?m(x.dollars):x.count}</div><div class=s>${k==='paid'?x.count+' claim(s)':m(x.dollars)}</div></div>`;
+$('strip').innerHTML=st('found','Found',s.found)+st('proposed','Proposed',s.proposed)+st('approved','Approved',s.approved)+st('sent','Sent, waiting',s.sent)+st('paid','Paid',s.paid,'paid');
+$('testbar').hidden=!s.testMode}catch(x){}}
+async function rs(){if(!confirm('Reset the test clinic and load the demo claims?'))return;$('msg').textContent='Resetting…';try{const d=await post('/api/agent/demo/reset',{confirm:true});$('msg').textContent=d.proposals+' proposals ready.';tab='queue';sel();load()}catch(x){$('msg').innerHTML='<span class=err>'+e(x.message)+'</span>'}}
+async function sa(){$('msg').textContent='The payer is answering…';try{const d=await post('/api/agent/demo/answer');$('msg').textContent=d.answered?d.answered+' test payment(s) received and reconciled.':'Nothing is waiting on the payer.';tab='ledger';sel();load()}catch(x){$('msg').innerHTML='<span class=err>'+e(x.message)+'</span>'}}
+function sel(){document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===tab))}
+async function load(){strip();const o=$('out');o.innerHTML='Loading…';try{
 if(tab==='queue'||tab==='done'){const d=await j('/api/agent/proposals?status='+(tab==='queue'?'open':'all'));$('conn').textContent=d.connector||'nowhere yet (set up the test clearinghouse)';
 const ps=tab==='queue'?d.proposals:d.proposals.filter(p=>p.status!=='open');window.P={};ps.forEach(p=>P[p.id]=p);
 o.innerHTML=ps.length?ps.map(card).join(''):'<p class=sub>Nothing waiting. Upload payment files above.</p>'}
 else if(tab==='ledger'){const d=await j('/api/agent/ledger');const t=d.totals;
 o.innerHTML=`<div class=cards><div class='card hero'><div class=k>Paid on fixes</div><div class=v>${m(t.paid)}</div><div class=s>of ${m(t.expected)} expected, reconciled</div></div>
 <div class=card><div class=k>Sent</div><div class=v>${t.sent}</div><div class=s>${t.waiting} waiting on the payer</div></div></div>
-<div class=wrap><table><tr><th>#</th><th>Proposal</th><th>Sent</th><th>Status</th><th>Payment file</th><th class=n>Expected</th><th class=n>Paid</th></tr>
-${d.rows.map(r=>`<tr><td>${r.id}</td><td>${r.proposalId}</td><td>${e(r.sentDay)}</td><td>${e(r.status)} ${e(r.carc)}</td><td>${e(r.remitDate)}</td><td class=n>${m(r.expected)}</td><td class=n>${m(r.paid)}</td></tr>`).join('')}</table></div>`}
+<div class=wrap><table><tr><th>Claim</th><th>Payer</th><th>Sent</th><th>Status</th><th>Payment file</th><th class=n>Expected</th><th class=n>Paid</th></tr>
+${d.rows.map(r=>`<tr><td>${e(r.claimRef)} ${e(r.code)}</td><td>${e(r.payer)}</td><td>${e(r.sentDay)}</td><td>${e(r.status)} ${e(r.carc)}</td><td>${e(r.remitDate)}</td><td class=n>${m(r.expected)}</td><td class=n>${m(r.paid)}</td></tr>`).join('')}</table></div>`}
 else{const d=await j('/api/agent/audit');o.innerHTML=`<p class='${d.verify.ok?'ok':'err'}'>${d.verify.ok?'Log intact: '+d.verify.rows+' entries, hash chain verified.':'Log check failed at entry '+d.verify.brokenAt+': '+e(d.verify.why)}</p>
 <div class=wrap><table><tr><th>When</th><th>Who</th><th>What</th><th>Task</th><th>Proposal</th><th>Version</th><th>Detail</th></tr>
 ${d.rows.map(r=>`<tr><td style='white-space:nowrap'>${e(r.at)}</td><td>${e(r.actor)}</td><td>${e(r.action)}</td><td>${r.task||''}</td><td>${r.proposal||''}</td><td>${e(r.version)}</td><td>${e(r.detail)}</td></tr>`).join('')}</table></div>`}

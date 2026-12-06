@@ -907,7 +907,124 @@ def reconcile(db: Session, org: str, remits: List["lm.Remit"], actor: str = "sys
 def ledger_view(db: Session, org: str) -> dict:
     rows = db.scalars(select(AgentLedger).where(AgentLedger.org_key == org).order_by(AgentLedger.id.desc()).limit(500)).all()
     done = [r for r in rows if r.status != "waiting"]
+    payers = {p.id: p.payer for p in db.scalars(select(AgentProposal).where(AgentProposal.org_key == org)).all()}
     return {"rows": [{"id": r.id, "proposalId": r.proposal_id, "submissionId": r.submission_id, "expected": r.expected, "paid": r.paid,
+                      "claimRef": r.claim_ref, "code": r.code, "payer": payers.get(r.proposal_id, ""),
                       "status": r.status, "sentDay": r.sent_day, "remitDate": r.remit_date, "carc": r.carc} for r in rows],
             "totals": {"sent": len(rows), "waiting": len(rows) - len(done), "expected": round(sum(r.expected for r in done), 2),
                        "paid": round(sum(r.paid for r in done), 2)}}
+
+
+# ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+#  Test mode only: the demo clinic, and the payer's answer
+# ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+def is_sandbox(org: str) -> bool:
+    import clearinghouse as chx
+    return chx.environment_for(org) == "sandbox"
+
+
+def demo_files(today: Optional[dt.date] = None) -> List[Tuple[str, bytes]]:
+    """Six made-up claims with one payment file: two bundled visits that need modifier 25, a Medicare strep test that
+    needs QW (three proposals), an injection without its drug and an eligibility denial (both need a person, so no
+    proposal), and a clean claim."""
+    t = today or dt.date.today()
+    d = lambda n: (t - dt.timedelta(days=n)).isoformat()   # noqa: E731
+    claims = [
+        {"id": "DEMO1001", "payer": "AETNA", "ind": "CI", "dos": d(38), "lines": [("99214", [], 210.0, 1), ("12002", [], 160.0, 1)]},
+        {"id": "DEMO1002", "payer": "BLUE CROSS BLUE SHIELD OF TEXAS", "ind": "BL", "dos": d(36), "lines": [("99213", [], 145.0, 1), ("12002", [], 160.0, 1)]},
+        {"id": "DEMO1003", "payer": "MEDICARE PART B", "ind": "MB", "dos": d(35), "lines": [("99213", [], 145.0, 1), ("87880", [], 45.0, 1)]},
+        {"id": "DEMO1004", "payer": "UNITEDHEALTHCARE", "ind": "CI", "dos": d(34), "lines": [("99213", ["25"], 145.0, 1), ("96372", [], 45.0, 1)]},
+        {"id": "DEMO1005", "payer": "AETNA", "ind": "CI", "dos": d(33), "lines": [("99214", [], 210.0, 1)]},
+        {"id": "DEMO1006", "payer": "CIGNA", "ind": "CI", "dos": d(32), "lines": [("99213", [], 145.0, 1)]},
+    ]
+    p = lambda payer, ind, cl: lm.build_835(payer, d(14), cl, ind)   # noqa: E731
+    remits = [
+        p("AETNA", "CI", [{"id": "DEMO1001", "charge": 370.0, "paid": 160.0, "dos": d(38),
+                           "lines": [("99214", [], 210.0, 0.0, 131.0, [("CO", "97", 210.0)], 1), ("12002", [], 160.0, 160.0, 160.0, [], 1)]},
+                          {"id": "DEMO1005", "charge": 210.0, "paid": 0.0, "dos": d(33), "lines": [("99214", [], 210.0, 0.0, None, [("CO", "31", 210.0)], 1)]}]),
+        p("BLUE CROSS BLUE SHIELD OF TEXAS", "BL", [{"id": "DEMO1002", "charge": 305.0, "paid": 150.0, "dos": d(36),
+                                                     "lines": [("99213", [], 145.0, 0.0, 88.0, [("CO", "97", 145.0)], 1), ("12002", [], 160.0, 150.0, 150.0, [("CO", "45", 10.0)], 1)]}]),
+        p("MEDICARE PART B", "MB", [{"id": "DEMO1003", "charge": 190.0, "paid": 89.5, "dos": d(35), "ind": "MB",
+                                     "lines": [("99213", [], 145.0, 89.5, 89.5, [("CO", "45", 55.5)], 1), ("87880", [], 45.0, 0.0, 16.0, [("CO", "4", 45.0)], 1)]}]),
+        p("UNITEDHEALTHCARE", "CI", [{"id": "DEMO1004", "charge": 190.0, "paid": 90.0, "dos": d(34),
+                                      "lines": [("99213", ["25"], 145.0, 90.0, 90.0, [("CO", "45", 55.0)], 1), ("96372", [], 45.0, 0.0, 27.0, [("CO", "16", 45.0)], 1)]}]),
+        p("CIGNA", "CI", [{"id": "DEMO1006", "charge": 145.0, "paid": 91.0, "dos": d(32), "lines": [("99213", [], 145.0, 91.0, 91.0, [("CO", "45", 54.0)], 1)]}]),
+    ]
+    files = [("demo-claims.837", lm.build_837(claims).encode())]
+    files += [(f"demo-payments-{i + 1}.835", r.encode()) for i, r in enumerate(remits)]
+    return files
+
+
+def reset_demo(db: Session, org: str, who: str) -> dict:
+    """Test-mode clinics only: clear the agents' work, Recovery cases and kept files, then load the demo claims. The audit
+    log is append-only, so it keeps everything and records the reset."""
+    import monitor
+    import recovery
+    if not is_sandbox(org):
+        raise PermissionError("Only a clinic in test mode can be reset.")
+    scope(db, org)
+    for model in (AgentLedger, AgentSubmission, AgentProposal, AgentTask, ClinicProfile):
+        db.execute(model.__table__.delete().where(model.org_key == org))
+    db.execute(recovery.RecoveryCase.__table__.delete().where(recovery.RecoveryCase.org_key == org))
+    db.execute(monitor.PaymentFile.__table__.delete().where(monitor.PaymentFile.org_key == org))
+    audit(db, org, who, "demo_reset", detail="test-mode clinic reset and loaded with demo claims")
+    db.commit()
+    t = on_upload(db, org, who, demo_files())
+    scope(db, org)
+    n = len(db.scalars(select(AgentProposal.id).where(AgentProposal.org_key == org, AgentProposal.status == "open")).all())
+    return {"task": t.id, "proposals": n}
+
+
+def simulate_answer(db: Session, org: str, who: str) -> dict:
+    """Test-mode clinics only: the payer's 835 for every fix still waiting, paying what was expected. Labeled as a test
+    file, and run through the same upload path a real payment file takes."""
+    if not is_sandbox(org):
+        raise PermissionError("The payer's answer can only be simulated for a clinic in test mode.")
+    scope(db, org)
+    waiting = db.scalars(select(AgentLedger).where(AgentLedger.org_key == org, AgentLedger.status == "waiting")).all()
+    if not waiting:
+        return {"answered": 0}
+    today = dt.date.today().isoformat()
+    by_payer: Dict[Tuple[str, str], List[dict]] = {}
+    for e in waiting:
+        p = db.scalar(select(AgentProposal).where(AgentProposal.org_key == org, AgentProposal.id == e.proposal_id))
+        doc = _unseal(p.sealed) if p else {}
+        new = doc.get("new_lines") or []
+        lines = [l for l in new if not e.code or l["code"] == e.code] or new[:1]
+        paid_each = round(e.expected / max(len(lines), 1), 2)
+        ind = "MB" if "MEDICARE" in (p.payer if p else "").upper() else "CI"
+        by_payer.setdefault((p.payer if p else "PAYER", ind), []).append({
+            "id": e.claim_ref, "charge": sum(l["charge"] for l in lines), "paid": round(paid_each * len(lines), 2), "dos": doc.get("dos") or today, "ind": ind,
+            "lines": [(l["code"], l["mods"], l["charge"], paid_each, paid_each, [("CO", "45", round(max(l["charge"] - paid_each, 0), 2))], l["units"])
+                      for l in lines]})
+    files = []
+    for (payer, ind), claims in by_payer.items():
+        text_ = lm.build_835(payer, today, claims, ind)
+        for c in claims:                                  # the answer to a corrected claim carries a new payer claim number
+            text_ = text_.replace(f"*ICN{c['id']}*", f"*ICN{c['id']}R*")
+        files.append((f"TEST-payer-answer-{len(files) + 1}.835", text_.encode()))
+    audit(db, org, who, "test_answer_simulated", detail=f"{len(waiting)} test payments generated (test mode)")
+    db.commit()
+    t = on_upload(db, org, who, files)
+    return {"answered": len(waiting), "task": t.id}
+
+
+def summary(db: Session, org: str) -> dict:
+    """The pipeline strip: found -> proposed -> approved -> sent -> paid."""
+    import recovery
+    scope(db, org)
+    cases = db.scalars(select(recovery.RecoveryCase).where(recovery.RecoveryCase.org_key == org,
+                                                         recovery.RecoveryCase.status.in_(recovery.OPEN_STATES + ("RECOVERED", "PARTIAL")))).all()
+    props = db.scalars(select(AgentProposal).where(AgentProposal.org_key == org)).all()
+    led = db.scalars(select(AgentLedger).where(AgentLedger.org_key == org)).all()
+    sent_ids = {e.proposal_id for e in led}
+
+    def tot(xs, f):
+        return {"count": len(xs), "dollars": round(sum(f(x) for x in xs), 2)}
+    return {"found": tot(cases, lambda c: c.expected or 0),
+            "proposed": tot([p for p in props if p.status == "open"], lambda p: p.dollars),
+            "approved": tot([p for p in props if p.status in ("approved", "edited") and p.id not in sent_ids], lambda p: p.dollars),
+            "sent": tot([e for e in led if e.status == "waiting"], lambda e: e.expected),
+            "paid": tot([e for e in led if e.status in ("paid", "partial")], lambda e: e.paid),
+            "rejected": len([p for p in props if p.status == "rejected"]), "testMode": is_sandbox(org)}

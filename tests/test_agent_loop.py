@@ -265,3 +265,35 @@ def test_the_page_is_for_billers_and_opens_inside_the_app():
     c = _client("agent-page@example.com", "Agent Page Clinic")
     assert "Agent review" in c.get("/agent-review").text
     assert c.get("/agent-review", headers={"sec-fetch-dest": "document"}, follow_redirects=False).headers["location"] == "/v4/revenue/review"
+
+
+def test_demo_reset_and_the_simulated_answer_are_test_mode_only(sandbox):
+    real = _client("agent-real-demo@example.com", "Agent Real Demo Clinic")
+    assert real.post("/api/agent/demo/reset", json={"confirm": True}).status_code == 403
+    assert real.post("/api/agent/demo/answer").status_code == 403
+    c, org = sandbox("agent-demo@example.com", "Agent Demo Clinic")
+    assert c.post("/api/agent/demo/reset", json={}).status_code == 400
+    r = c.post("/api/agent/demo/reset", json={"confirm": True}).json()
+    assert r["proposals"] == 3                                 # two 25s and a QW; the drug and the eligibility denial need a person
+    props = c.get("/api/agent/proposals").json()["proposals"]
+    mods = sorted((p["newLines"][0]["code"] if p["newLines"][0]["mods"] else p["newLines"][1]["code"]) for p in props)
+    assert mods == ["87880", "99213", "99214"]
+    s = c.get("/api/agent/summary").json()
+    assert s["proposed"]["count"] == 3 and s["testMode"] and s["found"]["count"] >= 4
+    reject = [p for p in props if p["newLines"][0]["code"] == "99213"][0]
+    c.post(f"/api/agent/proposals/{reject['id']}/reject", json={"reason": "Note doesn't support a separate visit"})
+    for p in props:
+        if p["id"] != reject["id"]:
+            assert c.post(f"/api/agent/proposals/{p['id']}/approve", json={"confirm": True}).json()["status"] == "sent"
+    assert c.get("/api/agent/summary").json()["sent"]["count"] == 2
+    a = c.post("/api/agent/demo/answer").json()
+    assert a["answered"] == 2
+    s = c.get("/api/agent/summary").json()
+    assert s["sent"]["count"] == 0 and s["paid"]["count"] == 2 and s["paid"]["dollars"] > 0 and s["rejected"] == 1
+    led = c.get("/api/agent/ledger").json()
+    assert all(r["status"] == "paid" for r in led["rows"])
+    assert c.get("/api/agent/audit").json()["verify"]["ok"]
+    # reset again for the next rehearsal: fresh proposals, the audit log keeps everything
+    assert c.post("/api/agent/demo/reset", json={"confirm": True}).json()["proposals"] == 3
+    acts = [x["action"] for x in c.get("/api/agent/audit").json()["rows"]]
+    assert acts.count("demo_reset") == 2 and "submission_sent" in acts
