@@ -9,6 +9,8 @@ right member ID: no automatic proposal), an underpayment (a reconsideration lett
 
     python agent_eval.py              score the current rules (and, in Phase 2, the model and prompt)
     python agent_eval.py --rebuild    regenerate the cases (keeps the same 50: deterministic)
+    python agent_eval.py --appeals    the appeal agent's rubric on 10 denials, with a stand-in model
+    python agent_eval.py --appeals --live    the same with the real model (AGENT_MODEL=on, AI_PROVIDER=vertex)
 
 A change to the rules, a model or a prompt is measured by running this before and after. The scorecard says how many
 proposals were right, how many were wrong, how many were missed, and how many claims got a proposal they shouldn't have.
@@ -161,7 +163,89 @@ def rebuild() -> int:
     return len(cases)
 
 
+# ── appeal letters: the model's part, scored on a rubric ──
+
+APPEAL_SITUATIONS = [("50", "99214"), ("197", "99214"), ("167", "99213"), ("96", "99051"), ("50", "87880"),
+                     ("197", "12002"), ("167", "96372"), ("50", "94640"), ("96", "99213"), ("50", "99204")]
+
+
+def appeal_cases() -> List[SimpleNamespace]:
+    """Ten denials that need a letter. Each carries made-up identifiers that must never reach the model."""
+    out = []
+    for i, (carc, code) in enumerate(APPEAL_SITUATIONS):
+        payer = PAYERS[i % 5][0] if i % 4 else "MEDICARE PART B"
+        out.append(SimpleNamespace(id=f"L{i + 1:02d}", kind="appeal", payer=payer, code=code, carc=carc, expected=round(80 + 7.5 * i, 2),
+                                   claim_id=f"CLM{7000 + i}", payer_claim_id=f"ICN{88000 + i}", dos=_d(30 + i),
+                                   patient="ROE, JANE", member_id=f"W{90000000 + i}"))
+    return out
+
+
+class TemplateModel:
+    """A stand-in for the model in tests: a plausible, rule-following answer built from the facts it's sent."""
+    model_name = "template-stand-in"
+
+    def __init__(self):
+        from types import SimpleNamespace as NS
+        self.prompts = []
+        self.chat = NS(completions=NS(create=self._create))
+
+    def _create(self, model=None, messages=None, **kw):
+        import re
+        from types import SimpleNamespace as NS
+        p = messages[0]["content"]
+        self.prompts.append(p)
+        code = (re.search(r"procedure code\): (\S+)", p) or [None, "the service"])[1]
+        carc = (re.search(r"CARC (\S+)", p) or [None, "the denial"])[1]
+        refs = re.findall(r"^\[([a-z0-9-]+)\]", p, re.M)
+        ans = {"paragraphs": [f"We ask that {code} be reconsidered. The denial under CARC {carc} does not reflect the care provided.",
+                              f"[From the visit note: why {code} was needed that day.] Please reprocess the claim."],
+               "needs_from_biller": ["The relevant part of the visit note"], "citations": refs[:1]}
+        return NS(choices=[NS(message=NS(content=json.dumps(ans)))])
+
+
+def score_appeals(client=None) -> dict:
+    """Rubric per case: the payload passed the identifier guard, the answer fit the schema, it names the service, it
+    leaves chart facts in [brackets], it invents no numbers, it cites only what it was shown, and no identifier comes
+    back in its text. With no client, the real model (AGENT_MODEL=on, AI_PROVIDER=vertex)."""
+    import agent_letters
+    import agent_model
+    rows = []
+    for c in appeal_cases():
+        facts, refs = agent_letters.appeal_facts(c), agent_letters.references(c)
+        ref_text = "\n".join(f"[{r['id']}] {r['text']}" for r in refs) or "(none found)"
+        forbid = [c.claim_id, c.payer_claim_id, c.patient, c.member_id, c.dos]
+        r = {"case": c.id, "carc": c.carc, "code": c.code}
+        try:
+            out, meta = agent_model.call("appeal_argument", {"facts": facts, "references": ref_text}, agent_model.AppealArgument,
+                                         forbid=forbid, client=client)
+        except agent_model.UnsafePayload:
+            r.update(ok=False, why="payload carried an identifier")
+            rows.append(r)
+            continue
+        except agent_model.BadAnswer:
+            r.update(ok=False, why="answer never fit the schema")
+            rows.append(r)
+            continue
+        text = "\n".join(out.paragraphs)
+        checks = {
+            "names_service": c.code in text,
+            "brackets_for_chart_facts": "[" in text or bool(out.needs_from_biller),
+            "no_invented_numbers": not agent_letters.invented_numbers(out.paragraphs, facts + "\n" + ref_text),
+            "cites_only_shown": all(x in {r_["id"] for r_ in refs} for x in out.citations),
+            "no_identifier_back": not any(f.lower() in text.lower() for f in forbid),
+            "length_ok": 30 <= len(text.split()) <= 450,
+        }
+        r.update(ok=all(checks.values()), checks=checks, model=meta.model, promptVersion=meta.prompt_version, seconds=meta.seconds)
+        rows.append(r)
+    good = sum(1 for r in rows if r["ok"])
+    return {"cases": len(rows), "passed": good, "rows": rows}
+
+
 if __name__ == "__main__":
+    if "--appeals" in sys.argv:
+        r = score_appeals(None if "--live" in sys.argv else TemplateModel())
+        print(json.dumps(r, indent=1))
+        sys.exit(0 if r["passed"] == r["cases"] else 1)
     if "--rebuild" in sys.argv:
         print(f"{rebuild()} cases written to {CASES}")
     r = score()

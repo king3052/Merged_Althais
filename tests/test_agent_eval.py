@@ -48,3 +48,24 @@ def test_the_eval_predicts_what_the_live_loop_proposes(monkeypatch):
         props = _up(c, [(k, v.encode()) for k, v in case["files"].items()]).json()["proposals"]
         got = sorted(ae._key({"claim": p["claimRef"], "kind": p["kind"], "edits": p["edits"]}) for p in props)
         assert got == sorted(ae._key(p) for p in case["expected"]), case["id"]
+
+
+def test_the_appeal_rubric_passes_a_rule_following_model_and_catches_a_bad_one():
+    good = ae.score_appeals(ae.TemplateModel())
+    assert good["cases"] == 10 and good["passed"] == 10
+    stand_in = ae.TemplateModel()
+    ae.score_appeals(stand_in)
+    sent = "\n".join(stand_in.prompts)
+    for c in ae.appeal_cases():                              # nothing identifying ever reached the model
+        for secret in (c.claim_id, c.payer_claim_id, c.patient, c.member_id, c.dos):
+            assert secret not in sent, secret
+
+    class Inventor(ae.TemplateModel):
+        def _create(self, model=None, messages=None, **kw):
+            from types import SimpleNamespace as NS
+            ans = {"paragraphs": ["The visit lasted 47 minutes and the temperature was 103.2, so the service was necessary."],
+                   "needs_from_biller": [], "citations": ["not-a-real-reference"]}
+            return NS(choices=[NS(message=NS(content=json.dumps(ans)))])
+    bad = ae.score_appeals(Inventor())
+    assert bad["passed"] == 0
+    assert all(not r["checks"]["no_invented_numbers"] and not r["checks"]["cites_only_shown"] for r in bad["rows"])

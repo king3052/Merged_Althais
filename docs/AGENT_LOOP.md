@@ -45,9 +45,43 @@ Phase 1 makes the revenue loop measurable: a clinic's files come in, the agents 
 - Test mode: put the clinic in `BILLING_SANDBOX_ORGS`, or set `CLAIMMD_TEST_ACCOUNT_KEY`. Then upload an 837 and its 835 on the Agent review tab, approve a proposal, and upload the payer's answering 835.
 - Eval: `python agent_eval.py`. It exits non-zero if any case is wrong. Run it before and after any change to the rules, a model or a prompt.
 
-## Known gaps (Phase 2)
+## Phase 2: the appeal agent and playbooks
 
-- No model calls yet, so no note excerpts. Proposals come only from payment and claim files.
+**The model's one door: `agent_model.py`.** Every call goes through `call()`, which does four things:
+- **Off unless switched on:** it refuses unless `AGENT_MODEL=on` and `AI_PROVIDER=vertex` (BAA-covered).
+- **Payload guard:** it refuses a payload with names, dates, phone numbers or long ID-like numbers, and any identifier the caller passes in `forbid` (claim number, payer claim number, patient, member ID, date of service).
+- **Fixed answer shape:** it asks for JSON and validates it with pydantic, retries once, then gives up.
+- **Versioning:** every answer comes back tagged with the model name and the prompt version (`PROMPTS`, e.g. `appeal-v1`).
+
+**Appeal agent: `agent_letters.py`.** It is opt-in per clinic: add `appeal` and `reconsideration` to the profile's `enabledPlaybooks`.
+- **Who writes what:** code fills the letter's header from the case (recovery.draft_letter). The model writes only the argument, from codes, reason codes, the payer's name, dollars and policy references.
+- **Checks on the model's argument:**
+  - an invented number blocks the proposal;
+  - a citation it wasn't shown blocks it;
+  - anything left in [brackets] blocks approval until a person fills it in (Edit).
+- **Fallback:** with the model off, the argument is the fixed template.
+- **Approving a letter sends nothing.** The clinic sends it, and the ledger waits for the payer's answer.
+
+**Playbooks: `agent_playbook_rules`.** These are learned from reviewers' decisions, with no model involved.
+- **Suggestions:** the same added modifier in `PLAYBOOK_MIN_SUPPORT` (default 3) edits for one payer becomes a suggested "always add" rule. The same fix rejected 3 times for a payer and reason code becomes a suggested "stop proposing" rule.
+- **Switching on:** an admin turns a suggestion on. Active rules shape every later proposal, and the audit log records each use.
+
+**Eval:** `python agent_eval.py --appeals` scores the argument on 10 denials with a stand-in model. `--appeals --live` scores the real model. The rubric:
+- the payload passed the guard;
+- the answer fit the schema;
+- it names the service;
+- it leaves chart facts in brackets;
+- it invents no numbers;
+- it cites only references it was shown;
+- no identifier comes back in its text;
+- the length is reasonable.
+
+**Also fixed:** `/api/appeal-letter` (the Appeals page) sent the claim ID and the date of service to the model. Both are now placeholders that are put back after.
+
+## Known gaps
+
+- No visit notes are linked to cases from payment files, so letters ask the biller for the clinical argument in [brackets].
+- The live appeal eval hasn't been run against the real model yet: `AGENT_MODEL=on python agent_eval.py --appeals --live`.
 - `crypto_box.reseal_stores` doesn't include `agent_proposals`. Under row-level security a reseal has to walk one clinic at a time.
 - The eval labels are correct by construction (made-up situations). Real accuracy needs de-identified real claims labeled by a certified coder.
 - Uploads go through the app (`/api/agent/upload`), not a storage bucket event. A GCS bucket with Eventarc can call the same `on_upload`.
