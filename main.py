@@ -104,6 +104,8 @@ product_pages._templates = templates
 app.include_router(product_pages.router)
 import demo_api
 app.include_router(demo_api.router)
+import agent_review   # the agents' review queue, ledger and audit log (agent_loop.py)
+app.include_router(agent_review.router)
 import precheck       # check a batch of claims before it's sent (/precheck)
 app.include_router(precheck.router)
 import demo_tour      # the 60-second demo (/tour) and the shareable sample report (/sample-report)
@@ -262,7 +264,7 @@ async def _billing_jobs():
         return
 
     async def loop():
-        last_daily, polls, last_batch = None, 0, None
+        last_daily, polls, last_batch, last_sweep = None, 0, None, None
         while True:
             try:
                 today = billing_activation._today()
@@ -286,6 +288,13 @@ async def _billing_jobs():
                 if polls % 60 == 4:   # watch payments: re-run the Lost Money analysis for clinics with new files (monitor.py)
                     import monitor
                     await asyncio.to_thread(monitor.run_due)
+                if polls == 5:        # after a restart: queued agent tasks resume; sends stuck mid-flight are flagged (agent_loop.py)
+                    import agent_loop
+                    await asyncio.to_thread(agent_loop.resume_pending)
+                if now.hour == 8 and last_sweep != now.date():   # the agents' nightly sweep, 2-3 AM Central
+                    last_sweep = now.date()
+                    import agent_loop
+                    await asyncio.to_thread(agent_loop.sweep_all)
             except Exception as e:
                 print(f"[BILLING JOBS] {type(e).__name__}")      # no details: they could include clinic data
             await asyncio.sleep(60)

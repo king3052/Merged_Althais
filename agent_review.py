@@ -1,0 +1,345 @@
+"""
+agent_review.py: the review queue for the Althais agents (agent_loop.py), and its API.
+
+/agent-review (inside the app at /v4/revenue/review)
+    Upload a test 835/837, see the agents' proposals (the claim as sent vs. as the agent would correct it, the evidence,
+    the dollars, and the rules/model/profile versions), then Approve, Edit or Reject (with a reason). Approving sends the
+    fix once, to the sandbox or Claim.MD's test account. Ledger: expected vs. paid. Activity: the audit log.
+
+Billers and admins only. Every query is scoped to the person's clinic (agent_loop.scope), which on Postgres also turns
+on that clinic's row-level security.
+"""
+from __future__ import annotations
+
+import html
+import json
+import os
+from typing import List
+
+from fastapi import APIRouter, Depends, File, Request, UploadFile
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from sqlalchemy import select
+
+import agent_loop as al
+import lost_money as lm
+
+router = APIRouter()
+
+
+def _db():
+    from auth import get_db
+    yield from get_db()
+
+
+def _who(request: Request, db, level: str = "biller"):
+    """(user, org, error response)."""
+    from auth import ROLE_LEVELS, current_user
+    import billing_activation as ba
+    u = current_user(request, db)
+    if not u:
+        return None, None, JSONResponse({"error": "Not signed in."}, status_code=401)
+    if ROLE_LEVELS.get(u.role or "viewer", 0) < ROLE_LEVELS[level]:
+        return u, None, JSONResponse({"error": "Billers and admins only."}, status_code=403)
+    org = ba.org_of(u)
+    if org.startswith("user:"):
+        return u, None, JSONResponse({"error": "Add your clinic's name in Settings first."}, status_code=400)
+    al.scope(db, org)
+    return u, org, None
+
+
+async def _body(request: Request) -> dict:
+    try:
+        b = await request.json()
+        return b if isinstance(b, dict) else {}
+    except Exception:
+        return {}
+
+
+def _err(e: Exception, code: int = 400):
+    return JSONResponse({"error": str(e)}, status_code=code)
+
+
+@router.post("/api/agent/upload")
+async def upload(request: Request, files: List[UploadFile] = File(...), db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    pairs, total = [], 0
+    for f in files[:200]:
+        data = await f.read(lm.MAX_FILE + 1)
+        total += len(data)
+        if total > lm.MAX_TOTAL:
+            return JSONResponse({"error": "Too much in one go: split the upload."}, status_code=413)
+        pairs.append((os.path.basename(f.filename or "file"), data))
+    t = al.on_upload(db, org, u.email, pairs)
+    al.scope(db, org)
+    t = db.get(al.AgentTask, t.id)
+    return {"task": t.id, "status": t.status, "error": t.error, "proposals": _proposals(db, org, "open")}
+
+
+def _proposals(db, org, status: str = "") -> list:
+    q = select(al.AgentProposal).where(al.AgentProposal.org_key == org)
+    if status:
+        q = q.where(al.AgentProposal.status == status)
+    return [al.proposal_view(p) for p in db.scalars(q.order_by(al.AgentProposal.dollars.desc(), al.AgentProposal.id).limit(500)).all()]
+
+
+@router.get("/api/agent/proposals")
+def proposals(request: Request, status: str = "open", db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    subs = {s.proposal_id: s for s in db.scalars(select(al.AgentSubmission).where(al.AgentSubmission.org_key == org)).all()}
+    out = _proposals(db, org, "" if status == "all" else status)
+    for p in out:
+        s = subs.get(p["id"])
+        p["submission"] = {"id": s.id, "status": s.status, "environment": s.environment, "reference": s.reference, "message": s.message} if s else None
+    return {"proposals": out, "connector": _connector_label(org)}
+
+
+def _connector_label(org: str) -> str:
+    c = al.phase1_connector(org)
+    return c.label if c is not None else ""
+
+
+@router.post("/api/agent/proposals/{pid}/approve")
+async def approve(pid: int, request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    body = await _body(request)
+    if body.get("confirm") is not True:
+        return JSONResponse({"error": "Confirm to approve and send."}, status_code=400)
+    try:
+        al.decide(db, org, pid, u.email, "approve", body.get("reason") or "")
+        return al.submit(db, org, pid, u.email)
+    except LookupError as e:
+        return _err(e, 404)
+    except al.IllegalTransition as e:
+        return _err(e, 409)
+    except ValueError as e:
+        return _err(e)
+
+
+@router.post("/api/agent/proposals/{pid}/edit")
+async def edit(pid: int, request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    body = await _body(request)
+    if body.get("confirm") is not True:
+        return JSONResponse({"error": "Confirm to approve the edited claim and send it."}, status_code=400)
+    try:
+        al.decide(db, org, pid, u.email, "edit", body.get("reason") or "", body.get("edits"))
+        return al.submit(db, org, pid, u.email)
+    except LookupError as e:
+        return _err(e, 404)
+    except al.IllegalTransition as e:
+        return _err(e, 409)
+    except ValueError as e:
+        return _err(e)
+
+
+@router.post("/api/agent/proposals/{pid}/reject")
+async def reject(pid: int, request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    body = await _body(request)
+    try:
+        p = al.decide(db, org, pid, u.email, "reject", body.get("reason") or "")
+        return {"ok": True, "status": p.status}
+    except LookupError as e:
+        return _err(e, 404)
+    except al.IllegalTransition as e:
+        return _err(e, 409)
+    except ValueError as e:
+        return _err(e)
+
+
+@router.post("/api/agent/proposals/{pid}/send")
+async def resend(pid: int, request: Request, db=Depends(_db)):
+    """Retry the send of an approved proposal (after configuring the test clearinghouse, or a definite failure)."""
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    body = await _body(request)
+    if body.get("confirm") is not True:
+        return JSONResponse({"error": "Confirm to send."}, status_code=400)
+    try:
+        return al.submit(db, org, pid, u.email)
+    except LookupError as e:
+        return _err(e, 404)
+    except al.IllegalTransition as e:
+        return _err(e, 409)
+
+
+@router.get("/api/agent/tasks")
+def tasks(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    rows = db.scalars(select(al.AgentTask).where(al.AgentTask.org_key == org).order_by(al.AgentTask.id.desc()).limit(200)).all()
+    return {"tasks": [{"id": t.id, "type": t.type, "status": t.status, "retries": t.retries, "error": t.error, "profileVersion": t.profile_version,
+                       "rulesVersion": t.rules_version, "created": t.created_at.isoformat(timespec="seconds") + "Z"} for t in rows]}
+
+
+@router.post("/api/agent/tasks/{tid}/retry")
+async def retry(tid: int, request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    t = db.scalar(select(al.AgentTask).where(al.AgentTask.org_key == org, al.AgentTask.id == tid))
+    if t is None:
+        return JSONResponse({"error": "No such task."}, status_code=404)
+    try:
+        al.move(db, t, "queued", u.email)
+        db.commit()
+    except al.IllegalTransition as e:
+        return _err(e, 409)
+    t = al.run_task(db, t, u.email)
+    return {"id": t.id, "status": t.status, "error": t.error}
+
+
+@router.get("/api/agent/ledger")
+def ledger(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    return al.ledger_view(db, org)
+
+
+@router.get("/api/agent/audit")
+def audit_log(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    rows = db.scalars(select(al.AgentAudit).where(al.AgentAudit.org_key == org).order_by(al.AgentAudit.id.desc()).limit(300)).all()
+    return {"verify": al.verify_audit(db, org),
+            "rows": [{"id": r.id, "at": r.at.isoformat(timespec="seconds") + "Z", "actor": r.actor, "action": r.action, "task": r.task_id,
+                      "proposal": r.proposal_id, "model": r.model, "version": r.version, "inputHash": r.input_hash[:12], "detail": r.detail}
+                     for r in rows]}
+
+
+@router.get("/api/agent/profile")
+def get_profile(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    v, data = al.current_profile(db, org)
+    return {"version": v, "profile": data}
+
+
+@router.put("/api/agent/profile")
+async def put_profile(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db, "admin")
+    if bad:
+        return bad
+    body = await _body(request)
+    try:
+        v = al.save_profile(db, org, body.get("profile"), u.email, str(body.get("note") or ""))
+        db.commit()
+    except ValueError as e:
+        return _err(e)
+    return {"version": v}
+
+
+@router.get("/api/admin/agent/status")
+def admin_status(request: Request, db=Depends(_db)):
+    from auth import require_admin
+    try:
+        require_admin(request)
+    except Exception:
+        return JSONResponse({"error": "Admins only."}, status_code=403)
+    import ai_client
+    return {"rls": al.rls_status(db), "rulesVersion": al.RULES_VERSION, "model": al.MODEL,
+            "testClearinghouse": bool(os.environ.get("CLAIMMD_TEST_ACCOUNT_KEY")), "ai": ai_client.status() if hasattr(ai_client, "status") else {}}
+
+
+# ── the page ──
+
+PAGE = """<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Agent review</title><style>/*STYLE*/
+.tabs{display:flex;gap:6px;margin:14px 0}.tabs button{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.tabs button.on{background:var(--ink);color:#fff}
+.drop{border:1px dashed var(--line);border-radius:3px;padding:18px;text-align:center;color:var(--ink2);background:var(--card);cursor:pointer}
+.prop{border:1px solid var(--line);border-radius:4px;padding:14px 16px;margin:12px 0;background:var(--card)}
+.prop h3{margin:0 0 4px;font-size:16px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:10px 0}
+.lines div{font:13px ui-monospace,Menlo,monospace;padding:2px 0}.chg{background:var(--accent-soft);font-weight:600}
+.ev{font-size:13.5px;color:var(--ink2)}.ver{font-size:12px;color:var(--muted);margin-top:8px}
+.flag{font-size:13px;color:var(--bad)}.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+button.ghost{background:var(--card);color:var(--ink);border-color:var(--line)}button.bad{background:var(--bad);border-color:var(--bad)}
+textarea,input.ed{font:13px inherit;border:1px solid var(--line);border-radius:3px;padding:6px;width:100%}
+.ok{color:var(--good)}.err{color:var(--bad)}.pill{display:inline-block;padding:1px 8px;border-radius:9px;background:var(--accent-soft);font-size:12px}
+</style></head><body><main>
+<h1>Agent review</h1>
+<p class=sub>The agents read your payment files, find claims they can fix, and propose the corrected claim. Nothing is sent until you approve it. Sends go to <b id=conn>…</b> only.</p>
+<div class=drop id=drop>Drop 835 / 837 files here, or click to choose<input id=pick type=file multiple hidden></div>
+<p id=msg></p>
+<div class=tabs><button data-t=queue class=on>Review queue</button><button data-t=done>Decided</button><button data-t=ledger>Ledger</button><button data-t=activity>Activity</button></div>
+<div id=out></div>
+<p class=more>/*CPT*/</p>
+<script>
+const $=i=>document.getElementById(i),e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const m=v=>'$'+Number(v||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});let tab='queue';
+async function j(u,o){const r=await fetch(u,Object.assign({credentials:'same-origin'},o||{}));const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||r.status);return d}
+const post=(u,b)=>j(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
+const ln=(l,o)=>{const k=l.code+(l.mods.length?'-'+l.mods.join('-'):'');const same=o&&o.some(x=>x.code===l.code&&x.mods.join()===l.mods.join());
+return `<div class='${same?'':'chg'}'>${e(k)} &nbsp; ${l.units} × ${m(l.charge)}</div>`};
+function card(p){const ev=p.evidence||{};const sub=p.submission;
+let h=`<div class=prop id=p${p.id}><h3>${e(p.kind==='resend'?'Send again':'Corrected claim')} · ${e(p.payer)} · ${m(p.dollars)}</h3>
+<div class=ev>Claim ${e(p.claimRef)} · visit ${e(p.dos)} · ${e(ev.finding)}</div>
+<div class=cols><div><b>As sent</b><div class=lines>${p.oldLines.map(l=>ln(l,p.newLines)).join('')}</div></div>
+<div><b>As the agent would send it</b><div class=lines>${p.newLines.map(l=>ln(l,p.oldLines)).join('')}</div></div></div>
+<div class=ev><b>Why:</b> ${e(ev.why)}<br><b>Payer said:</b> ${ev.carc?e(ev.carc)+' '+e(ev.carcText):'nothing yet'} · <b>Fix:</b> ${e(ev.rule||'send it again')}</div>
+${(p.flags||[]).map(f=>`<div class=flag>${f.severity==='error'?'Blocked: ':'Check: '}${e(f.message)}</div>`).join('')}
+<div class=ver>Rules ${e(p.rulesVersion)} · model: ${e(p.model)} · clinic profile v${p.profileVersion} · task ${p.taskId}</div>`;
+if(p.status==='open'){h+=`<div class=bar><button onclick=ap(${p.id}) ${p.blocked?'disabled title="The rules engine found a problem"':''}>Approve and send</button>
+<button class=ghost onclick=ed(${p.id})>Edit</button><button class='ghost' onclick=rj(${p.id})>Reject</button><span id=r${p.id}></span></div><div id=x${p.id}></div>`}
+else{h+=`<div class=bar><span class=pill>${e(p.status)}</span> by ${e(p.decidedBy)} ${p.reason?'· '+e(p.reason):''}
+${sub?` · send: <b class='${sub.status==='sent'?'ok':'err'}'>${e(sub.status)}</b> ${e(sub.environment)} ${e(sub.reference)}`:''}
+${(p.status==='approved'||p.status==='edited')&&(!sub||sub.status==='failed')?`<button class=ghost onclick=sd(${p.id})>Send</button>`:''}</div>
+${sub&&sub.message?`<div class=ev>${e(sub.message)}</div>`:''}`}
+return h+'</div>'}
+async function load(){const o=$('out');o.innerHTML='Loading…';try{
+if(tab==='queue'||tab==='done'){const d=await j('/api/agent/proposals?status='+(tab==='queue'?'open':'all'));$('conn').textContent=d.connector||'nowhere yet (set up the test clearinghouse)';
+const ps=tab==='queue'?d.proposals:d.proposals.filter(p=>p.status!=='open');window.P={};ps.forEach(p=>P[p.id]=p);
+o.innerHTML=ps.length?ps.map(card).join(''):'<p class=sub>Nothing waiting. Upload payment files above.</p>'}
+else if(tab==='ledger'){const d=await j('/api/agent/ledger');const t=d.totals;
+o.innerHTML=`<div class=cards><div class='card hero'><div class=k>Paid on fixes</div><div class=v>${m(t.paid)}</div><div class=s>of ${m(t.expected)} expected, reconciled</div></div>
+<div class=card><div class=k>Sent</div><div class=v>${t.sent}</div><div class=s>${t.waiting} waiting on the payer</div></div></div>
+<div class=wrap><table><tr><th>#</th><th>Proposal</th><th>Sent</th><th>Status</th><th>Payment file</th><th class=n>Expected</th><th class=n>Paid</th></tr>
+${d.rows.map(r=>`<tr><td>${r.id}</td><td>${r.proposalId}</td><td>${e(r.sentDay)}</td><td>${e(r.status)} ${e(r.carc)}</td><td>${e(r.remitDate)}</td><td class=n>${m(r.expected)}</td><td class=n>${m(r.paid)}</td></tr>`).join('')}</table></div>`}
+else{const d=await j('/api/agent/audit');o.innerHTML=`<p class='${d.verify.ok?'ok':'err'}'>${d.verify.ok?'Log intact: '+d.verify.rows+' entries, hash chain verified.':'Log check failed at entry '+d.verify.brokenAt+': '+e(d.verify.why)}</p>
+<div class=wrap><table><tr><th>When</th><th>Who</th><th>What</th><th>Task</th><th>Proposal</th><th>Version</th><th>Detail</th></tr>
+${d.rows.map(r=>`<tr><td style='white-space:nowrap'>${e(r.at)}</td><td>${e(r.actor)}</td><td>${e(r.action)}</td><td>${r.task||''}</td><td>${r.proposal||''}</td><td>${e(r.version)}</td><td>${e(r.detail)}</td></tr>`).join('')}</table></div>`}
+}catch(x){o.innerHTML='<p class=err>'+e(x.message)+'</p>'}}
+async function act(id,f){const s=$('r'+id)||$('msg');try{const d=await f();s&&(s.textContent=d.message||d.status||'Done');setTimeout(load,600)}catch(x){(s||$('msg')).innerHTML='<span class=err>'+e(x.message)+'</span>'}}
+function ap(id){if(confirm('Approve this corrected claim and send it to '+$('conn').textContent+'?'))act(id,()=>post(`/api/agent/proposals/${id}/approve`,{confirm:true}))}
+function sd(id){if(confirm('Send it now?'))act(id,()=>post(`/api/agent/proposals/${id}/send`,{confirm:true}))}
+function rj(id){$('x'+id).innerHTML=`<textarea id=t${id} rows=2 placeholder="Why is this wrong? (required: it teaches the playbooks)"></textarea><div class=bar><button class=bad onclick=rj2(${id})>Reject</button></div>`}
+function rj2(id){act(id,()=>post(`/api/agent/proposals/${id}/reject`,{reason:$('t'+id).value}))}
+function ed(id){const p=P[id];$('x'+id).innerHTML=`<p class=ev>Change the edits (one per line: <code>add_modifier CODE MOD</code>, <code>add_line CODE CHARGE</code>, <code>set_member_id VALUE</code>):</p>
+<textarea id=e${id} rows=3>${e((p.edits||[]).map(x=>[x.op,x.code||x.value||'',x.mod||x.charge||''].join(' ').trim()).join('\\n'))}</textarea>
+<input class=ed id=w${id} placeholder="What did you change, and why?"><div class=bar><button onclick=ed2(${id})>Approve edited claim and send</button></div>`}
+function ed2(id){const edits=$('e'+id).value.split('\\n').map(s=>s.trim().split(/\\s+/)).filter(a=>a[0]).map(a=>a[0]==='set_member_id'?{op:a[0],value:a[1]}:a[0]==='add_line'?{op:a[0],code:(a[1]||'').toUpperCase(),charge:Number(a[2]||0),units:1}:{op:a[0],code:(a[1]||'').toUpperCase(),mod:(a[2]||'').toUpperCase()});
+if(confirm('Send the edited claim to '+$('conn').textContent+'?'))act(id,()=>post(`/api/agent/proposals/${id}/edit`,{confirm:true,edits,reason:$('w'+id).value}))}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));tab=b.dataset.t;load()});
+const d=$('drop'),pk=$('pick');d.onclick=()=>pk.click();
+async function up(fs){if(!fs.length)return;const fd=new FormData();[...fs].forEach(f=>fd.append('files',f,f.name));$('msg').textContent='Reading the files…';
+try{const r=await j('/api/agent/upload',{method:'POST',body:fd});$('msg').innerHTML=`Task ${r.task}: <b>${e(r.status)}</b>${r.error?' · '+e(r.error):''} · ${r.proposals.length} proposal(s) waiting.`;tab='queue';load()}catch(x){$('msg').innerHTML='<span class=err>'+e(x.message)+'</span>'}}
+pk.onchange=()=>up(pk.files);['dragover','dragenter'].forEach(x=>d.addEventListener(x,v=>v.preventDefault()));d.addEventListener('drop',v=>{v.preventDefault();up(v.dataTransfer.files)});
+load();
+</script></main></body></html>"""
+
+
+@router.get("/agent-review", response_class=HTMLResponse)
+def page(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad is not None and u is None:
+        return RedirectResponse("/login?next=/agent-review", status_code=303)
+    if bad is not None:
+        return HTMLResponse("Billers and admins only.", status_code=403)
+    if request.headers.get("sec-fetch-dest") == "document":
+        return RedirectResponse("/v4/revenue/review", status_code=302)
+    return HTMLResponse(PAGE.replace("/*STYLE*/", lm.STYLE).replace("/*CPT*/", html.escape(lm._cpt_short())), headers={"Cache-Control": "no-store"})
