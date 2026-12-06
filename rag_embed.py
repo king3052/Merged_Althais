@@ -4,6 +4,8 @@ of Althais's AI), compared by cosine similarity.
   RAG_EMBEDDINGS=1 (default)   on when AI_PROVIDER=vertex; off otherwise (Groq has no embeddings, and no patient data
                                goes to a service without a BAA)
   RAG_EMBED_MODEL               default gemini-embedding-001
+  RAG_EMBED_LOCATION            default us-central1: embedding models are served from regions, not the "us" multi-region
+                                the chat models use (there, gemini-embedding-001 answers 404 NOT_FOUND). Still in the US.
   RAG_EMBED_DIM                 default 768
   RAG_MIN_COSINE                default 0.55: weaker matches are dropped
 
@@ -25,6 +27,8 @@ MODEL = os.environ.get("RAG_EMBED_MODEL") or "gemini-embedding-001"
 DIM = int(os.environ.get("RAG_EMBED_DIM") or 768)
 MIN_COSINE = float(os.environ.get("RAG_MIN_COSINE") or 0.55)
 QUERY_TIMEOUT_S = 3.0
+LOCATION = os.environ.get("RAG_EMBED_LOCATION") or "us-central1"
+_client_cache = {}
 
 _lock = threading.Lock()
 _state = {"hash": None, "vectors": None, "building": False, "error": "", "built_at": 0.0}
@@ -37,9 +41,8 @@ def enabled() -> bool:
 
 def _vertex_embed(texts: List[str], task: str, timeout_s: Optional[float] = None) -> List[List[float]]:
     """Embed texts with Gemini on Vertex, one request per text (some embedding models take one input per call)."""
-    import ai_client
     from google.genai import types
-    client = ai_client.VertexClient()._client()
+    client = _embed_client()
     out = []
     for t in texts:
         cfg = {"task_type": task, "output_dimensionality": DIM}
@@ -48,6 +51,15 @@ def _vertex_embed(texts: List[str], task: str, timeout_s: Optional[float] = None
         r = client.models.embed_content(model=MODEL, contents=[t], config=types.EmbedContentConfig(**cfg))
         out.append(list(r.embeddings[0].values))
     return out
+
+
+def _embed_client():
+    """A Vertex client in the embedding model's region (the chat client stays on its own location)."""
+    if LOCATION not in _client_cache:
+        import ai_client
+        from google import genai
+        _client_cache[LOCATION] = genai.Client(vertexai=True, project=ai_client.PROJECT or None, location=LOCATION)
+    return _client_cache[LOCATION]
 
 
 def _norm(v: List[float]) -> List[float]:

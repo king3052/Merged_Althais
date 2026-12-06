@@ -205,3 +205,23 @@ def test_admin_status_reports_retrieval():
     import ai_client
     st = ai_client.status()["retrieval"]
     assert st["entries"] == len(rag_corpus.CORPUS) and st["coding"] in (True, False) and "embeddings" in st
+
+
+def test_embeddings_use_a_regional_vertex_client(monkeypatch):
+    """gemini-embedding-001 isn't served from the "us" multi-region (404 NOT_FOUND in production): embeddings go to a region."""
+    import sys
+    import types as pytypes
+    import rag_embed
+    made = []
+
+    class FakeClient:
+        def __init__(self, **kw):
+            made.append(kw)
+    fake_genai = pytypes.SimpleNamespace(Client=FakeClient)
+    monkeypatch.setitem(sys.modules, "google.genai", fake_genai)
+    monkeypatch.setattr(sys.modules["google"], "genai", fake_genai, raising=False)
+    rag_embed._client_cache.clear()
+    rag_embed._embed_client()
+    rag_embed._embed_client()
+    assert len(made) == 1 and made[0]["location"] == "us-central1" and made[0]["vertexai"] is True
+    rag_embed._client_cache.clear()
