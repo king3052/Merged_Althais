@@ -52,13 +52,16 @@ def test_the_eval_predicts_what_the_live_loop_proposes(monkeypatch):
 
 def test_the_appeal_rubric_passes_a_rule_following_model_and_catches_a_bad_one():
     good = ae.score_appeals(ae.TemplateModel())
-    assert good["cases"] == 10 and good["passed"] == 10
+    assert good["cases"] == 13 and good["passed"] == 13
+    assert all(r["checks"]["quotes_the_chart"] and r["checks"]["chart_identity_removed"] for r in good["rows"] if r["chart"])
     stand_in = ae.TemplateModel()
     ae.score_appeals(stand_in)
     sent = "\n".join(stand_in.prompts)
-    for c in ae.appeal_cases():                              # nothing identifying ever reached the model
-        for secret in (c.claim_id, c.payer_claim_id, c.patient, c.member_id, c.dos):
-            assert secret not in sent, secret
+    for c in ae.appeal_cases() + ae.chart_cases():           # nothing identifying ever reached the model
+        for secret in (c.claim_id, c.payer_claim_id, c.patient, c.member_id, c.dos) + tuple(c.patient.replace(",", " ").split()):
+            assert secret.lower() not in sent.lower(), secret
+    for dob in ("03/14/1991", "07/02/1984", "12/30/1979", "432-555-0142", "TEST-2201"):
+        assert dob not in sent, dob
 
     class Inventor(ae.TemplateModel):
         def _create(self, model=None, messages=None, **kw):
@@ -66,6 +69,6 @@ def test_the_appeal_rubric_passes_a_rule_following_model_and_catches_a_bad_one()
             ans = {"paragraphs": ["The visit lasted 47 minutes and the temperature was 103.2, so the service was necessary."],
                    "needs_from_biller": [], "citations": ["not-a-real-reference"]}
             return NS(choices=[NS(message=NS(content=json.dumps(ans)))])
-    bad = ae.score_appeals(Inventor())
+    bad = ae.score_appeals(Inventor(), with_charts=False)
     assert bad["passed"] == 0
     assert all(not r["checks"]["no_invented_numbers"] and not r["checks"]["cites_only_shown"] for r in bad["rows"])

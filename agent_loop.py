@@ -514,6 +514,8 @@ class ProposalOut(BaseModel):
     citations: List[str] = Field(default_factory=list)
     needs_from_biller: List[str] = Field(default_factory=list)
     playbook_rules: List[int] = Field(default_factory=list)
+    chart_quotes: List[str] = Field(default_factory=list)
+    note_source: str = ""
 
     @field_validator("kind")
     @classmethod
@@ -601,7 +603,8 @@ def tool_propose_letter(db: Session, org: str, case, client=None) -> Tuple[Propo
                 "rule": case.kind, "remarks": [], "note": None}
     return ProposalOut(case_id=case.id, kind=case.kind, claim_ref=case.claim_id, payer=case.payer, dos=case.dos, dollars=tool_compute_impact(case),
                        evidence=evidence, flags=out["flags"], blocked=out["blocked"], letter=out["letter"], placeholders=out["placeholders"],
-                       citations=out["citations"], needs_from_biller=out["needs_from_biller"]), meta
+                       citations=out["citations"], needs_from_biller=out["needs_from_biller"], chart_quotes=out["chart_quotes"],
+                       note_source=out["note_source"]), meta
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -774,7 +777,8 @@ def proposal_view(p: AgentProposal) -> dict:
             "claimRef": doc.get("claim_ref", ""), "dos": doc.get("dos", ""), "oldLines": doc.get("old_lines", []), "newLines": doc.get("new_lines", []),
             "edits": doc.get("edits", []), "editedEdits": doc.get("edited_edits"), "evidence": doc.get("evidence", {}), "flags": doc.get("flags", []),
             "letter": doc.get("letter", ""), "placeholders": doc.get("placeholders", []), "citations": doc.get("citations", []),
-            "needsFromBiller": doc.get("needs_from_biller", []), "playbookRules": doc.get("playbook_rules", [])}
+            "needsFromBiller": doc.get("needs_from_biller", []), "playbookRules": doc.get("playbook_rules", []),
+            "chartQuotes": doc.get("chart_quotes", []), "noteSource": doc.get("note_source", "")}
 
 
 def _task_of(db, p: AgentProposal) -> AgentTask:
@@ -975,6 +979,44 @@ def _record_letter(db: Session, org: str, p: AgentProposal, task: AgentTask, cas
     return {"ok": True, "status": "sent", "submission": s.id, "environment": "clinic", "reference": "letter", "message": s.message}
 
 
+def attach_note(db: Session, org: str, pid: int, note: str, who: str) -> AgentProposal:
+    """Keep the visit note with the case (encrypted, in the Recovery case's sealed record), retire this draft, and draft
+    the letter again from the chart."""
+    import recovery
+    scope(db, org)
+    note = (note or "").strip()
+    if len(note) < 80:
+        raise ValueError("Paste or upload the whole visit note.")
+    p = db.scalar(select(AgentProposal).where(AgentProposal.org_key == org, AgentProposal.id == pid))
+    if p is None:
+        raise LookupError("No such proposal.")
+    if p.kind not in LETTER_KINDS:
+        raise ValueError("Visit notes are for letters.")
+    if p.status != "open":
+        raise IllegalTransition(f"This proposal was already {p.status}.")
+    case = db.scalar(select(recovery.RecoveryCase).where(recovery.RecoveryCase.org_key == org, recovery.RecoveryCase.id == p.case_id))
+    if case is None:
+        raise LookupError("The Recovery case is gone.")
+    doc = recovery._open(case)
+    doc["visit_note"] = note[:60000]
+    case.sealed = recovery._seal(doc)
+    recovery._log(case, "Visit note attached in Agent review", who)
+    old_task = _task_of(db, p)
+    p.status, p.reason, p.decided_by, p.decided_at = "superseded", "Redrafted from the visit note", (who or "")[:255], _now()
+    move(db, old_task, "rejected", who, "Replaced by a draft from the visit note")
+    audit(db, org, who, "note_attached", task_id=old_task.id, proposal_id=p.id, inputs={"note_sha": hashlib.sha256(note.encode()).hexdigest()},
+          detail="visit note attached; redrafting")
+    t = new_task(db, org, "fix_claim", {"case": case.id, "after": p.id}, who)
+    db.commit()
+    run_task(db, t, who)
+    scope(db, org)
+    newp = db.scalar(select(AgentProposal).where(AgentProposal.org_key == org, AgentProposal.task_id == t.id))
+    if newp is None:
+        t = db.get(AgentTask, t.id)
+        raise ValueError(f"The new draft failed: {t.error or t.status}")
+    return newp
+
+
 # ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 #  Playbooks: rules each clinic's billers teach the agents
 # ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -1134,6 +1176,14 @@ def is_sandbox(org: str) -> bool:
     return chx.environment_for(org) == "sandbox"
 
 
+DEMO_CHART_DOS = "2026-11-24"         # the made-up chart's visit (data/demo_chart.txt)
+
+
+def demo_chart() -> str:
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "demo_chart.txt"), encoding="utf-8") as fh:
+        return fh.read()
+
+
 def demo_files(today: Optional[dt.date] = None) -> List[Tuple[str, bytes]]:
     """Six made-up claims with one payment file: two bundled visits that need modifier 25, a Medicare strep test that
     needs QW (three proposals), an injection without its drug and an eligibility denial (both need a person, so no
@@ -1147,6 +1197,8 @@ def demo_files(today: Optional[dt.date] = None) -> List[Tuple[str, bytes]]:
         {"id": "DEMO1004", "payer": "UNITEDHEALTHCARE", "ind": "CI", "dos": d(34), "lines": [("99213", ["25"], 145.0, 1), ("96372", [], 45.0, 1)]},
         {"id": "DEMO1005", "payer": "AETNA", "ind": "CI", "dos": d(33), "lines": [("99214", [], 210.0, 1)]},
         {"id": "DEMO1006", "payer": "CIGNA", "ind": "CI", "dos": d(32), "lines": [("99213", [], 145.0, 1)]},
+        {"id": "DEMO1007", "payer": "BLUE CROSS BLUE SHIELD OF TEXAS", "ind": "BL", "dos": DEMO_CHART_DOS, "patient": ("TESTPATIENT", "MARIA"),
+         "lines": [("99214", ["25"], 210.0, 1), ("12002", [], 160.0, 1), ("87880", [], 45.0, 1)]},
     ]
     p = lambda payer, ind, cl: lm.build_835(payer, d(14), cl, ind)   # noqa: E731
     remits = [
@@ -1160,6 +1212,9 @@ def demo_files(today: Optional[dt.date] = None) -> List[Tuple[str, bytes]]:
         p("UNITEDHEALTHCARE", "CI", [{"id": "DEMO1004", "charge": 190.0, "paid": 90.0, "dos": d(34),
                                       "lines": [("99213", ["25"], 145.0, 90.0, 90.0, [("CO", "45", 55.0)], 1), ("96372", [], 45.0, 0.0, 27.0, [("CO", "16", 45.0)], 1)]}]),
         p("CIGNA", "CI", [{"id": "DEMO1006", "charge": 145.0, "paid": 91.0, "dos": d(32), "lines": [("99213", [], 145.0, 91.0, 91.0, [("CO", "45", 54.0)], 1)]}]),
+        lm.build_835("BLUE CROSS BLUE SHIELD OF TEXAS", d(4), [{"id": "DEMO1007", "charge": 415.0, "paid": 185.0, "dos": DEMO_CHART_DOS,
+                      "lines": [("99214", ["25"], 210.0, 0.0, 124.0, [("CO", "50", 210.0)], 1), ("12002", [], 160.0, 150.0, 150.0, [("CO", "45", 10.0)], 1),
+                                ("87880", [], 45.0, 35.0, 35.0, [("CO", "45", 10.0)], 1)]}], "BL"),
     ]
     files = [("demo-claims.837", lm.build_837(claims).encode())]
     files += [(f"demo-payments-{i + 1}.835", r.encode()) for i, r in enumerate(remits)]
@@ -1179,6 +1234,7 @@ def reset_demo(db: Session, org: str, who: str) -> dict:
     db.execute(recovery.RecoveryCase.__table__.delete().where(recovery.RecoveryCase.org_key == org))
     db.execute(monitor.PaymentFile.__table__.delete().where(monitor.PaymentFile.org_key == org))
     audit(db, org, who, "demo_reset", detail="test-mode clinic reset and loaded with demo claims")
+    save_profile(db, org, {"enabledPlaybooks": list(PLAYBOOK_KINDS)}, who, "test clinic: every playbook on")
     db.commit()
     t = on_upload(db, org, who, demo_files())
     scope(db, org)

@@ -274,12 +274,14 @@ def test_demo_reset_and_the_simulated_answer_are_test_mode_only(sandbox):
     c, org = sandbox("agent-demo@example.com", "Agent Demo Clinic")
     assert c.post("/api/agent/demo/reset", json={}).status_code == 400
     r = c.post("/api/agent/demo/reset", json={"confirm": True}).json()
-    assert r["proposals"] == 3                                 # two 25s and a QW; the drug and the eligibility denial need a person
-    props = c.get("/api/agent/proposals").json()["proposals"]
+    assert r["proposals"] == 4                                 # two 25s, a QW and an appeal letter; the drug and the eligibility denial need a person
+    allp = c.get("/api/agent/proposals").json()["proposals"]
+    assert [p["kind"] for p in allp].count("appeal") == 1
+    props = [p for p in allp if p["kind"] == "corrected"]
     mods = sorted((p["newLines"][0]["code"] if p["newLines"][0]["mods"] else p["newLines"][1]["code"]) for p in props)
     assert mods == ["87880", "99213", "99214"]
     s = c.get("/api/agent/summary").json()
-    assert s["proposed"]["count"] == 3 and s["testMode"] and s["found"]["count"] >= 4
+    assert s["proposed"]["count"] == 4 and s["testMode"] and s["found"]["count"] >= 5
     reject = [p for p in props if p["newLines"][0]["code"] == "99213"][0]
     c.post(f"/api/agent/proposals/{reject['id']}/reject", json={"reason": "Note doesn't support a separate visit"})
     for p in props:
@@ -294,6 +296,6 @@ def test_demo_reset_and_the_simulated_answer_are_test_mode_only(sandbox):
     assert all(r["status"] == "paid" for r in led["rows"])
     assert c.get("/api/agent/audit").json()["verify"]["ok"]
     # reset again for the next rehearsal: fresh proposals, the audit log keeps everything
-    assert c.post("/api/agent/demo/reset", json={"confirm": True}).json()["proposals"] == 3
+    assert c.post("/api/agent/demo/reset", json={"confirm": True}).json()["proposals"] == 4
     acts = [x["action"] for x in c.get("/api/agent/audit").json()["rows"]]
     assert acts.count("demo_reset") == 2 and "submission_sent" in acts

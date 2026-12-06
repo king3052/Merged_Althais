@@ -200,3 +200,96 @@ def test_two_edits_are_not_yet_a_rule(clinic):
     for p in _up(c, bundled_files("TW", 2)).json()["proposals"]:
         c.post(f"/api/agent/proposals/{p['id']}/edit", json={"confirm": True, "edits": p["edits"] + [{"op": "add_modifier", "code": "12002", "mod": "59"}]})
     assert c.get("/api/agent/playbooks").json()["rules"] == []
+
+
+# ── visit notes: letters argued from the chart ──
+
+def test_attaching_the_chart_redrafts_the_letter_from_it_without_the_model_seeing_who(clinic):
+    import agent_eval as ae
+    stand_in = ae.TemplateModel()
+    c, org = clinic("p2-chart@example.com", "P2 Chart Clinic", model=stand_in)
+    r = c.post("/api/agent/demo/reset", json={"confirm": True}).json()
+    assert r["proposals"] == 4
+    letter = [p for p in c.get("/api/agent/proposals").json()["proposals"] if p["kind"] == "appeal"][0]
+    assert letter["claimRef"] == "DEMO1007" and not letter["chartQuotes"]
+    chart = c.get("/api/agent/demo/chart").json()["text"]
+    assert "TESTPATIENT" in chart
+    new = c.post(f"/api/agent/proposals/{letter['id']}/note", json={"text": chart}).json()
+    assert new["id"] != letter["id"] and new["noteSource"] == "attached in Agent review"
+    assert new["promptVersion"] == "appeal-v2-chart" and new["chartQuotes"]
+    assert any("POSITIVE" in q or "exudate" in q for q in new["chartQuotes"])
+    sent = stand_in.prompts[-1]
+    for secret in ("TESTPATIENT", "MARIA", "TST900000001", "TEST-000142", "03/14/1991", "432-555-0142", "123 Test St", "DEMO1007", "11/24/2026"):
+        assert secret.lower() not in sent.lower(), secret
+    assert "exudate" in sent and "POSITIVE" in sent                       # the clinical facts did go
+    assert "TESTPATIENT" in new["letter"]                                 # the header (code) has the patient, for the payer
+    old = [p for p in c.get("/api/agent/proposals?status=all").json()["proposals"] if p["id"] == letter["id"]][0]
+    assert old["status"] == "superseded"
+    assert "note_attached" in [x["action"] for x in c.get("/api/agent/audit").json()["rows"]]
+    # the brackets that only the clinic can fill still block approval; filled, it goes through
+    assert c.post(f"/api/agent/proposals/{new['id']}/approve", json={"confirm": True}).status_code == 409
+    ok = c.post(f"/api/agent/proposals/{new['id']}/edit", json={"confirm": True, "edits": [{"op": "letter", "text": al_fill(new["letter"])}]}).json()
+    assert ok["status"] == "sent"
+
+
+def test_a_quote_that_isnt_in_the_chart_blocks_the_letter(clinic):
+    liar = json.dumps({"paragraphs": ["The note shows 99214 was necessary."], "chart_quotes": ["patient had a severe allergic reaction"],
+                       "needs_from_biller": [], "citations": []})
+    c, org = clinic("p2-liar@example.com", "P2 Liar Clinic", model=FakeModel([GOOD, liar]))
+    p = _up(c, appeal_files()).json()["proposals"][0]
+    note = "Patient: DOE, PAT\nExam: tonsillar exudate and fever, rapid strep positive.\nAssessment: strep pharyngitis, separately evaluated and managed."
+    new = c.post(f"/api/agent/proposals/{p['id']}/note", json={"text": note * 2}).json()
+    assert new["blocked"] and any(f["code"] == "quote_not_in_chart" for f in new["flags"])
+
+
+def test_a_note_file_can_be_uploaded_and_short_notes_are_refused(clinic):
+    c, org = clinic("p2-file@example.com", "P2 File Clinic", model=FakeModel([GOOD, GOOD]))
+    p = _up(c, appeal_files()).json()["proposals"][0]
+    assert c.post(f"/api/agent/proposals/{p['id']}/note", json={"text": "too short"}).status_code == 400
+    import agent_loop as al_
+    r = c.post(f"/api/agent/proposals/{p['id']}/note", files={"file": ("visit.txt", al_.demo_chart().encode(), "text/plain")})
+    assert r.status_code == 200 and r.json()["noteSource"] == "attached in Agent review"
+
+
+def test_the_note_of_a_claim_built_in_althais_is_found_by_claim_number(clinic):
+    import auth
+    c, org = clinic("p2-link@example.com", "P2 Link Clinic", model=FakeModel([GOOD]))
+    with auth.SessionLocal() as db:
+        db.add(auth.OrgClaim(org_key=org, claim_id="AP500", patient_name="DOE, PAT", payer="AETNA", codes="[]",
+                             note="Exam: exudate and fever. Rapid strep positive. Assessment: pharyngitis, managed separately."))
+        db.commit()
+    p = _up(c, appeal_files()).json()["proposals"][0]
+    assert p["noteSource"] == "the claim built in Althais" and p["promptVersion"] == "appeal-v2-chart"
+
+
+def test_the_model_can_be_on_for_one_clinic_only(monkeypatch):
+    import ai_client
+    monkeypatch.setattr(ai_client, "PROVIDER", "vertex")
+    monkeypatch.delenv("AGENT_MODEL", raising=False)
+    monkeypatch.setenv("AGENT_MODEL_ORGS", "Clinic A|Test Clinic")
+    assert agent_model.enabled("Test Clinic") and agent_model.enabled("Clinic A") and not agent_model.enabled("Clinic B")
+    assert not agent_model.enabled()
+    monkeypatch.setattr(ai_client, "PROVIDER", "groq")
+    assert not agent_model.enabled("Test Clinic")
+
+
+def test_the_live_eval_runs_from_the_admin_console(monkeypatch):
+    from fastapi.testclient import TestClient
+    import ai_client
+    import auth
+    import main
+    import agent_eval as ae
+    main.app.dependency_overrides[auth.require_admin] = lambda: True
+    monkeypatch.setattr(auth, "current_admin", lambda request: True)
+    c = TestClient(main.app)
+    monkeypatch.setattr(ai_client, "PROVIDER", "groq")
+    assert c.post("/api/admin/agent/eval", json={"suite": "appeals"}).status_code == 400          # never on a non-BAA model
+    monkeypatch.setattr(ai_client, "PROVIDER", "vertex")
+    stand_in = ae.TemplateModel()
+    monkeypatch.setattr(ai_client, "make_client", lambda timeout=40: stand_in)
+    r = c.post("/api/admin/agent/eval", json={"suite": "appeals"}).json()
+    assert r["cases"] == 13 and r["passed"] == 13
+    assert c.post("/api/admin/agent/eval", json={"suite": "rules"}).json()["casesCorrect"] == 50
+    main.app.dependency_overrides.clear()
+    monkeypatch.setattr(auth, "current_admin", lambda request: False)
+    assert TestClient(main.app).post("/api/admin/agent/eval", json={"suite": "appeals"}).status_code == 403

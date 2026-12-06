@@ -79,6 +79,91 @@ def compose(template: str, paragraphs: List[str]) -> str:
     return head + sep + "\n\n".join(p.strip() for p in paragraphs if p.strip()) + (sep2 + tail if sep2 else "")
 
 
+def note_for(db, org: str, case, doc: dict) -> Tuple[str, str]:
+    """(visit note, where it came from): one attached in the review queue, else the note of the claim built in Althais
+    with the same claim number."""
+    if doc.get("visit_note"):
+        return doc["visit_note"], "attached in Agent review"
+    try:
+        from sqlalchemy import select
+        from auth import OrgClaim
+        row = db.scalar(select(OrgClaim).where(OrgClaim.org_key == org, OrgClaim.claim_id == case.claim_id))
+        if row is not None and (row.note or "").strip():
+            return row.note, "the claim built in Althais"
+    except Exception:
+        pass
+    return "", ""
+
+
+def _squash(t: str) -> str:
+    return re.sub(r"\s+", " ", (t or "")).strip().lower()
+
+
+_PH_WORDS = {"[PATIENT]": "the patient", "[DOB removed]": "", "[CITY]": "", "[ADDRESS]": ""}
+
+
+def _unplaceholder(text: str, scrub) -> str:
+    """De-identification placeholders the model echoed: back to plain words (or the real value where it's ours to put back)."""
+    t = re.sub(r"\[DATE(?: \d{4})?\]", "the date of service", text)
+    for ph, word in _PH_WORDS.items():
+        t = t.replace(ph, word)
+    return scrub.restore(t) if scrub is not None else t
+
+
+def clean_note_for_model(note: str, patient: str = "", member_id: str = "") -> Tuple[str, object]:
+    """(the note with identity removed, the scrubber that can put our own placeholders back)."""
+    import deid
+    scrub = deid.scrubber(f"Patient: {patient or ''}\nMember ID: {member_id or ''}", note)
+    clean = scrub.scrub(note)[:12000]
+    for name in re.split(r"[,\s]+", patient or ""):          # every part of the patient's name, wherever it sits
+        if len(name) >= 3:
+            clean = re.sub(rf"\b{re.escape(name)}\b", "[PATIENT]", clean, flags=re.I)
+    return clean, scrub
+
+
+def argue(case, note: str = "", patient: str = "", member_id: str = "", client=None, org: Optional[str] = None,
+          synthetic: bool = False) -> dict:
+    """The model's argument for one denial, and every check on it. The app (propose_letter) and the eval
+    (agent_eval.score_appeals) both use this, so the eval measures exactly what clinics get.
+    Raises agent_model.UnsafePayload / ModelOff / BadAnswer."""
+    import agent_model
+    facts = appeal_facts(case)
+    refs = references(case)
+    ref_text = "\n".join(f"[{r['id']}] {r['text']}" for r in refs) or "(none found)"
+    forbid = [x for x in (case.claim_id, case.payer_claim_id, patient, member_id, case.dos) if x]
+    scrub, clean = None, ""
+    if note:
+        clean, scrub = clean_note_for_model(note, patient, member_id)
+        forbid = [f for f in forbid if f != case.dos]                  # the note's own dates are already placeholders
+        out, m = agent_model.call("appeal_argument_chart", {"facts": facts, "note": clean, "references": ref_text},
+                                  agent_model.AppealArgument, forbid=forbid, client=client, org=org, synthetic=synthetic)
+    else:
+        out, m = agent_model.call("appeal_argument", {"facts": facts, "references": ref_text}, agent_model.AppealArgument,
+                                  forbid=forbid, client=client, org=org, synthetic=synthetic)
+    flags, quotes = [], []
+    bad = invented_numbers(out.paragraphs, facts + "\n" + ref_text + "\n" + clean)
+    if bad:
+        flags.append({"severity": "error", "code": "invented_number",
+                      "message": f"The draft states numbers it wasn't given ({', '.join(bad[:5])}). Check them against the chart, or remove them."})
+    if clean:
+        quotes = [q for q in out.chart_quotes if len(_squash(q)) >= 12]
+        missing = [q for q in quotes if _squash(q) not in _squash(clean)]
+        if missing:
+            flags.append({"severity": "error", "code": "quote_not_in_chart",
+                          "message": "The draft quotes words that aren't in the visit note: \"" + missing[0][:120] + "\". Check it against the chart."})
+        quotes = [_unplaceholder(q, None) for q in quotes if q not in missing]
+        if not quotes:
+            flags.append({"severity": "warn", "code": "no_chart_quotes", "message": "The draft didn't point to anything in the visit note."})
+    unknown = [c for c in out.citations if c not in {r["id"] for r in refs}]
+    if unknown:
+        flags.append({"severity": "error", "code": "unknown_citation", "message": f"The draft cites references it wasn't shown ({', '.join(unknown[:3])})."})
+    paragraphs = [_unplaceholder(p, scrub) for p in out.paragraphs]
+    return {"paragraphs": paragraphs, "raw_paragraphs": out.paragraphs, "quotes": quotes, "flags": flags,
+            "citations": [c for c in out.citations if c not in unknown], "needs": out.needs_from_biller, "facts": facts,
+            "references": refs, "clean_note": clean, "forbid": forbid,
+            "meta": {"model": m.model, "prompt_version": m.prompt_version, "input_hash": m.input_hash, "seconds": m.seconds}}
+
+
 def propose_letter(db, org: str, case, client=None) -> Tuple[dict, dict]:
     """(proposal fields, meta). The letter, its open placeholders, flags and what wrote it."""
     import agent_model
@@ -87,33 +172,21 @@ def propose_letter(db, org: str, case, client=None) -> Tuple[dict, dict]:
     doc = recovery._open(case)
     _, profile = ba.load_profile(db, org, create=False)
     template = recovery.draft_letter(case, doc, profile or {})
-    flags, citations, needs = [], [], []
+    flags, citations, needs, quotes = [], [], [], []
     meta = {"model": "none (template)", "prompt_version": "", "input_hash": ""}
     letter = template
-    use_model = case.kind == "appeal" and (client is not None or agent_model.enabled())
-    if use_model:
-        facts = appeal_facts(case)
-        refs = references(case)
-        ref_text = "\n".join(f"[{r['id']}] {r['text']}" for r in refs) or "(none found)"
-        forbid = [x for x in (case.claim_id, case.payer_claim_id, doc.get("patient"), doc.get("member_id"), case.dos) if x]
+    note, note_source = note_for(db, org, case, doc)
+    if case.kind == "appeal" and (client is not None or agent_model.enabled(org)):
         try:
-            out, m = agent_model.call("appeal_argument", {"facts": facts, "references": ref_text}, agent_model.AppealArgument,
-                                      forbid=forbid, client=client)
-            meta = {"model": m.model, "prompt_version": m.prompt_version, "input_hash": m.input_hash}
-            bad = invented_numbers(out.paragraphs, facts + "\n" + ref_text)
-            if bad:
-                flags.append({"severity": "error", "code": "invented_number",
-                              "message": f"The draft states numbers it wasn't given ({', '.join(bad[:5])}). Check them against the chart, or remove them."})
-            unknown = [c for c in out.citations if c not in {r["id"] for r in refs}]
-            if unknown:
-                flags.append({"severity": "error", "code": "unknown_citation", "message": f"The draft cites references it wasn't shown ({', '.join(unknown[:3])})."})
-            citations = [c for c in out.citations if c not in unknown]
-            needs = out.needs_from_biller
-            letter = compose(template, out.paragraphs)
-        except agent_model.UnsafePayload as e:          # never send it; fall back to the template
+            r = argue(case, note, doc.get("patient") or "", doc.get("member_id") or "", client=client, org=org)
+            meta = r["meta"]
+            flags, quotes, citations, needs = r["flags"], r["quotes"], r["citations"], r["needs"]
+            letter = compose(template, r["paragraphs"])
+        except (agent_model.UnsafePayload, agent_model.ModelOff, agent_model.BadAnswer) as e:   # never sent; the template stands
             flags.append({"severity": "warn", "code": "model_skipped", "message": f"The model wasn't used: {e}"})
-        except (agent_model.ModelOff, agent_model.BadAnswer) as e:
-            flags.append({"severity": "warn", "code": "model_skipped", "message": f"The model wasn't used: {e}"})
+    elif note and case.kind == "appeal":
+        flags.append({"severity": "warn", "code": "model_off",
+                      "message": "A visit note is attached, but the agents' model is off for this clinic, so the argument is the template."})
     open_ = placeholders(letter)
     return ({"letter": letter, "placeholders": open_, "citations": citations, "needs_from_biller": needs, "flags": flags,
-             "blocked": any(f["severity"] == "error" for f in flags)}, meta)
+             "chart_quotes": quotes, "note_source": note_source, "blocked": any(f["severity"] == "error" for f in flags)}, meta)

@@ -69,6 +69,32 @@ Rules:
 
 Answer with JSON only, in exactly this shape:
 {{"paragraphs": ["...", "..."], "needs_from_biller": ["...", "..."], "citations": ["reference id", "..."]}}"""),
+    "appeal_argument_chart": ("appeal-v2-chart", """You write the argument section of an insurance appeal letter for a medical clinic's biller.
+
+Facts about the claim (state only these):
+{facts}
+
+The visit note, with the patient's identity removed ([PATIENT], [DATE 2026] and similar are placeholders; leave them as they are):
+---
+{note}
+---
+
+Payer policy and coding references (cite by id; use only what applies):
+{references}
+
+Rules:
+- Write 2 to 4 short paragraphs arguing why the denial should be overturned, for this reason code and this service, using
+  what the visit note documents: the findings, test results, decisions and any statement that a problem was separately
+  evaluated. Paraphrase plainly; don't add anything the note doesn't say.
+- For every clinical point you rely on, copy the supporting words from the note exactly into "chart_quotes" (short
+  phrases, word for word, at least 4 words each).
+- What the note doesn't answer and the biller must supply goes in square brackets as an instruction. Never invent
+  clinical facts, numbers or dates.
+- No patient names, member IDs, claim numbers or dates of service: the letter's header adds those.
+- Plain, professional language. No markdown.
+
+Answer with JSON only, in exactly this shape:
+{{"paragraphs": ["...", "..."], "chart_quotes": ["...", "..."], "needs_from_biller": ["..."], "citations": ["reference id"]}}"""),
 }
 
 
@@ -76,11 +102,19 @@ class AppealArgument(BaseModel):
     paragraphs: List[str]
     needs_from_biller: List[str] = []
     citations: List[str] = []
+    chart_quotes: List[str] = []
 
 
-def enabled() -> bool:
+def enabled(org: Optional[str] = None) -> bool:
+    """On for every clinic with AGENT_MODEL=on, or only for the clinics listed in AGENT_MODEL_ORGS (separated by |),
+    and only on a BAA-covered service (Vertex)."""
     import ai_client
-    return os.environ.get("AGENT_MODEL", "").lower() == "on" and ai_client.PROVIDER == "vertex"
+    if ai_client.PROVIDER != "vertex":
+        return False
+    if os.environ.get("AGENT_MODEL", "").lower() == "on":
+        return True
+    listed = {o.strip() for o in os.environ.get("AGENT_MODEL_ORGS", "").split("|") if o.strip()}
+    return bool(org) and org in listed
 
 
 def model_name() -> str:
@@ -132,13 +166,15 @@ def _parse(text: str) -> dict:
 
 
 def call(prompt_name: str, fields: dict, schema: Type[BaseModel], *, forbid: Optional[List[str]] = None, client=None,
-         timeout: int = 40):
-    """(validated answer, Meta). `fields` fill the prompt; all of them are checked for identifiers first."""
+         timeout: int = 40, org: Optional[str] = None, synthetic: bool = False):
+    """(validated answer, Meta). `fields` fill the prompt; all of them are checked for identifiers first.
+    synthetic=True is for the eval's made-up cases only: it runs on Vertex even while the agents' model is off."""
     version, template = PROMPTS[prompt_name]
     check_payload(fields, forbid)
     if client is None:
-        if not enabled():
-            raise ModelOff("The agents' model is off (AGENT_MODEL=on and AI_PROVIDER=vertex turn it on).")
+        import ai_client
+        if not (enabled(org) or (synthetic and ai_client.PROVIDER == "vertex")):
+            raise ModelOff("The agents' model is off (AGENT_MODEL=on, or the clinic in AGENT_MODEL_ORGS, with AI_PROVIDER=vertex).")
         import ai_client
         client = ai_client.make_client(timeout=timeout)
         name = model_name()

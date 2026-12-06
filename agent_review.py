@@ -330,6 +330,83 @@ def playbook_decide(rid: int, action: str, request: Request, db=Depends(_db)):
         return _err(e)
 
 
+def _note_text(name: str, data: bytes) -> str:
+    """A visit note from an upload: text, or the text layer of a PDF."""
+    if (name or "").lower().endswith(".pdf") or data[:4] == b"%PDF":
+        import io
+        from pypdf import PdfReader
+        return "\n".join((pg.extract_text() or "") for pg in PdfReader(io.BytesIO(data)).pages[:20])
+    for enc in ("utf-8", "utf-16", "latin-1"):
+        try:
+            return data.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return ""
+
+
+@router.post("/api/agent/proposals/{pid}/note")
+async def attach_note(pid: int, request: Request, db=Depends(_db)):
+    """Attach the visit note to a letter proposal (pasted text as JSON, or a .txt/.pdf file) and redraft it from the chart."""
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    if (request.headers.get("content-type") or "").startswith("multipart/"):
+        form = await request.form()
+        f = form.get("file")
+        if f is None:
+            return JSONResponse({"error": "Choose the note file."}, status_code=400)
+        data = await f.read(5_000_001)
+        if len(data) > 5_000_000:
+            return JSONResponse({"error": "That file is too large for a visit note."}, status_code=413)
+        text_ = _note_text(f.filename or "", data)
+    else:
+        text_ = str((await _body(request)).get("text") or "")
+    try:
+        p = al.attach_note(db, org, pid, text_, u.email)
+        al.scope(db, org)
+        return al.proposal_view(p)
+    except LookupError as e:
+        return _err(e, 404)
+    except al.IllegalTransition as e:
+        return _err(e, 409)
+    except ValueError as e:
+        return _err(e)
+
+
+@router.get("/api/agent/demo/chart")
+def demo_chart(request: Request, db=Depends(_db)):
+    """Test mode only: the made-up chart that goes with the test clinic's appeal (claim DEMO1007)."""
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    if not al.is_sandbox(org):
+        return JSONResponse({"error": "Test mode only."}, status_code=403)
+    return {"text": al.demo_chart()}
+
+
+@router.post("/api/admin/agent/eval")
+async def admin_eval(request: Request, db=Depends(_db)):
+    """Run the agents' eval on the server, against the real model for the appeal suite. Made-up cases only, so it runs
+    even while the agents' model is off for clinics. Admins only."""
+    import asyncio
+    from auth import require_admin
+    try:
+        require_admin(request)
+    except Exception:
+        return JSONResponse({"error": "Admins only."}, status_code=403)
+    import agent_eval
+    suite = str((await _body(request)).get("suite") or "appeals")
+    if suite == "rules":
+        r = await asyncio.to_thread(agent_eval.score)
+        return {k: v for k, v in r.items()}
+    if suite == "appeals":
+        import ai_client
+        if ai_client.PROVIDER != "vertex":
+            return JSONResponse({"error": f"The live eval runs on Vertex only (AI_PROVIDER is {ai_client.PROVIDER})."}, status_code=400)
+        return await asyncio.to_thread(agent_eval.score_appeals, None, True)
+    return JSONResponse({"error": "suite is appeals or rules."}, status_code=400)
+
+
 # ── the page ──
 
 PAGE = """<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
@@ -349,7 +426,7 @@ textarea,input.ed{font:13px inherit;border:1px solid var(--line);border-radius:3
 .st.paid{border-color:var(--good)}.st.paid .v{color:var(--good)}
 .testbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--accent-soft);border-radius:4px;padding:8px 12px;margin:8px 0;font-size:14px}
 .letter{white-space:pre-wrap;font:13px/1.55 ui-monospace,Menlo,monospace;background:#fff;border:1px solid var(--line);border-radius:3px;padding:12px;max-height:420px;overflow:auto}
-mark{background:#fde68a}a.btn{display:inline-block;padding:6px 12px;border:1px solid var(--line);border-radius:3px;text-decoration:none;color:var(--ink);font-size:14px}
+mark{background:#fde68a}.chart{background:#f0fdf4;border-left:3px solid var(--good);padding:8px 12px;margin:8px 0;font-size:13.5px}.chart div{margin:3px 0}.muted{color:var(--muted)}a.btn{display:inline-block;padding:6px 12px;border:1px solid var(--line);border-radius:3px;text-decoration:none;color:var(--ink);font-size:14px}
 .ok{color:var(--good)}.err{color:var(--bad)}.pill{display:inline-block;padding:1px 8px;border-radius:9px;background:var(--accent-soft);font-size:12px}
 </style></head><body><main>
 <h1>Agent review</h1>
@@ -376,13 +453,21 @@ let h=`<div class=prop id=p${p.id}><h3>${e(p.kind==='reconsideration'?'Reconside
 <pre class=letter>${hl(p.letter)}</pre>
 ${p.placeholders.length?`<div class=flag>${p.placeholders.length} part(s) in brackets to fill before it can be approved.</div>`:''}
 ${(p.flags||[]).map(f=>`<div class=flag>${f.severity==='error'?'Blocked: ':'Note: '}${e(f.message)}</div>`).join('')}
+${p.chartQuotes&&p.chartQuotes.length?`<div class=chart><b>From the chart</b> <span class=muted>(${e(p.noteSource)})</span>${p.chartQuotes.map(q=>`<div>“${e(q)}”</div>`).join('')}</div>`:''}
 ${p.citations.length?`<div class=ev>References: ${p.citations.map(e).join(', ')}</div>`:''}
 <div class=ver>Written by: ${e(p.model)}${p.promptVersion?' · prompt '+e(p.promptVersion):''} · rules ${e(p.rulesVersion)} · clinic profile v${p.profileVersion} · task ${p.taskId}</div>
 <div class=bar><a class='btn ghost' href='/api/agent/proposals/${p.id}/letter.pdf'>Download PDF</a>`;
 if(p.status==='open'){h+=`<button onclick=ap(${p.id}) ${p.blocked||p.placeholders.length?'disabled title="Fill the brackets or fix the flagged parts first (Edit)"':''}>Approve letter</button>
-<button class=ghost onclick=le(${p.id})>Edit</button><button class=ghost onclick=rj(${p.id})>Reject</button><span id=r${p.id}></span></div><div id=x${p.id}></div>`}
+<button class=ghost onclick=le(${p.id})>Edit</button><button class=ghost onclick=nt(${p.id})>${p.noteSource?'Replace the visit note':'Attach the visit note'}</button><button class=ghost onclick=rj(${p.id})>Reject</button><span id=r${p.id}></span></div><div id=x${p.id}></div>`}
 else{h+=`<span class=pill>${e(p.status)}</span> by ${e(p.decidedBy)} ${p.reason?'· '+e(p.reason):''} ${sub?'· '+e(sub.message):''}</div>`}
 return h+'</div>'}
+function nt(id){$('x'+id).innerHTML=`<p class=ev>Paste the visit note, or upload it (.txt or .pdf). Patient identity is removed before the AI reads it, and every point the letter makes must quote the note word for word.</p>
+<textarea id=n${id} rows=8 placeholder="Paste the whole visit note"></textarea>
+<div class=bar><input type=file id=nf${id} accept=".txt,.pdf,text/plain,application/pdf"><button onclick=nt2(${id})>Redraft from the chart</button>${window.TEST?`<button class=ghost onclick=tc(${id})>Use the made-up test chart</button>`:''}</div>`}
+async function tc(id){try{const d=await j('/api/agent/demo/chart');$('n'+id).value=d.text}catch(x){$('r'+id).innerHTML='<span class=err>'+e(x.message)+'</span>'}}
+function nt2(id){const f=$('nf'+id).files[0];$('r'+id).textContent='Reading the chart and redrafting…';
+act(id,()=>{if(f){const fd=new FormData();fd.append('file',f,f.name);return j(`/api/agent/proposals/${id}/note`,{method:'POST',body:fd})}
+return post(`/api/agent/proposals/${id}/note`,{text:$('n'+id).value})})}
 function le(id){const p=P[id];$('x'+id).innerHTML=`<p class=ev>Fill every [bracket] from the chart or the payer, and change anything you'd say differently.</p>
 <textarea id=l${id} rows=18>${e(p.letter)}</textarea><input class=ed id=w${id} placeholder="What did you change, and why?"><div class=bar><button onclick=le2(${id})>Approve this letter</button></div>`}
 function le2(id){act(id,()=>post(`/api/agent/proposals/${id}/edit`,{confirm:true,edits:[{op:'letter',text:$('l'+id).value}],reason:$('w'+id).value}))}
@@ -403,7 +488,7 @@ ${sub&&sub.message?`<div class=ev>${e(sub.message)}</div>`:''}`}
 return h+'</div>'}
 async function strip(){try{const s=await j('/api/agent/summary');const st=(k,l,x,c)=>`<div class='st ${c||''}'><div class=k>${l}</div><div class=v>${k==='paid'?m(x.dollars):x.count}</div><div class=s>${k==='paid'?x.count+' claim(s)':m(x.dollars)}</div></div>`;
 $('strip').innerHTML=st('found','Found',s.found)+st('proposed','Proposed',s.proposed)+st('approved','Approved',s.approved)+st('sent','Sent, waiting',s.sent)+st('paid','Paid',s.paid,'paid');
-$('testbar').hidden=!s.testMode}catch(x){}}
+$('testbar').hidden=!s.testMode;window.TEST=s.testMode}catch(x){}}
 async function rs(){if(!confirm('Reset the test clinic and load the demo claims?'))return;$('msg').textContent='Resetting…';try{const d=await post('/api/agent/demo/reset',{confirm:true});$('msg').textContent=d.proposals+' proposals ready.';tab='queue';sel();load()}catch(x){$('msg').innerHTML='<span class=err>'+e(x.message)+'</span>'}}
 async function sa(){$('msg').textContent='The payer is answering…';try{const d=await post('/api/agent/demo/answer');$('msg').textContent=d.answered?d.answered+' test payment(s) received and reconciled.':'Nothing is waiting on the payer.';tab='ledger';sel();load()}catch(x){$('msg').innerHTML='<span class=err>'+e(x.message)+'</span>'}}
 function sel(){document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===tab))}

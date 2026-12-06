@@ -76,11 +76,22 @@ Phase 1 makes the revenue loop measurable: a clinic's files come in, the agents 
 - no identifier comes back in its text;
 - the length is reasonable.
 
+**Visit notes.** A letter can be argued from the chart.
+- **Where the note comes from:** either one attached in Agent review (paste it, or upload a .txt or .pdf; it's stored encrypted with the Recovery case), or the note of the claim built in Althais with the same claim number.
+- **What the model sees:** the note with the patient's identity removed (`agent_letters.clean_note_for_model`: deid.py plus every part of the patient's name). Prompt `appeal-v2-chart` asks for the argument plus `chart_quotes`, words copied from the note.
+- **The quote check:** a quote that isn't in the note word for word blocks the letter. The quotes appear under the letter as "From the chart".
+- **Redrafting:** attaching a note retires the current draft (status `superseded`) and drafts again.
+- **Test clinic:** "Use the made-up test chart" fills in data/demo_chart.txt for claim DEMO1007.
+
+**Turning the model on, one clinic at a time.** `AGENT_MODEL_ORGS` lists clinics separated by `|`. `AGENT_MODEL=on` turns it on for everyone. Both still need `AI_PROVIDER=vertex`.
+
+**Live eval from the admin console.** `POST /api/admin/agent/eval` with `{"suite": "appeals"}` runs the 13 made-up appeal cases (10 without a chart, 3 with) against real Gemini, even while the model is off for clinics. `{"suite": "rules"}` runs the 50 claim cases. The appeal eval calls `agent_letters.argue()`, the same function clinics get.
+
 **Also fixed:** `/api/appeal-letter` (the Appeals page) sent the claim ID and the date of service to the model. Both are now placeholders that are put back after.
 
 ## Known gaps
 
-- No visit notes are linked to cases from payment files, so letters ask the biller for the clinical argument in [brackets].
+- Notes are linked by claim number or attached by hand. Notes from EMR connectors (DrChrono, Tebra) aren't pulled in automatically yet.
 - The live appeal eval hasn't been run against the real model yet: `AGENT_MODEL=on python agent_eval.py --appeals --live`.
 - `crypto_box.reseal_stores` doesn't include `agent_proposals`. Under row-level security a reseal has to walk one clinic at a time.
 - The eval labels are correct by construction (made-up situations). Real accuracy needs de-identified real claims labeled by a certified coder.
