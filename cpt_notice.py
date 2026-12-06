@@ -96,7 +96,7 @@ def accept(db, org: str, email: str) -> None:
 
 
 # pages that show CPT codes (their APIs aren't gated: the page is where a person first sees the content)
-GATED = ("/v4/", "/lost-money", "/recovery", "/tour", "/precheck")
+GATED = ("/v4/", "/lost-money", "/recovery", "/tour", "/precheck", "/agent-review")
 
 
 def _needs(user, db) -> bool:
