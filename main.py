@@ -2208,8 +2208,8 @@ def appeal_letter(payload: dict = Body(...), user=Depends(require_biller), db: S
 
         Patient name: {'[PATIENT]' if _deid_on else data.get('patient', '')}
         Patient MRN: {'[MRN]' if _deid_on else data.get('mrn', '')}
-        Claim ID: {data.get('claimId', '')}
-        Date of service: {data.get('svcDate', '')}
+        Claim ID: {'[CLAIM ID]' if _deid_on else data.get('claimId', '')}
+        Date of service: {'[DATE OF SERVICE]' if _deid_on else data.get('svcDate', '')}
         Rendering provider: {data.get('provider', '')}
         Payer / insurer: {data.get('payer', '')}
         CPT / procedure code(s): {data.get('cpt', '')}
@@ -2236,7 +2236,8 @@ def appeal_letter(payload: dict = Body(...), user=Depends(require_biller), db: S
             text = text.split("\n", 1)[1]
             text = text.rsplit("```", 1)[0]
         if _deid_on:
-            text = text.replace("[PATIENT]", str(data.get("patient", "") or "the patient")).replace("[MRN]", str(data.get("mrn", "") or ""))
+            text = (text.replace("[PATIENT]", str(data.get("patient", "") or "the patient")).replace("[MRN]", str(data.get("mrn", "") or ""))
+                    .replace("[CLAIM ID]", str(data.get("claimId", "") or "")).replace("[DATE OF SERVICE]", str(data.get("svcDate", "") or "")))
         return JSONResponse({"letter": text.strip(), "references": refs["ids"]})
     except Exception as e:
         return JSONResponse({"error": str(e)}, status_code=500)
