@@ -169,5 +169,5 @@
     return h;
   };
 
-  window.OpsIntel = { mount: function (el) { var w = new Intel(el); w.load(); return w; } };
+  window.OpsIntel = { mount: function (el, ws) { var w = new Intel(el); if (ws) w.industry = ws; w.load(); return w; } };
 })();

@@ -17,14 +17,14 @@ def _schema():
     migrations.migrate()
 
 
-def _org(industry, plant=True):
+def _org(industry, plant=True, history=0):
     import auth
     org = f"eng-{industry}-{uuid.uuid4().hex[:8]}"
     with auth.SessionLocal() as db:
         al.scope(db, org)
         row = ingest.create_connector(db, org, name=f"SYNTHETIC {industry}", kind="csv", industry=industry, actor="t@example.test",
                                       synthetic=True, simulated=True,
-                                      config={"tables": synthetic.GENERATORS[industry](plant=plant), "cursor_fields": synthetic.CURSORS[industry]})
+                                      config={"tables": synthetic.GENERATORS[industry](plant=plant, history=history), "cursor_fields": synthetic.CURSORS[industry]})
         ingest.sync(db, org, row, "t@example.test")
         engine.tick(db, org)
         db.commit()
@@ -183,10 +183,26 @@ def test_agent_suspended_after_failures():
 
 
 def test_model_gate_never_promotes_without_beating_the_incumbent():
-    org = _org("healthcare")
+    small = _org("healthcare")
+    with _db(small) as db:
+        r = modeling.train(db, small, "healthcare", "claim_line_denial")      # 150 visits: too few denials to learn from
+        assert not r["trained"] and r["run"]["status"] == "insufficient_data" and "positive examples" in r["why"]
+    org = _org("healthcare", history=synthetic.HISTORY["healthcare"])
     with _db(org) as db:
         r = modeling.train(db, org, "healthcare", "claim_line_denial")
         assert r["trained"] and r["model"]["metrics"]["baseline"]["n"] == r["model"]["n_test"]
+        run = r["run"]
+        assert run["status"] == "done" and {c["kind"] for c in run["candidates"]} == {"logreg", "gbt", "mlp", "rules"}
+        assert sum(run["dataset"]["split"].values()) == run["dataset"]["rows"]
+        # every candidate is a stored, executable artifact
+        for c in run["candidates"]:
+            if c["model_id"]:
+                p = modeling.predict(db, org, c["model_id"], {"payer": "AETNA", "code": "99213", "is_em": 1, "mod25": 0, "proc_same_claim": 1,
+                                                              "em_no25_with_proc": 1, "provider": "Dr. B. Okafor (SYNTHETIC)", "n_lines": 2})
+                assert 0 <= p["probability"] <= 1 and p["prediction"] in (0, 1)
+        mm = r["model"]["metrics"]
+        assert {"auc", "brier", "ece", "importance", "profile", "latency_us_per_prediction"} <= set(mm)
+        assert modeling.drift(db, org, db.get(m.OpsModel, r["model"]["id"]))["status"] == "stable"     # same records: no drift
         mm = r["model"]["metrics"]
         if r["promoted"]:
             assert mm["f1"] >= mm["baseline"]["f1"] + modeling.PROMOTE_MARGIN
@@ -194,5 +210,50 @@ def test_model_gate_never_promotes_without_beating_the_incumbent():
             assert r["model"]["status"] == "rejected" and "Not promoted" in r["why"]
         r2 = modeling.train(db, org, "healthcare", "claim_line_denial")      # same data again: can't beat itself by the margin
         assert not r2["promoted"]
+        assert r["promoted"], r["why"]           # the payer patterns the rule misses: the model must find them
         prod = db.scalars(select(m.OpsModel).where(m.OpsModel.org_key == org, m.OpsModel.status == "production")).all()
         assert len(prod) <= 1
+
+
+def test_forecast_and_weak_signal_are_reported_honestly():
+    org = _org("aerospace", history=synthetic.HISTORY["aerospace"])
+    with _db(org) as db:
+        f = modeling.train(db, org, "aerospace", "station_cycle_time")
+        assert f["trained"] and f["model"]["kind"] == "holt"
+        assert f["promoted"] == (f["model"]["metrics"]["mae"] <= f["model"]["metrics"]["baseline"]["mae"] * (1 - modeling.FORECAST_GAIN))
+        p = modeling.predict(db, org, f["model"]["id"], {"group": "HEAT-TREAT-2", "value": 500})
+        assert p["forecast"] > 0 and p["anomaly"] is True
+        d = modeling.train(db, org, "aerospace", "wo_defect")
+        assert d["trained"]
+        if not d["promoted"]:
+            assert "floor" in d["why"] or "Not promoted" in d["why"]
+    _set(org, mode="supervised")                 # the engine schedules both as model opportunities without an agent asking
+    with _db(org) as db:
+        engine.tick(db, org)
+        db.commit()
+    jobs.run_until_idle()
+    with _db(org) as db:
+        kinds = {j.kind for j in db.scalars(select(m.OpsJob).where(m.OpsJob.org_key == org))}
+        assert "model_opportunity" in kinds
+
+
+def test_workspaces_have_their_own_mode_and_stop():
+    org = _org("healthcare")
+    _set(org, mode="supervised")
+    with _db(org) as db:
+        autonomy.set_policy(db, org, "admin@example.test", workspace="aerospace", mode="observe")
+        autonomy.set_policy(db, org, "admin@example.test", workspace="healthcare", paused=True)
+        db.commit()
+        hc, ae = autonomy.get(db, org, "healthcare"), autonomy.get(db, org, "aerospace")
+        assert hc.mode == "supervised" and hc.paused and ae.mode == "observe" and not ae.paused
+        assert not autonomy.get(db, org).paused                                   # the organization itself isn't stopped
+        rule = registry.all_actions()["install_presend_rule"]
+        assert autonomy.decide(db, org, rule, 0, tested=True)[0] == "execute"     # supervised + internal low risk
+        flow = registry.all_actions()["flow_watch"]
+        assert autonomy.decide(db, org, flow, 0, tested=True)[0] == "block"       # aerospace is in observe
+        with pytest.raises(PermissionError):
+            autonomy.set_policy(db, org, "engine", workspace="aerospace", mode="autonomous")
+        with pytest.raises(ValueError):
+            autonomy.set_policy(db, org, "admin@example.test", workspace="nope", mode="observe")
+        autonomy.set_policy(db, org, "admin@example.test", workspace="aerospace", mode="inherit")
+        assert autonomy.get(db, org, "aerospace").mode == "supervised"

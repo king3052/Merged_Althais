@@ -51,6 +51,7 @@ def run(db: Session, org: str, actor: str) -> Dict:
     summary = {"run": run_id, "industries": {}, "new": 0, "updated": 0, "superseded": 0, "errors": []}
     existing = {f.fingerprint: f for f in db.scalars(select(m.OpsFinding).where(m.OpsFinding.org_key == org))}
     seen = set()
+    grown: Dict[str, List[set]] = {}
     for ind in industries(db, org):
         view = gr.load(db, org, ind)
         try:
@@ -62,6 +63,7 @@ def run(db: Session, org: str, actor: str) -> Dict:
         for f in found:
             fp = fingerprint(f)
             seen.add(fp)
+            grown.setdefault(f.rule, []).append(set(f.evidence))
             row = existing.get(fp)
             fields = dict(industry=ind, rule=f.rule, status=f.status, title=f.title[:255], frequency=f.frequency,
                           confidence=f.confidence, impact_dollars=round(f.impact.dollars, 2), impact_basis=f.impact.basis,
@@ -77,9 +79,18 @@ def run(db: Session, org: str, actor: str) -> Dict:
                     row.state = "open"
                 summary["updated"] += 1
     for fp, row in existing.items():
-        if fp not in seen and row.state == "open":
+        if fp in seen:
+            continue
+        if row.state == "open":
             row.state = "superseded"
             summary["superseded"] += 1
+        elif row.state == "accepted":
+            # the same problem found again over more records (the data grew): the new finding replaces this one.
+            # A finding that vanished because an agent fixed it is left for outcome verification to resolve.
+            old = set(m.unseal(row.body).get("evidence", []))
+            if old and any(len(old & new) >= 0.5 * len(old) for new in grown.get(row.rule, [])):
+                row.state = "superseded"
+                summary["superseded"] += 1
     al.audit(db, org, actor, "ops_discover", detail=f"run {run_id}: {summary['new']} new, {summary['updated']} updated, {summary['superseded']} superseded")
     db.commit()
     return summary

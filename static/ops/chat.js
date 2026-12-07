@@ -90,7 +90,7 @@
       '<button type="button" class="cb-ib cb-att" data-a="attach" title="Reference a finding" aria-label="Reference a finding">' + IC.attach + '</button>' +
       '<textarea rows="1" placeholder="Message…" aria-label="Message"></textarea>' +
       '<button type="submit" class="cb-send" title="Send" aria-label="Send" disabled>' + IC.send + '</button></form>' +
-      '<div class="cb-note">Answers come only from your connected records. Agents act only within the permissions your admin set.</div></div></section>' +
+      '<div class="cb-note"></div></div></section>' +
       '<div class="cb-menu" hidden></div>';
     this.$ = function (s) { return el.querySelector(s); };
     this._wire();
@@ -122,6 +122,10 @@
     var self = this;
     return api('/api/ops/chat').then(function (r) {
       self.threads = r.threads; self.pinned = r.pinned; self.suggestions = r.suggestions;
+      self.$('.cb-note').textContent = (r.model_on
+        ? 'Ask anything. Answers about your organization come from your records; leave out patient names and numbers. '
+        : 'Answers come from your connected records; free-form questions need a language model' + (r.model_missing ? ', and ' + r.model_missing : '.') + ' ') +
+        'Agents act only within the permissions your admin set.';
       ORDER = r.threads.map(function (t) { return t.key; }).filter(function (k) { return k !== 'discovery'; }).sort();
       self.drawPins(); self.drawList();
       var key = want || self.sel || (r.threads.find(function (t) { return t.unread; }) || r.threads[0] || {}).key;
@@ -129,7 +133,7 @@
     }).catch(function (x) { self.$('.cb-list').innerHTML = '<div class="cb-empty">' + esc(x.message) + '</div>'; });
   };
   P.thread = function (k) { return this.threads.find(function (t) { return t.key === k; }); };
-  P._short = function (t) { return t.key === 'discovery' ? 'Discovery' : t.name.replace(/\s+agent$/i, ''); };
+  P._short = function (t) { return t.key === 'discovery' ? 'Althais' : t.name.replace(/\s+agent$/i, ''); };
 
   P.drawPins = function () {
     var self = this;
@@ -193,6 +197,9 @@
     return '<div class="cb-msg ' + (msg.role === 'user' ? 'me' : 'them') + (msg.kind === 'exception' ? ' warn' : '') + '" data-id="' + msg.id + '">' +
       (tag && msg.role === 'agent' ? '<div class="cb-tag">' + esc(tag) + '</div>' : '') +
       '<div class="cb-bub">' + (msg.role === 'user' ? '<p>' + esc(msg.text).replace(/\n/g, '<br>') + '</p>' : md(msg.text)) + '</div>' +
+      (msg.role !== 'user' && msg.kind === 'reply' && msg.source ? '<div class="cb-src">' + esc(msg.source === 'model'
+        ? (msg.general ? 'General knowledge, not from your records' : 'Answered from your records') + ' \u00b7 ' + (msg.model || 'model')
+        : 'From your records') + '</div>' : '') +
       (refs.length ? '<div class="cb-refs">' + refs.map(this._ref, this).join('') + '</div>' : '') + '</div>';
   };
   var STAGE = { investigating: 'Investigating', developing: 'Developing', training: 'Training', validating: 'Validating', deploying: 'Deploying', active: 'Active',

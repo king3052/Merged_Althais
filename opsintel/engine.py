@@ -175,7 +175,7 @@ def h_investigate(db: Session, org: str, p: dict) -> None:
                              "impact": f.impact_dollars, "basis": f.impact_basis, "status": f.status})
     event(db, org, "investigated", case=case, detail=f"#{f.id}: {len(b.get('evidence', []))} records from {', '.join(systems) or 'connected systems'}"
                                                      + (f"; workflow step: {workflow}" if workflow else ""))
-    if autonomy.get(db, org).mode == "observe":
+    if autonomy.get(db, org, f.industry).mode == "observe":
         case.waiting = OBSERVE_WAIT
         return
     if f.agent_template not in registry.all_templates():
@@ -193,7 +193,7 @@ def h_develop(db: Session, org: str, p: dict) -> None:
     f = _finding(db, org, case.finding_id) if case else None
     if f is None or f.state not in LIVE or case.stage != "developing":
         return
-    if autonomy.get(db, org).mode == "observe":
+    if autonomy.get(db, org, f.industry).mode == "observe":
         move(db, case, "investigating", waiting=OBSERVE_WAIT)
         return
     b = m.unseal(f.body)
@@ -244,6 +244,24 @@ def h_train(db: Session, org: str, p: dict) -> None:
     if case is not None and case.stage == "training":
         move(db, case, "validating")
         jobs.enqueue(db, org, "validate", {"case": case.id}, key=f"validate:{case.id}:{_round(case)}")
+
+
+@jobs.handler("model_opportunity")
+def h_model_opportunity(db: Session, org: str, p: dict) -> None:
+    """A dataset the industry offers that no agent uses yet (a forecast, a prediction): train it when the data has
+    grown since the last run. The result is recorded either way, including 'insufficient data'."""
+    ind, task = p["industry"], p["task"]
+    if autonomy.get(db, org, ind).mode == "observe":
+        return
+    n = modeling.labelled_rows(db, org, ind, task)
+    last = db.scalar(select(m.OpsTrainingRun).where(m.OpsTrainingRun.org_key == org, m.OpsTrainingRun.task == task)
+                     .order_by(m.OpsTrainingRun.id.desc()).limit(1))
+    if last is not None and json.loads(last.dataset or "{}").get("rows") == n and last.status != "failed":
+        return                                                    # nothing new to learn from
+    res = modeling.train(db, org, ind, task, reason="model opportunity: new records" if last else "model opportunity")
+    name = "model_promoted" if res["promoted"] else ("model_rejected" if res["trained"] else "model_skipped")
+    event(db, org, name, detail=f"{task}" + (f" v{res['model']['version']}" if res["model"] else "") + f": {res['why']}",
+          simulated=_simulated(db, org, ind))
 
 
 # ── validate ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -361,7 +379,7 @@ def h_deploy(db: Session, org: str, p: dict) -> None:
     if f is None or f.state not in LIVE or case.stage != "deploying":
         return
     agent = _agent(db, org, case.agent_id)
-    pol = autonomy.get(db, org)
+    pol = autonomy.get(db, org, agent.industry)
     if agent.status in ("paused", "suspended"):
         raise jobs.Defer(900, f"agent {agent.status}")
     if agent.status != "active":
@@ -404,10 +422,10 @@ def h_execute(db: Session, org: str, p: dict) -> None:
     act = _action(db, org, p["action"])
     if act is None or act.status not in ("planned", "approved"):
         return                                                    # already done, declined or rolled back: never twice
-    pol = autonomy.get(db, org)
-    if pol.paused:
-        raise jobs.Defer(300, "organization paused")
     agent = _agent(db, org, act.agent_id)
+    pol = autonomy.get(db, org, agent.industry if agent else None)
+    if pol.paused:
+        raise jobs.Defer(300, "organization or workspace paused")
     if agent is None or agent.status in ("paused", "suspended"):
         raise jobs.Defer(600, "agent paused")
     case = _case(db, org, act.case_id)
@@ -651,16 +669,22 @@ def tick(db: Session, org: str) -> None:
         return
     now = m.now()
     jobs.enqueue(db, org, "discover", {}, key=f"discover:{now:%Y%m%d}:{now.hour // DISCOVER_EVERY_H}")
-    pol = autonomy.get(db, org)
-    if pol.mode != "observe":
-        for c in db.scalars(select(m.OpsCase).where(m.OpsCase.org_key == org, m.OpsCase.stage == "investigating", m.OpsCase.waiting == OBSERVE_WAIT)):
-            f = _finding(db, org, c.finding_id)
-            if f is not None and f.state in LIVE and f.agent_template in registry.all_templates():
+    for c in db.scalars(select(m.OpsCase).where(m.OpsCase.org_key == org, m.OpsCase.stage == "investigating", m.OpsCase.waiting == OBSERVE_WAIT)):
+        f = _finding(db, org, c.finding_id)
+        pol = autonomy.get(db, org, f.industry) if f is not None else None
+        if pol is not None and pol.mode != "observe":
+            if f.state in LIVE and f.agent_template in registry.all_templates():
                 c.waiting = ""
                 move(db, c, "developing", detail=f"Policy now {pol.mode}")
                 jobs.enqueue(db, org, "develop", {"case": c.id}, key=f"develop:{c.id}:{_round(c)}")
     for c in db.scalars(select(m.OpsCase).where(m.OpsCase.org_key == org, m.OpsCase.stage == "deploying")):
         jobs.enqueue(db, org, "deploy", {"case": c.id}, key=f"deploy:{c.id}:{_round(c)}")
+    inds = sorted({r for r in db.scalars(select(m.OpsConnector.industry).where(m.OpsConnector.org_key == org)) if r in registry.names()})
+    used = {t for a in db.scalars(select(m.OpsAgent.template_key).where(m.OpsAgent.org_key == org)) for t in [a]}
+    for ds in modeling.all_datasets(inds):
+        if not (set(ds.templates) & used):                        # an agent's own task is trained by its development step
+            ind = next(n for n in inds if ds.task in registry.get(n).datasets())
+            jobs.enqueue(db, org, "model_opportunity", {"industry": ind, "task": ds.task}, key=f"opportunity:{ds.task}:{now:%Y%m%d}:{now.hour // DISCOVER_EVERY_H}")
 
 
 def tick_all() -> int:

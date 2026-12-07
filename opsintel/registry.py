@@ -66,6 +66,10 @@ class DatasetSpec:
     baseline: Callable
     baseline_label: str
     min_rows: int = 200
+    kind: str = "classification"   # classification: build -> (ids, X, y). forecast: build -> {group: [(time, value)]}
+    min_positive: int = 20         # classification: each class needs at least this many examples
+    objective: str = ""            # the operational objective, in a sentence
+    stage: str = ""                # the process stage (Adapter.process_stages) the prediction serves
 
 
 class Adapter:

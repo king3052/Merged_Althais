@@ -58,9 +58,13 @@ NOTES = {
 }
 
 
-def healthcare(plant: bool = True, n: int = 150, seed: int = 7, start: dt.date = dt.date(2026, 6, 1)) -> Dict[str, str]:
+def healthcare(plant: bool = True, n: int = 150, seed: int = 7, start: dt.date = dt.date(2026, 6, 1), history: int = 0) -> Dict[str, str]:
+    """history > 0 adds that many earlier visits (the months before start) with the same planted problems plus two
+    payer behaviours no single rule captures, so the model engine has enough labelled lines to learn from."""
     rnd = random.Random(seed)
     enc, claims, remits = [], [], []
+    if history:
+        _healthcare_history(random.Random(seed + 1), history, start, plant, enc, claims, remits)
     missing_left = 8 if plant else 0
     for i in range(n):
         eid, cid = f"E{1000 + i}", f"C{5000 + i}"
@@ -105,15 +109,56 @@ def healthcare(plant: bool = True, n: int = 150, seed: int = 7, start: dt.date =
     return {"encounters": _csv(enc), "claims": _csv(claims), "remits": _csv(remits)}
 
 
+def _healthcare_history(rnd, k, start, plant, enc, claims, remits) -> None:
+    for i in range(k):
+        eid, cid = f"E{8000 + i}", f"C{8000 + i}"
+        prov = PROVIDERS[rnd.randrange(3)]
+        payer = PAYERS[rnd.randrange(4)]
+        dos = (start - dt.timedelta(days=(k - i) // 3 + 1)).isoformat()
+        weights = [3, 3, 4, 2] if prov.startswith("Dr. B.") else [4, 3, 1, 3]
+        kind = rnd.choices(["cough", "strep", "lac", "htn"], weights)[0]
+        if kind == "cough":
+            lines = [("99213", [])]
+        elif kind == "strep":
+            noqw = payer == "MEDICARE" and prov.startswith("Dr. A.") and rnd.random() < 0.6
+            lines = [("99213", []), ("87880", [] if noqw or payer != "MEDICARE" else ["QW"])]
+        elif kind == "lac":
+            lines = [("99213", [] if plant and prov.startswith("Dr. B.") else ["25"]), ("12002", [])]
+        else:
+            lines = [("99214", [])]
+        enc.append({"encounter_id": eid, "patient_name": f"SYNTHETIC PATIENT H{i:04d}", "dob": "1980-01-01", "mrn": f"SYNH{i:05d}",
+                    "dos": dos, "provider": prov, "payer": payer, "visit_type": kind, "note": NOTES[kind],
+                    "updated_at": f"{dos}T17:00:00", "synthetic": "yes"})
+        claims.append({"claim_id": cid, "encounter_id": eid, "payer": payer, "codes": "|".join(c + ("-" + "-".join(m) if m else "") for c, m in lines),
+                       "charge": f"{sum(CHARGES[c] for c, _ in lines):.2f}", "status": "paid", "submitted_at": dos,
+                       "updated_at": f"{dos}T18:00:00", "synthetic": "yes"})
+        paid_at = (dt.date.fromisoformat(dos) + dt.timedelta(days=21)).isoformat()
+        for j, (code, mods) in enumerate(lines):
+            paid, carc, group = round(RATES[code][payer] * rnd.uniform(0.97, 1.03), 2), "", ""
+            if plant and kind == "lac" and code == "99213" and "25" not in mods:
+                paid, carc, group = 0.0, "97", "CO"
+            elif plant and kind == "htn" and payer == "UNITED" and prov.startswith("Dr. C.") and rnd.random() < 0.92:
+                paid, carc, group = 0.0, "16", "CO"               # one provider's notes miss what this payer requires
+            elif plant and code == "87880" and payer == "MEDICARE" and "QW" not in mods:
+                paid, carc, group = 0.0, "4", "CO"                # CLIA-waived test billed without QW
+            remits.append({"remit_id": f"R{cid}-{j}", "claim_id": cid, "code": code, "modifiers": "-".join(mods), "billed": f"{CHARGES[code]:.2f}",
+                           "paid": f"{paid:.2f}", "carc": carc, "group": group, "paid_at": paid_at, "updated_at": f"{paid_at}T09:00:00",
+                           "synthetic": "yes"})
+
+
 SUPPLIERS = ["Northfield Castings (SYNTHETIC)", "Apex Fasteners (SYNTHETIC)", "Corvid Alloys (SYNTHETIC)"]
 PARTS = {"BRK-2207": SUPPLIERS[0], "FST-1180": SUPPLIERS[1], "HSG-3304": SUPPLIERS[2], "PIN-0412": SUPPLIERS[1], "BRK-2210": SUPPLIERS[0]}
 STATIONS = ["MACH-1", "MACH-2", "HEAT-TREAT-2", "ASSY-1", "NDT-1"]
 DEFECTS = ["POR", "DIM", "SURF", "BURR"]
 
 
-def aerospace(plant: bool = True, n: int = 200, seed: int = 11, start: dt.datetime = dt.datetime(2026, 5, 4, 7, 0)) -> Dict[str, str]:
+def aerospace(plant: bool = True, n: int = 200, seed: int = 11, start: dt.datetime = dt.datetime(2026, 5, 4, 7, 0), history: int = 0) -> Dict[str, str]:
+    """history > 0 adds that many earlier work orders: HEAT-TREAT-2 slowing down over months, and defects that depend on
+    part, station and shift together, so the model engine has a forecasting and a defect-prediction problem to learn."""
     rnd = random.Random(seed)
     wos, insp, ncrs = [], [], []
+    if history:
+        _aerospace_history(random.Random(seed + 1), history, start, plant, wos, insp, ncrs)
     skip_insp = 5 if plant else 0
     por_left = 6 if plant else 0
     for i in range(n):
@@ -146,6 +191,41 @@ def aerospace(plant: bool = True, n: int = 200, seed: int = 11, start: dt.dateti
                          "opened_at": closed.strftime("%Y-%m-%dT%H:%M:%S"), "updated_at": closed.strftime("%Y-%m-%dT%H:%M:%S"), "synthetic": "yes"})
     return {"work_orders": _csv(wos), "inspections": _csv(insp), "nonconformances": _csv(ncrs)}
 
+
+def _aerospace_history(rnd, k, start, plant, wos, insp, ncrs) -> None:
+    ar = {s: 0.0 for s in STATIONS}
+    for i in range(k):
+        wo = f"WO-{20000 + i}"
+        part = rnd.choice(list(PARTS))
+        st = rnd.choice(STATIONS)
+        opened = start - dt.timedelta(hours=6 * (k - i))
+        ar[st] = 0.7 * ar[st] + rnd.gauss(0, 1.2)                # shifts and crews: consecutive orders look alike
+        hours = max(2.0, rnd.uniform(8, 11) + ar[st])
+        if plant and st == "HEAT-TREAT-2":
+            hours *= 1.2 + 1.8 * i / k                            # the furnace slows down over the months
+        closed = opened + dt.timedelta(hours=hours)
+        req = rnd.random() < 0.5
+        wos.append({"wo_id": wo, "part_number": part, "supplier": PARTS[part], "station": st,
+                    "opened_at": opened.strftime("%Y-%m-%dT%H:%M:%S"), "closed_at": closed.strftime("%Y-%m-%dT%H:%M:%S"),
+                    "status": "closed", "requires_inspection": "Y" if req else "N",
+                    "updated_at": closed.strftime("%Y-%m-%dT%H:%M:%S"), "synthetic": "yes"})
+        if req:
+            insp.append({"inspection_id": f"IN-H{i:05d}", "wo_id": wo, "result": "pass", "inspected_at": closed.strftime("%Y-%m-%dT%H:%M:%S"),
+                         "updated_at": closed.strftime("%Y-%m-%dT%H:%M:%S"), "synthetic": "yes"})
+        night = opened.hour < 6 or opened.hour >= 22
+        p = 0.01
+        if plant and part == "BRK-2207":
+            p = 0.55 if (st == "HEAT-TREAT-2" or night) else 0.08   # porosity shows after heat treat, and on the night shift
+        elif plant and part == "HSG-3304" and st == "MACH-2":
+            p = 0.35                                              # one machine holds this housing's tolerance poorly
+        if rnd.random() < p:
+            code = "POR" if part == "BRK-2207" else "DIM" if part == "HSG-3304" and st == "MACH-2" else DEFECTS[rnd.randrange(4)] + str(i)
+            ncrs.append({"ncr_id": f"NCR-H{len(ncrs):04d}", "wo_id": wo, "part_number": part, "supplier": PARTS[part], "defect_code": code,
+                         "disposition": "rework" if rnd.random() < 0.7 else "scrap", "cost": f"{rnd.uniform(400, 3800):.2f}",
+                         "opened_at": closed.strftime("%Y-%m-%dT%H:%M:%S"), "updated_at": closed.strftime("%Y-%m-%dT%H:%M:%S"), "synthetic": "yes"})
+
+
+HISTORY = {"healthcare": 1500, "aerospace": 1200}     # the demo loads this much earlier history as well
 
 CURSORS = {
     "healthcare": {"encounters": "updated_at", "claims": "updated_at", "remits": "updated_at"},

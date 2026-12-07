@@ -14,13 +14,18 @@ What agents say without being asked (sync_proactive, idempotent, timestamped whe
 An agent never says it has done anything, because nothing runs yet: asked what it has done, it says so.
 
 How answers are made
-    No language model. Each question is matched to what it asks (problems, evidence, money, actions, what's needed, who
-    the agent is) and answered from the org's stored findings, their sealed evidence and the adapter's record labels, so
-    every sentence traces to a record. A question it can't match gets the list of questions it can answer, never a guess.
+    With the agents' model on (agent_model.enabled: Vertex under the BAA, AGENT_MODEL=on or the org listed): any question.
+    The model gets a summary of what Althais knows about the org (policy, systems, agents, findings with their arithmetic,
+    actions and outcomes; no record ids, no dates, no evidence rows, no notes), scrubbed by deid and checked again by
+    agent_model.check_payload, plus the recent conversation. It must use only those facts about the org and say when
+    an answer is general knowledge. Every answer records the model and prompt version.
+    Without it (or if the call fails or is refused): each question is matched to what it asks (problems, evidence,
+    money, actions, what's needed, who the agent is) and answered from the stored records directly, never a guess.
 """
 from __future__ import annotations
 
 import datetime as dt
+import os
 import re
 from typing import Dict, List, Optional, Tuple
 
@@ -61,8 +66,9 @@ def roster(db: Session, org: str) -> Dict[str, dict]:
     by: Dict[str, List[m.OpsFinding]] = {}
     for f in live:
         by.setdefault(f.agent_template, []).append(f)
-    out = {DISCOVERY: {"key": DISCOVERY, "name": "Discovery", "industry": "", "state": "engine",
-                       "purpose": "Reads every connected system, finds where time and money are lost, and hands each problem to the agent that would fix it.",
+    out = {DISCOVERY: {"key": DISCOVERY, "name": "Althais", "industry": "", "state": "engine",
+                       "purpose": "The organization's intelligence layer: reads every connected system, finds where time and money are lost, "
+                                  "engineers models and agents to fix it, and measures what changed.",
                        "findings": len(live), "dollars": round(sum(f.impact_dollars for f in live), 2)}}
     developed = {a.template_key: a for a in db.scalars(select(m.OpsAgent).where(m.OpsAgent.org_key == org))}
     for key, t in registry.all_templates().items():
@@ -228,7 +234,7 @@ def _visible(org: str, thread: str, user: str):
 def message_view(r: m.OpsChatMessage) -> dict:
     b = m.unseal(r.body)
     return {"id": r.id, "role": r.role, "kind": r.kind, "text": b.get("text", ""), "refs": b.get("refs", []), "finding": r.finding_id or None,
-            "at": _iso(r.created_at)}
+            "at": _iso(r.created_at), "source": b.get("source"), "model": b.get("model"), "general": b.get("general", False)}
 
 
 def _preview(text: str) -> str:
@@ -249,7 +255,8 @@ def threads(db: Session, org: str, user: str) -> dict:
         out.append({**a, "unread": unread, "last": {"text": _preview(m.unseal(last.body).get("text", "")), "at": _iso(last.created_at), "role": last.role} if last else None})
     out.sort(key=lambda t: (t["key"] != DISCOVERY, t["last"] is None, -(t["dollars"] or 0), t["name"]))
     ranked = sorted([t for t in out if t["key"] != DISCOVERY and t["state"] not in ("available",)], key=lambda t: (-t["dollars"], -t["findings"], -t["unread"]))
-    return {"threads": out, "pinned": [DISCOVERY] + [t["key"] for t in ranked[:2]], "suggestions": SUGGESTIONS}
+    return {"threads": out, "pinned": [DISCOVERY] + [t["key"] for t in ranked[:2]], "suggestions": SUGGESTIONS, "model_on": model_on(db, org),
+            "model_missing": "" if model_on(db, org) else model_missing(db, org)}
 
 
 def history(db: Session, org: str, user: str, thread: str) -> Optional[dict]:
@@ -278,7 +285,7 @@ def history(db: Session, org: str, user: str, thread: str) -> Optional[dict]:
         _mark_read(db, org, user, thread, max(r.id for r in rows))
         db.commit()
     return {"agent": roster(db, org)[thread], "messages": msgs, "findings": {str(k): v for k, v in fs.items()},
-            "actions": {str(k): v for k, v in acts.items()}, "suggestions": SUGGESTIONS}
+            "actions": {str(k): v for k, v in acts.items()}, "suggestions": SUGGESTIONS, "model_on": model_on(db, org)}
 
 
 def _mark_read(db: Session, org: str, user: str, thread: str, top: int) -> None:
@@ -452,7 +459,7 @@ def _a_about(a: dict) -> Tuple[str, List[dict], int]:
     return body + "\n\nYou can ask me:\n" + "\n".join(f"- {s}" for s in SUGGESTIONS), [], 0
 
 
-def answer(db: Session, org: str, thread: str, user: str, q: str) -> Tuple[str, List[dict], int]:
+def answer_records(db: Session, org: str, thread: str, user: str, q: str) -> Tuple[str, List[dict], int]:
     a = roster(db, org)[thread]
     scope = _scope(db, org, thread)
     kind = intent(q)
@@ -472,8 +479,194 @@ def answer(db: Session, org: str, thread: str, user: str, q: str) -> Tuple[str, 
         return _a_needs(db, org, thread, scope)
     if kind == "about":
         return _a_about(a)
-    return ("I can only answer from the records I've analyzed, and I didn't recognise that question. You can ask me:\n" +
+    return ("I can answer that kind of question only with a language model, and " + model_missing(db, org) + " From the records alone, you can ask me:\n" +
             "\n".join(f"- {s}" for s in SUGGESTIONS)), [], 0
+
+
+answer = answer_records          # the records-only path, kept under its old name
+
+
+# ── any question: the agents' model, through agent_model's gateway ─────────────────────────────────────────
+
+MODEL_CLIENT = None              # tests put a fake client here; in the app, agent_model makes the real one
+HISTORY_TURNS = 8
+_DATES = re.compile(r"\b(?:19|20)\d{2}-\d{2}-\d{2}(?:[T ][\d:.]+Z?)?|\b\d{1,2}/\d{1,2}/\d{2,4}\b")
+_LONG_IDS = re.compile(r"\b[A-Z]{1,4}-?\d{6,}\b|\b\d{9,}\b")
+
+
+_NAME = r"[A-Z][a-z'’-]+(?:\s+[A-Z](?:\.|\b))?(?:\s+[A-Z][a-z'’-]+){0,2}"
+_TITLED = re.compile(r"\b(Dr|Mr|Mrs|Ms|Mx|Miss|Prof)(\.?\s+)" + _NAME)
+_CUED = re.compile(r"\b((?i:patient|member|pt|client|customer|mother|father|son|daughter|husband|wife|named|called)[:,]?\s+)"
+                   r"(?!(?:Dr|Mr|Mrs|Ms|Mx|Miss|Prof|\[)\b)" + _NAME)
+
+
+GROQ_CHAT_MODEL = os.environ.get("OPS_CHAT_GROQ_MODEL") or "openai/gpt-oss-120b"
+
+
+class _Named:
+    """A provider client plus the model name agent_model.call should ask it for."""
+    def __init__(self, client, name: str):
+        self.chat, self.model_name = client.chat, name
+
+
+def synthetic_only(db: Session, org: str) -> bool:
+    """Every connected system is demo data made up by opsintel/synthetic.py: nothing real can be in the facts."""
+    cons = db.scalars(select(m.OpsConnector).where(m.OpsConnector.org_key == org)).all()
+    return bool(cons) and all(c.synthetic for c in cons)
+
+
+def model_route(db: Session, org: str) -> Tuple[Optional[object], str]:
+    """(client, why). Chat's model is on by default; OPS_CHAT_MODEL=off turns it off.
+        Vertex (BAA-covered)            any org
+        Groq (no BAA)                   only an org whose every connected system is SYNTHETIC demo data
+        neither                         off: answers come from the records"""
+    if MODEL_CLIENT is not None:
+        return MODEL_CLIENT, "test"
+    if os.environ.get("OPS_CHAT_MODEL", "on").lower() == "off":
+        return None, "OPS_CHAT_MODEL=off"
+    import agent_model
+    import ai_client
+    if ai_client.PROVIDER == "vertex":
+        return _Named(ai_client.make_client(timeout=40), agent_model.model_name()), "vertex"
+    if ai_client.PROVIDER == "groq" and os.environ.get("GROQ_API_KEY") and synthetic_only(db, org):
+        return _Named(ai_client.make_client(timeout=40), GROQ_CHAT_MODEL), "groq-synthetic"
+    return None, "no BAA-covered model for real data (AI_PROVIDER=vertex)"
+
+
+def model_missing(db: Session, org: str) -> str:
+    """Why chat has no model for this org, in a sentence an admin can act on."""
+    import ai_client
+    if os.environ.get("OPS_CHAT_MODEL", "on").lower() == "off":
+        return "an admin has switched it off (OPS_CHAT_MODEL=off)."
+    if ai_client.PROVIDER == "groq" and synthetic_only(db, org):
+        return "none is configured. Your systems are demo data, so adding a Groq key (GROQ_API_KEY) to the server's .env turns it on."
+    return "this organization's records can only go to the BAA-covered service, which isn't set up (AI_PROVIDER=vertex)."
+
+
+def model_on(db: Session, org: str) -> bool:
+    if MODEL_CLIENT is not None:
+        return True
+    if os.environ.get("OPS_CHAT_MODEL", "on").lower() == "off":
+        return False
+    import ai_client
+    return ai_client.PROVIDER == "vertex" or (ai_client.PROVIDER == "groq" and bool(os.environ.get("GROQ_API_KEY")) and synthetic_only(db, org))
+
+
+def _clean(text: str, sc) -> str:
+    """deid finds labelled identifiers ("Patient: …"); free chat also has "my patient Alan Smith" or "Dr. Lee". A name
+    with no cue at all can still get past this, which is why the composer asks people not to type them."""
+    t = _LONG_IDS.sub("[ID]", _DATES.sub("[DATE]", text or ""))
+    t = _TITLED.sub(r"\1\2[NAME]", t)
+    t = _CUED.sub(r"\1[NAME]", t)
+    return sc.scrub(t)
+
+
+def facts(db: Session, org: str, thread: str) -> str:
+    """What the model may know about the org: summaries only. No record ids, dates, evidence rows or notes."""
+    from opsintel import autonomy, engine, modeling
+    a = roster(db, org)[thread]
+    pol = autonomy.get(db, org)
+    out = [f"Autonomy mode: {pol.mode} ({ {'observe': 'investigate only, change nothing', 'supervised': 'develop and deploy agents; changes to connected systems need approval', 'autonomous': 'validated agents act inside the admin-set permissions'}[pol.mode] })."
+           + (" Emergency stop is ON: nothing executes." if pol.paused else "")]
+    cons = db.scalars(select(m.OpsConnector).where(m.OpsConnector.org_key == org)).all()
+    out.append("Connected systems: " + ("; ".join(f"{c.name} ({c.industry}, {c.kind}, read-only" + (", SIMULATED demo data" if c.simulated or c.synthetic else "") + f", health {c.health})" for c in cons) or "none") + ".")
+    agents = {x.template_key: x for x in db.scalars(select(m.OpsAgent).where(m.OpsAgent.org_key == org))}
+    t = registry.all_templates().get(thread)
+    labels = {k: x.label for k, x in registry.all_actions().items()}
+    if t:
+        ag = agents.get(thread)
+        out.append(f"You: {t.name}, status {a['state']}" + (f", version {ag.version}" if ag else "") + f". Purpose: {t.purpose}")
+        out.append("Your permissions: " + ", ".join(t.permissions) + ". Actions you can take: " + "; ".join(
+            f"{x.label} ({'changes a connected system' if x.external else 'inside Althais'}, {x.risk} risk" + (", always needs a person" if x.ceiling == "supervised" else "") + ")"
+            for x in registry.get(t.industry).actions()) + ".")
+        if ag:
+            task = (engine.spec(ag).get("plan") or {}).get("train_task")
+            if task:
+                name, met = modeling.incumbent_metrics(db, org, ag.industry, task)
+                out.append(f"Decision method for {task}: {name}, held-out precision {met.get('precision', 0):.2f}, recall {met.get('recall', 0):.2f}.")
+            else:
+                out.append("Decision method: deterministic rules.")
+    else:
+        out.append("You: Discovery, the engine that reads every connected system and hands each problem to an agent.")
+        out.append("Agents: " + ("; ".join(f"{(registry.all_templates().get(k).name if k in registry.all_templates() else k)} ({x.status}, v{x.version})" for k, x in agents.items()) or "none developed yet") + ".")
+    scope = _scope(db, org, thread, ("open", "accepted", "resolved"))
+    cases = {c.finding_id: c for c in db.scalars(select(m.OpsCase).where(m.OpsCase.org_key == org))}
+    out.append(f"Problems ({len(scope)}):" if scope else "Problems: none found.")
+    for f in scope[:20]:
+        b = m.unseal(f.body)
+        im = b.get("impact", {})
+        c = cases.get(f.id)
+        worth = (f"${f.impact_dollars:,.0f} {'observed in the records' if f.impact_basis == 'observed' else 'estimated'} ({im.get('method', '')})"
+                 if f.impact_dollars else ("no dollar figure: " + "; ".join(im.get("assumptions") or [im.get("method", "")])))
+        out.append(f"- #{f.id} {f.title}. {f.status}, {f.frequency} records, confidence {f.confidence:.0%}, industry {f.industry}. Worth: {worth}. "
+                   f"Cause: {b.get('cause', '')} Intervention: {b.get('intervention', '')} "
+                   + (f"Lifecycle stage: {c.stage}" + (f" ({c.waiting})" if c.waiting else "") + "." if c else "No lifecycle case yet."))
+    if t and thread in agents:
+        acts = db.scalars(select(m.OpsAction).where(m.OpsAction.org_key == org, m.OpsAction.agent_id == agents[thread].id).order_by(m.OpsAction.id.desc()).limit(15)).all()
+        case_finding = {c.id: c.finding_id for c in cases.values()}
+        out.append(f"Your actions ({len(acts)}):" if acts else "Your actions: none yet.")
+        for x in acts:
+            res = m.unseal(x.result, {}) if x.result else {}
+            o = res.get("outcome")
+            out.append(f"- {labels.get(x.action_key, x.action_key)} for problem #{case_finding.get(x.case_id, '?')}: {x.status.replace('_', ' ')}"
+                       + (f", {res.get('applied')} of {res.get('steps')} applied" if res.get("applied") is not None else "")
+                       + (f", verified {o['fixed']} of {o['targeted']} records fixed" if o else "") + (" (SIMULATED system)" if x.simulated else "")
+                       + (f". Reason: {x.reason}" if x.reason and x.status in ("awaiting_approval", "blocked", "declined") else "") + ".")
+    if not t:                                               # the Althais thread also knows models, engineering and workflows
+        out += _platform_facts(db, org)
+    out.append("Verified savings: $0 (savings count only once real payments or cost records show them; fixes in simulated systems and estimates never count).")
+    return "\n".join(out)
+
+
+def _platform_facts(db: Session, org: str) -> List[str]:
+    from opsintel import modeling, platform as pf
+    out = ["Models (task: what is in production; last training run):"]
+    reg = modeling.registry_view(db, org)
+    for t in reg["tasks"]:
+        p, lr = t["production"], t["last_run"]
+        pm = (p or {}).get("metrics", {})
+        prod = (f"{p['architecture']} v{p['version']}, held-out " + (f"F1 {pm.get('f1', 0):.2f} vs rule {pm.get('baseline', {}).get('f1', 0):.2f}"
+                if pm.get("f1") is not None else f"MAE {pm.get('mae', 0):.2f} h vs baseline {pm.get('baseline', {}).get('mae', 0):.2f} h")) if p else "none (the deterministic baseline is used)"
+        out.append(f"- {t['label']}: {prod}; last run: " + (f"{lr['status']}: {lr['why']}" if lr else "never trained"))
+    eng = pf.engineering_sessions(db, org)
+    out.append(f"Engineering sessions: {eng['active']} active, {eng['completed']} deployed or resolved. " + "; ".join(
+        f"{s['title'][:80]} ({s['life_label']}, {s['approach'] or 'rules'})" for s in eng["sessions"][:8] if s["type"] == "solution"))
+    for w in pf.workflows(db, org)["workflows"]:
+        slow = next((x for x in w["steps"] if x.get("bottleneck")), None)
+        out.append(f"Workflow {w['label']}: {w['cases']} cases; steps " + " -> ".join(
+            f"{x['label']} ({x['reached']} cases" + (f", median {x['median_h']:.1f} h" if x["median_h"] is not None else "") + ")" for x in w["steps"])
+                   + (f"; slowest step: {slow['label']}" if slow else ""))
+    imp = pf.impact(db, org)["summary"]
+    out.append(f"Impact: verified savings $0, estimated open opportunity ${imp['estimated_open']:,.0f}, records fixed {imp['error_reduction']['fixed']} of "
+               f"{imp['error_reduction']['targeted']}, operating compute cost ${imp['costs']['total_usd']:.4f}. Labour hours: not measured.")
+    return out
+
+
+def _history(db: Session, org: str, thread: str, user: str, before_id: int) -> str:
+    rows = db.scalars(_visible(org, thread, user).where(m.OpsChatMessage.id < before_id)
+                      .order_by(m.OpsChatMessage.created_at.desc(), m.OpsChatMessage.id.desc()).limit(HISTORY_TURNS)).all()
+    return "\n".join(f"{'Person' if r.role == 'user' else 'You'}: {m.unseal(r.body).get('text', '')[:500]}" for r in reversed(rows)) or "(nothing yet)"
+
+
+def answer_model(db: Session, org: str, thread: str, user: str, q: str, before_id: int) -> dict:
+    """Raises agent_model.ModelOff / UnsafePayload / BadAnswer or a network error; the caller falls back."""
+    import agent_model
+    import deid
+    a = roster(db, org)[thread]
+    fx, hist = facts(db, org, thread), _history(db, org, thread, user, before_id)
+    sc = deid.scrubber(q, hist)
+    fields = {"agent_name": a["name"], "agent_about": a["purpose"], "facts": _clean(fx, sc), "history": _clean(hist, sc), "question": _clean(q, sc)}
+    client, _ = model_route(db, org)
+    if client is None:
+        raise agent_model.ModelOff("Chat's model is off.")
+    out, meta = agent_model.call("ops_chat", fields, agent_model.OpsChatAnswer, client=client, org=org)
+    allowed = {f.id for f in _scope(db, org, thread, ("open", "accepted", "resolved", "dismissed", "superseded"))}
+    used = [i for i in out.findings_used if i in allowed][:4]
+    refs = [{"finding": i} for i in used]
+    if intent(q) == "needs":
+        refs += [{"action": x.id} for x in _my_actions(db, org, thread, ("awaiting_approval",))[:LIST_LIMIT]]
+    return {"text": out.answer.strip()[:6000], "refs": refs, "finding": used[0] if used else 0, "source": "model", "model": meta.model,
+            "prompt_version": meta.prompt_version, "general": not out.about_records, "scrubbed": bool(sc.found)}
 
 
 def ask(db: Session, org: str, thread: str, user: str, q: str) -> Optional[Tuple[dict, dict]]:
@@ -482,9 +675,26 @@ def ask(db: Session, org: str, thread: str, user: str, q: str) -> Optional[Tuple
         return None
     q = q.strip()[:MAX_QUESTION]
     qm = _post(db, org, thread, "user", "question", q, user=user)
-    text, refs, fid = answer(db, org, thread, user, q)
-    am = _post(db, org, thread, "agent", "reply", text, user=user, finding_id=fid, refs=refs)
-    al.audit(db, org, user, "ops_chat_ask", detail=f"thread {thread}: intent {intent(q)}")
+    extra = {"source": "records"}
+    if model_on(db, org):
+        import agent_model
+        try:
+            r = answer_model(db, org, thread, user, q, qm.id)
+            text, refs, fid = r["text"], r["refs"], r["finding"]
+            extra = {"source": "model", "model": r["model"], "prompt_version": r["prompt_version"], "general": r["general"]}
+        except agent_model.UnsafePayload:
+            text, refs, fid = answer_records(db, org, thread, user, q)
+            text = ("I didn't send that to the language model because it looked like it contained a patient identifier. "
+                    "Ask without names, member or claim numbers, or dates. From the records:\n\n" + text)
+        except Exception as e:                      # noqa: BLE001 (model off, bad answer, network): answer from the records
+            text, refs, fid = answer_records(db, org, thread, user, q)
+            extra = {"source": "records", "model_error": type(e).__name__}
+    else:
+        text, refs, fid = answer_records(db, org, thread, user, q)
+    am = _post(db, org, thread, "agent", "reply", text, user=user, finding_id=fid, refs=refs, extra=extra)
+    al.audit(db, org, user, "ops_chat_ask", detail=f"thread {thread}: intent {intent(q)}; answered by {extra.get('model') or 'records'}"
+             + (f" ({extra['prompt_version']})" if extra.get("prompt_version") else "") + (f"; model failed: {extra['model_error']}" if extra.get("model_error") else ""),
+             model=extra.get("model", ""), version=extra.get("prompt_version", ""))
     _mark_read(db, org, user, thread, am.id)
     db.commit()
     return message_view(qm), message_view(am)

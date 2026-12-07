@@ -5,6 +5,8 @@ import hmac
 import json
 
 import pytest
+
+from opsintel import synthetic
 from sqlalchemy import select
 
 
@@ -38,12 +40,13 @@ def test_healthcare_workflow_end_to_end(clinic):
     assert r.json()["connector"]["synthetic"] and r.json()["connector"]["access"] == "read" and r.json()["run"]["created"] > 0
 
     g = biller.get("/api/ops/graph").json()["industries"]["healthcare"]
-    assert g["entities"]["encounter"] == 150 and g["entities"]["claim"] == 150
-    assert {"src": "encounter", "rtype": "billed_as", "dst": "claim", "count": 150} in g["relations"]
-    assert g["events"]["remit_line"] > 150
+    n = 150 + synthetic.HISTORY["healthcare"]                       # the demo carries months of history for the model engine
+    assert g["entities"]["encounter"] == n and g["entities"]["claim"] == n
+    assert {"src": "encounter", "rtype": "billed_as", "dst": "claim", "count": n} in g["relations"]
+    assert g["events"]["remit_line"] > n
 
     s = biller.post("/api/ops/discover").json()
-    assert s["industries"] == {"healthcare": 4} and not s["errors"]
+    assert s["industries"] == {"healthcare": 5} and not s["errors"]
 
     fs = biller.get("/api/ops/findings").json()["findings"]
     rules = [f["rule"] for f in fs]
@@ -59,7 +62,7 @@ def test_healthcare_workflow_end_to_end(clinic):
 
     assert biller.post(f"/api/ops/findings/{miss['id']}/accept").json()["finding"]["state"] == "accepted"
     ov = biller.get("/api/ops/overview").json()
-    assert ov["findings"]["open"] == 4 and ov["impact"]["estimated"] > 0
+    assert ov["findings"]["open"] == 5 and ov["impact"]["estimated"] > 0
     assert ov["impact"]["verified_savings"] == 0 and ov["agents"]["active"] == 0      # nothing is claimed as saved
 
 
@@ -67,7 +70,7 @@ def test_aerospace_adds_without_core_changes(clinic):
     admin, biller, *_ = clinic
     assert admin.post("/api/ops/demo/aerospace").status_code == 200
     s = biller.post("/api/ops/discover").json()
-    assert s["industries"] == {"aerospace": 3, "healthcare": 4}
+    assert s["industries"] == {"aerospace": 4, "healthcare": 5}
 
 
 def test_roles(clinic):
@@ -117,6 +120,9 @@ def test_page_in_the_app(clinic):
     _, biller, viewer, _ = clinic
     r = biller.get("/ops")
     assert r.status_code == 200 and "Intelligence" in r.text and "/static/ops/workforce.js" in r.text and "Run discovery" not in r.text   # discovery runs continuously
+    for page in ("Command Center", "Engineering", "Models", "AI Workforce", "Governance", "Ask Althais"):
+        assert page in r.text
+    assert "/static/ops/platform.js" in r.text and biller.get("/static/ops/platform.js").status_code == 200
     assert viewer.get("/ops").status_code == 403
     v4 = biller.get("/v4/intelligence", follow_redirects=False)
     assert v4.status_code == 200 and '"intelligence"' in v4.text            # in this person's allowed pages
@@ -153,7 +159,8 @@ def test_chat_agents_speak_from_the_records(clinic):
     acts = _ndjson(biller.post("/api/ops/chat/claim_precheck", json={"text": "What actions have you taken?"}))[-1]["message"]["text"]
     assert "haven't changed anything" in acts
     unknown = _ndjson(biller.post("/api/ops/chat/claim_precheck", json={"text": "What's the weather?"}))[-1]["message"]["text"]
-    assert "didn't recognise" in unknown
+    assert "only with a language model" in unknown and "What problems" in unknown   # model off: says so, never guesses
+    assert lines[-1]["message"]["source"] == "records"
 
     # a question and its answer are the asker's; another org sees nothing; viewers can't use chat
     assert not any(x["role"] == "user" for x in admin.get("/api/ops/chat/claim_precheck").json()["messages"])
@@ -173,6 +180,156 @@ def test_chat_posts_decisions(clinic):
     n = len(msgs)
     assert len(biller.get("/api/ops/chat/claim_precheck").json()["messages"]) == n
     biller.post(f"/api/ops/findings/{fid}/reopen")
+
+
+class _FakeModel:
+    """Stands in for the Vertex client: records every prompt and answers with whatever JSON it's given."""
+    model_name = "fake-vertex"
+
+    def __init__(self, reply=None, fail=None):
+        self.prompts, self.reply, self.fail = [], reply, fail
+        self.chat = self
+        self.completions = self
+
+    def create(self, model, messages, **kw):
+        self.prompts.append(messages[-1]["content"])
+        if self.fail:
+            raise self.fail
+        from types import SimpleNamespace as NS
+        return NS(choices=[NS(message=NS(content=json.dumps(self.reply)))])
+
+
+def test_chat_answers_anything_through_the_gateway(clinic, monkeypatch):
+    import re
+    from opsintel import chat
+    admin, biller, viewer, other = clinic
+    fid = next(x["finding"] for x in biller.get("/api/ops/chat/claim_precheck").json()["messages"] if x["finding"])
+    fake = _FakeModel({"answer": f"Prior authorization is a payer's approval before a service. Problem #{fid} is in your records.",
+                       "findings_used": [fid, 999999], "about_records": False})
+    monkeypatch.setattr(chat, "MODEL_CLIENT", fake)
+    q = "Explain prior authorization to me. My patient Dr. Alan Smith, MRN AB1234567, came in on 2026-03-04."
+    done = _ndjson(biller.post("/api/ops/chat/claim_precheck", json={"text": q}))[-1]["message"]
+    assert done["source"] == "model" and done["model"] == "fake-vertex" and done["general"] is True
+    assert "Prior authorization" in done["text"]
+    assert [r["finding"] for r in done["refs"] if "finding" in r] == [fid]             # ids the model made up are dropped
+    sent = fake.prompts[-1]
+    assert "Smith" not in sent and "AB1234567" not in sent and not re.search(r"20\d\d-\d\d-\d\d", sent)
+    assert f"#{fid}" in sent and "Verified savings: $0" in sent and "Autonomy mode" in sent   # the facts it may use
+    assert "Explain prior authorization" in sent
+
+    # the conversation so far goes along, so follow-ups work
+    fake.reply = {"answer": "As I said above.", "findings_used": [], "about_records": True}
+    done = _ndjson(biller.post("/api/ops/chat/claim_precheck", json={"text": "Can you say that more simply?"}))[-1]["message"]
+    assert "payer's approval" in fake.prompts[-1] and done["general"] is False
+
+    # a failing model falls back to the records, and the asker still gets an answer
+    monkeypatch.setattr(chat, "MODEL_CLIENT", _FakeModel(fail=TimeoutError("slow")))
+    done = _ndjson(biller.post("/api/ops/chat/claim_precheck", json={"text": "What problems have you discovered?"}))[-1]["message"]
+    assert done["source"] == "records" and f"#{fid}" in done["text"]
+
+    # Discovery can be asked anything too
+    monkeypatch.setattr(chat, "MODEL_CLIENT", _FakeModel({"answer": "Six agents.", "findings_used": [], "about_records": True}))
+    done = _ndjson(biller.post("/api/ops/chat/discovery", json={"text": "How many agents are there and what's the biggest risk?"}))[-1]["message"]
+    assert done["source"] == "model" and done["text"] == "Six agents."
+
+
+def test_chat_model_is_on_by_default_but_never_sends_real_data_off_baa(monkeypatch):
+    import auth
+    import ai_client
+    from opsintel import chat
+    from opsintel import models as m
+    monkeypatch.delenv("OPS_CHAT_MODEL", raising=False)
+    monkeypatch.setattr(chat, "MODEL_CLIENT", None)
+    with auth.SessionLocal() as db:
+        org = db.scalar(select(m.OpsConnector.org_key).where(m.OpsConnector.synthetic == 0))
+        assert not chat.synthetic_only(db, org)                                    # this org also has a real connector
+        monkeypatch.setattr(ai_client, "PROVIDER", "groq")
+        assert not chat.model_on(db, org)                                          # so no Groq for it
+        monkeypatch.setattr(chat, "synthetic_only", lambda db, org: True)
+        assert chat.model_on(db, org)                                              # demo data only: Groq is fine
+        client, why = chat.model_route(db, org)
+        assert why == "groq-synthetic" and client.model_name == chat.GROQ_CHAT_MODEL
+        monkeypatch.setattr(chat, "synthetic_only", lambda db, org: False)        # real data, no BAA: off
+        assert not chat.model_on(db, org) and chat.model_route(db, org)[0] is None
+        monkeypatch.setattr(ai_client, "PROVIDER", "vertex")
+        assert chat.model_on(db, org)                                              # BAA-covered: on for any org
+        monkeypatch.setenv("OPS_CHAT_MODEL", "off")
+        assert not chat.model_on(db, org) and chat.model_route(db, org)[0] is None
+
+
+def test_platform_pages_over_http(clinic):
+    import base64
+    import io
+    import openpyxl
+    admin, biller, viewer, other = clinic
+    ws = {w["key"]: w for w in biller.get("/api/ops/workspaces").json()["workspaces"]}
+    assert ws["healthcare"]["connected"] and ws["aerospace"]["connected"]
+
+    cc = biller.get("/api/ops/command?ws=healthcare").json()
+    assert cc["industries"] == ["healthcare"] and cc["synthetic"] and cc["impact"]["verified_savings"] == 0
+    cols = {c["key"]: c for c in cc["map"]["columns"]}
+    assert cols["system"]["nodes"] and cols["process"]["nodes"] and all(n["industry"] == "healthcare" for n in cols["discovery"]["nodes"])
+
+    d = biller.get("/api/ops/discovery?ws=aerospace").json()
+    assert d["cases"] and all(c["finding"]["industry"] == "aerospace" for c in d["cases"])
+    pr = [c["rank"]["priority"] for c in d["cases"]]
+    assert pr == sorted(pr, reverse=True)                                   # ranked by expected value x feasibility x risk
+    inv = biller.get(f"/api/ops/investigation/{d['cases'][0]['id']}").json()
+    assert inv["hypotheses"] and "trend" in inv and inv["evidence"]
+
+    eng = biller.get("/api/ops/engineering?ws=healthcare").json()
+    sol = [s for s in eng["sessions"] if s["type"] == "solution"]
+    if sol:
+        es = biller.get(f"/api/ops/engineering/{sol[0]['id']}").json()
+        assert es["implementation"] and "def " in es["implementation"][0]["code"]     # the actual rule code, not a description
+        assert [a["option"] for a in es["architecture"]["alternatives"]] == ["Deterministic rules", "Specialized model", "Language model"]
+
+    # model engineering: admins train, the run is recorded, every candidate is an executable artifact
+    assert biller.post("/api/ops/models/train", json={"industry": "healthcare", "task": "claim_line_denial"}).status_code == 403
+    tr = admin.post("/api/ops/models/train", json={"industry": "healthcare", "task": "claim_line_denial"}).json()
+    assert tr["run"]["status"] == "done" and tr["trained"]
+    mid = tr["model"]["id"]
+    md = biller.get(f"/api/ops/models/{mid}").json()
+    assert md["run"]["id"] == tr["run"]["id"] and md["drift"]["available"] and md["versions"]
+    p = biller.post(f"/api/ops/models/{mid}/predict", json={"features": {"payer": "UNITED", "code": "99214", "is_em": 1}}).json()
+    assert 0 <= p["probability"] <= 1
+    assert other.get(f"/api/ops/models/{mid}").status_code == 404                  # another organization can't see it
+    reg = biller.get("/api/ops/models?ws=aerospace").json()
+    assert {t["task"] for t in reg["tasks"]} == {"wo_defect", "station_cycle_time"} and all(x["industry"] == "aerospace" for x in reg["models"])
+    assert biller.get(f"/api/ops/runs/{tr['run']['id']}").json()["models"]
+
+    wf = biller.get("/api/ops/workflows?ws=healthcare").json()["workflows"][0]
+    assert [s["key"] for s in wf["steps"]][:2] == ["visit", "claim"] and any(s["bottleneck"] for s in wf["steps"])
+
+    im = biller.get("/api/ops/attribution").json()
+    assert im["summary"]["verified_savings"] == 0 and im["summary"]["labor_hours_saved"] is None
+
+    ig = biller.get("/api/ops/integrations").json()
+    status = {c["key"]: c["status"] for c in ig["catalog"]}
+    assert status["csv"] == status["postgres"] == status["excel"] == "available" and status["mysql"] == status["fhir"] == "planned"
+    assert all(c["schema"] for c in ig["connectors"] if c["kind"] == "csv")
+
+    wb = openpyxl.Workbook()
+    sh = wb.active
+    sh.title = "Work Orders"
+    sh.append(["wo_id", "part_number", "station", "opened_at", "closed_at", "updated_at"])
+    sh.append(["WO-1", "P-1", "MACH-1", "2026-01-01T07:00:00", "2026-01-01T09:00:00", "2026-01-01T09:00:00"])
+    buf = io.BytesIO()
+    wb.save(buf)
+    r = admin.post("/api/ops/connectors", json={"kind": "excel", "industry": "aerospace", "name": "Shop export",
+                                               "config": {"workbook_b64": base64.b64encode(buf.getvalue()).decode()}})
+    assert r.status_code == 200 and r.json()["connector"]["kind"] == "csv"
+    assert admin.post("/api/ops/connectors", json={"kind": "excel", "industry": "aerospace", "config": {"workbook_b64": "bm90IGEgZmlsZQ=="}}).status_code == 400
+
+    # governance: a workspace can run in its own mode; agents and non-admins can't change it
+    assert biller.put("/api/ops/policy", json={"workspace": "aerospace", "mode": "observe"}).status_code == 403
+    g = admin.put("/api/ops/policy", json={"workspace": "aerospace", "mode": "observe"}).json()
+    assert g["workspaces"]["aerospace"]["effective_mode"] == "observe"
+    gv = biller.get("/api/ops/governance?ws=aerospace").json()
+    assert gv["policy"]["effective"]["mode"] == "observe" and all(a["industry"] == "aerospace" for a in gv["policy"]["actions"])
+    assert any(x["action"] == "ops_policy" for x in gv["audit"])
+    admin.put("/api/ops/policy", json={"workspace": "aerospace", "mode": "inherit"})
+    assert viewer.get("/api/ops/command").status_code == 403
 
 
 def test_autonomous_lifecycle_over_http(clinic):

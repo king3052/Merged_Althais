@@ -92,7 +92,7 @@
 
   // ── AI workforce ─────────────────────────────────────────────────────────────────────────────────────
   async function agents() {
-    var r = await j('/api/ops/workforce');
+    var r = await j('/api/ops/workforce?ws=' + encodeURIComponent(window.WS || ''));
     var cnt = {};
     r.agents.forEach(function (a) { cnt[a.status] = (cnt[a.status] || 0) + 1; });
     var lanes = ['active', 'improving', 'developing', 'validating', 'paused', 'suspended'].map(function (s) {
@@ -101,7 +101,9 @@
     var cards = r.agents.map(function (a) {
       var s = a.stats;
       return '<div class=agent><h3>' + e(a.name) + ' <span class="small muted">v' + a.version + '</span>' + agentPill(a.status) + '<span class="pill gray">' + e(a.industry) + '</span>' + syn(s.simulated) + '</h3>' +
-        '<div class=muted style="margin-top:4px">' + e(a.purpose) + '</div>' + (a.status_reason ? '<div class=wf-wait style="margin:10px 0 0">' + e(a.status_reason) + '</div>' : '') +
+        '<div class=muted style="margin-top:4px">' + e(a.purpose) + '</div>' +
+        '<div class="small wf-meta">' + (a.process && a.process.length ? '<span>Process: <b>' + e(a.process.join(', ')) + '</b></span>' : '') + '<span>Systems: ' + e((a.systems || []).join(', ') || '—') + '</span><span>Tools: ' + e((a.tools || []).join(', ') || '—') + '</span>' +
+        '<span>Error rate ' + (s.error_rate == null ? '—' : Math.round(s.error_rate * 100) + '%') + '</span><span>Escalation rate ' + (s.escalation_rate == null ? '—' : Math.round(s.escalation_rate * 100) + '%') + '</span><span>Financial contribution: <b>$0 verified</b>' + (s.resolved_value_estimated ? ' · ' + money(s.resolved_value_estimated) + ' estimated' : '') + '</span></div>' + (a.status_reason ? '<div class=wf-wait style="margin:10px 0 0">' + e(a.status_reason) + '</div>' : '') +
         '<div class=wf-stats><div><b>' + s.actions_done + '</b>actions done</div><div><b>' + s.verified_ok + '</b>verified fixes</div><div><b>' + s.failed + '</b>failed</div>' +
         '<div><b>' + s.corrections + '</b>corrections</div><div><b>' + s.awaiting + '</b>awaiting approval</div><div><b>' + s.resolved + '/' + s.cases + '</b>cases resolved</div>' +
         '<div><b>' + (a.model ? 'Model v' + a.model.version : 'Rules') + '</b>' + (a.model ? 'F1 ' + a.model.metrics.f1.toFixed(2) : a.approach === 'ml' ? 'model candidate rejected' : 'deterministic') + '</div></div>' +
@@ -112,7 +114,7 @@
     }).join('');
     var empty = r.mode === 'observe' ? 'No agents yet: the organization is in Observe mode, so Althais investigates problems but doesn’t develop agents. An admin can change this in Configure Permissions.'
       : 'No agents yet. Althais develops one when it finds a problem an agent can fix.';
-    return header('AI Workforce', 'Agents Althais developed for your organization, what they do, and how they’re performing.', '<a class=btn href="#permissions">' + ico('sliders', 17) + 'Configure Permissions</a>') +
+    return header('AI Workforce', 'Agents Althais developed for your organization, what they do, and how they’re performing.', '<a class=btn href="#governance">' + ico('sliders', 17) + 'Governance</a>') +
       engineStrip(r.engine) + '<div class=lanes>' + lanes + '</div>' + (cards || '<div class=empty>' + empty + '</div>');
   }
 

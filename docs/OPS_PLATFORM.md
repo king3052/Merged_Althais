@@ -182,9 +182,33 @@ agent that would fix each one.
   - someone accepting or dismissing an agent's finding
 
   Agents never say they completed a task, because none can run yet.
-- **Answers do not use a language model.** Each question is matched to what it asks (problems, evidence, money,
-  actions, needs, or "who are you"). The answer is then built from stored findings, their sealed evidence and the
-  adapter's record labels. A question it can't match gets the list of questions it can answer.
+- **Ask anything (the model is on by default; `OPS_CHAT_MODEL=off` turns it off).** `chat.model_route` picks the model:
+  - `AI_PROVIDER=vertex` (BAA-covered): any org.
+  - Groq (no BAA, needs `GROQ_API_KEY`): only an org whose every connected system is SYNTHETIC demo data. Model
+    `OPS_CHAT_GROQ_MODEL`, default `openai/gpt-oss-120b`.
+  - Otherwise there is no model, and Chat says exactly what is missing.
+
+  Questions go through `agent_model.call("ops_chat", …)`. Prompt `ops-chat-v1` gets:
+  - a fact sheet from `chat.facts()`: autonomy mode, connected systems, the agent's permissions, actions and decision
+    method, up to 20 findings with their arithmetic and lifecycle stage, its actions and outcomes, and verified savings
+    ($0). No record ids, dates, evidence rows or notes are included.
+  - the last 8 messages of the conversation, so follow-up questions work.
+  - the question.
+
+  Every field is cleaned before it is sent: dates and long numbers are replaced, names after a title ("Dr. …") or a
+  cue ("my patient …") are replaced, and deid runs over all of it. `check_payload` then refuses anything that still
+  looks like an identifier.
+
+  The model must use only the facts for anything about the org, and must flag general knowledge (`about_records:
+  false`). Chat shows a caption under each answer: "Answered from your records", "General knowledge, not from your
+  records" or "From your records". Finding ids the model cites are kept only if they exist in the thread's scope. The
+  model name and prompt version are stored with the answer and written to the audit.
+- **Without the model** (or if the call fails or is refused), each question is matched to what it asks (problems,
+  evidence, money, actions, needs, "who are you"). It is answered from stored findings, their sealed evidence and the
+  adapter's record labels. Anything else gets a note that free-form questions need the model, plus the questions it
+  can answer.
+- **Limit:** a name typed with no cue (just "Alan Smith was denied") can get past the cleaning. The composer asks
+  people to leave patient names and numbers out.
 - **Streaming:** the answer is worked out and stored first, then sent as NDJSON (`question`, `delta`…, `done`).
 - **Storage and access:**
   - `ops_chat_messages`: sealed bodies, RLS. A person's questions and the answers to them are visible only to that
@@ -265,3 +289,93 @@ API: `GET /api/ops/overview`, `GET/POST /api/ops/connectors`, `POST /api/ops/con
 `GET /api/ops/agents`, `POST /api/ops/demo/{industry}`. Lifecycle: `GET /api/ops/feed`, `GET /api/ops/cases/{id}`,
 `GET /api/ops/workforce[/{id}]`, `POST /api/ops/workforce/{id}/{pause|resume}`, `POST /api/ops/actions/{id}/{approve|decline|rollback}`,
 `POST /api/ops/findings/{id}/incorrect`, `GET/PUT /api/ops/policy`, `GET /api/ops/models`, `POST /api/ops/engine/run`.
+
+## 9. The platform: Connect → Understand → Discover → Investigate → Engineer → Train → Validate → Deploy → Execute → Measure → Learn
+
+### Audit before the rebuild
+
+| Area | Found | Done |
+|---|---|---|
+| Intelligence graph | `W is not a function` on load: the minimap's local `W`/`H` constants shadowed the node-size helpers in `graph.js` | Renamed; every view mounts without errors |
+| Navigation | 8 flat pages; Overview was a set of stat cards; Workflows was a Kanban of lifecycle stages | 11 pages in 5 sections plus a workspace switcher; Engineering owns engineering progress, Workflows shows the business process |
+| Models | One trainer (logistic regression), selection by a single split, no data-quality checks, no inference, no drift; the demo had too few labelled rows to train honestly | `ml.py` + rebuilt `modeling.py` (below) |
+| Workspaces | One policy per organization; pages mixed industries | Per-industry workspaces: every page and API takes `?ws=`; each workspace can set its own mode and emergency stop |
+| Integrations | CSV form only | Catalog with supported vs planned connectors, schema and field-mapping view, sync history, Excel import |
+| Discovery | A finding that grew (more records) stayed live beside its replacement once accepted | Discovery supersedes an accepted finding when a newer one for the same rule covers half or more of its records |
+
+### Pages (`opsintel/page.py` shell, `static/ops/platform.js`, read models in `opsintel/platform.py`)
+
+- **Command Center:** operational health, opportunity, verified impact, engineering sessions, models, agents, things that need a person, a live feed from the lifecycle log, and a relationship map (systems → processes → discoveries → models and rules → agents) built from stored rows. Solid lines are verified; dashed lines are inferred or recommended.
+- **Discovery:** problems ranked by priority, computed as expected value × feasibility × risk factor. Every factor is shown. Lifecycle: Discovered → Investigating → Engineering → Validating → Deploying → Monitoring → Resolved. The investigation workspace shows:
+  - root-cause hypotheses, marked verified, hypothesis or correlation
+  - weekly trend of affected records
+  - entity concentration
+  - source records
+  - intervention, prioritization and the investigation log
+- **Engineering:** one session per case, plus one per model-engineering run. Ten steps, from problem through architecture (the alternatives with the one selected), implementation, training, tests, sandbox, policy and rollback. Implementation shows the actual detection-rule and action source code and the change set generated for this problem. The execution timeline comes from lifecycle events and background jobs.
+- **Models:** a card per prediction task, the registry, and a workspace per model:
+  - held-out metrics against the baseline
+  - every candidate in its run
+  - permutation feature importance and a reliability table
+  - drift (PSI), versions, and a live "Try it" form that calls the inference endpoint
+- **AI Workforce:** agents with their process, systems, tools, error rate, escalation rate and contribution (verified $0, estimated shown apart).
+- **Intelligence:** the existing graph workspace, scoped to the workspace.
+- **Workflows:** the business process reconstructed from record timestamps. Each step shows its department, cases, share of cases, median and p90 cycle time, issues, the bottleneck and decision points, with the exception path drawn separately. "With Althais interventions" overlays agents and models on the steps where they act. Measured changes say plainly when nothing can be measured yet.
+- **Impact:** verified savings, revenue recovered, estimated opportunity, error reduction, operating cost (CPU time at the Cloud Run price) and net ROI. Also: weekly history, intervention-level attribution (none, observed in a SIMULATED system, attributed, or pending) and department breakdown. Labour hours are reported as not measured, because no time-tracking data is connected.
+- **Integrations:** connected systems with schema, mapped/unmapped columns, cursor and sync history; catalog.
+- **Governance:** per-workspace mode (or inherit), organization- and workspace-level emergency stop, action permissions with risk class and limits, model deployment requirements, roles and the audit log.
+- **Ask Althais:** the chat. Its main thread ("Althais") also gets facts about models, engineering sessions, workflows and impact.
+
+### Model engineering (`opsintel/ml.py`, `opsintel/modeling.py`)
+
+- **Learners** (pure Python: no ML runtime is installed):
+  - logistic regression
+  - gradient-boosted trees (depth 2, log-loss)
+  - a neural network (one hidden layer of 16 units)
+  - Holt exponential smoothing for forecasts
+  - robust-z anomaly detection
+- **A run** (`ops_training_runs`) records each step:
+  - dataset quality report: rows, positives, duplicates, missing values; too little data ends the run as `insufficient_data`
+  - deterministic split: 20% test, the rest for development
+  - each candidate scored by 4-fold cross-validation, threshold tuned on the out-of-fold scores, then refit
+  - selection on the cross-validated score
+  - one evaluation on the test set: precision, recall, F1, AUC, Brier, ECE, latency, cost, permutation importance
+- **The gate:** a candidate is promoted only if, on 30+ held-out records:
+  - it beats the incumbent or rule by 0.02 F1
+  - it loses no more than 0.02 precision
+  - it reaches precision 0.5 and F1 0.3
+
+  Forecasts must cut MAE by 5%.
+- **Registry:** every candidate is an `ops_models` row with sealed parameters (the artifact) and a training profile for drift.
+- **Inference:** `POST /api/ops/models/{id}/predict`.
+- **Scheduling:**
+  - An agent's own task trains during its development step.
+  - Every other dataset is a *model opportunity*: the engine trains it when the data has grown.
+  - Admins can also press Train now.
+
+### Demonstrations (SYNTHETIC data, labelled everywhere)
+
+The demo loader adds history, `synthetic.HISTORY`: earlier visits and work orders with the same planted problems, plus patterns a single rule misses.
+
+| Task | Result on the demo | Why |
+|---|---|---|
+| Healthcare: will this claim line be denied? | Promoted (≈ F1 0.99 vs 0.88–0.90 for the modifier-25 rule) | The model also learns the payer- and provider-specific denials (UNITED/99214, Medicare 87880 without QW) |
+| Aerospace: will this work order raise an NCR? | Not promoted: precision under the 0.5 floor | Defects are noisy (at most 55% even in the worst part/station/shift); the run says more history or features are needed |
+| Aerospace: cycle time per station | Promoted (MAE ≈ 2.8 h vs 3.9 h for the station average) | HEAT-TREAT-2 slows down over the history; smoothing follows it, the average can't |
+
+### Needs credentials, infrastructure or data
+
+- **Free-form Ask Althais:**
+  - On real data, it needs `AI_PROVIDER=vertex` (BAA).
+  - On synthetic-only workspaces, it needs `GROQ_API_KEY`.
+- **Fine-tuning an open-weight language model:** a GPU training backend (`OPS_FINETUNE_BACKEND`). It is listed as unavailable and never selected.
+- **Connectors:**
+  - MySQL needs the `pymysql` driver.
+  - SQL Server needs `pyodbc` with an ODBC driver.
+  - FHIR R4 needs an Encounter/Claim/ExplanationOfBenefit mapping.
+  - EMR, ERP, MES and QMS need vendor APIs.
+
+  All are shown as planned.
+- **Writing back to real systems:** only the sandbox channel to SIMULATED connectors exists. Real write integrations need per-system connectors and credentials.
+- **Realized savings:** they need payment or cost records after an intervention.
+- **Labour hours:** they need time-tracking data.

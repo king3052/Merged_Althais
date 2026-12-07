@@ -20,7 +20,7 @@ from collections import defaultdict
 from typing import Dict, List, Tuple
 
 from opsintel.graph import GraphView
-from opsintel.registry import ActionType, Adapter, Stage
+from opsintel.registry import ActionType, Adapter, DatasetSpec, Stage
 from opsintel.types import AgentTemplate, Finding, ImpactEstimate, Record
 
 MIN_RECURRING = 3
@@ -125,6 +125,8 @@ class Aerospace(Adapter):
     finding_stage = {"recurring_supplier_defect": "nonconformance", "closed_without_inspection": "inspected",
                      "station_cycle_time_outlier": "completed"}
 
+    departments = {"opened": "Production planning", "completed": "Manufacturing", "inspected": "Quality", "nonconformance": "Quality"}
+
     def process_stages(self) -> List[Stage]:
         return [Stage("opened", "Work order opened", None, lambda g, wo, w: w.get("opened_at", ""), "The order was released to the shop"),
                 Stage("completed", "Work completed", "opened", lambda g, wo, w: w.get("closed_at", ""), "The order was closed"),
@@ -152,6 +154,9 @@ class Aerospace(Adapter):
 
     def actions(self) -> List[ActionType]:
         return ACTIONS
+
+    def datasets(self) -> Dict[str, DatasetSpec]:
+        return {d.task: d for d in DATASETS}
 
 
 def _inspected_at(g, wo, w):
@@ -325,3 +330,48 @@ TEMPLATES = [
 ]
 
 ADAPTER = Aerospace()
+
+
+# ── datasets for the model engine ───────────────────────────────────────────────────────────────────────────
+
+def _shift(ts: str) -> str:
+    t = _t(ts)
+    return "" if not t else ("day" if 6 <= t.hour < 14 else "swing" if 14 <= t.hour < 22 else "night")
+
+
+def defect_rows(g: GraphView):
+    """One row per work order: will it raise a nonconformance? Features known when the order opens."""
+    ids, X, y = [], [], []
+    for wo, w in sorted(g.entities("work_order")):
+        ids.append(wo)
+        part = w.get("part", "")
+        sup = g.related("part", part, "supplied_by") if part else []
+        st, sh = w.get("station", ""), _shift(w.get("opened_at", ""))
+        X.append({"part": part, "supplier": sup[0][0] if sup else "", "station": st, "requires_inspection": w.get("requires_inspection", ""),
+                  "shift": sh, "part_station": f"{part}|{st}", "part_shift": f"{part}|{sh}"})     # crosses: defects depend on both
+        y.append(int(bool(g.related("work_order", wo, "raised_on", direction="in"))))
+    return ids, X, y
+
+
+def _prior_ncr(x: dict) -> bool:
+    return x.get("part") == "BRK-2207"
+
+
+def cycle_series(g: GraphView):
+    """Hours per closed work order, per station, in the order the work was opened."""
+    out: Dict[str, List[Tuple[str, float]]] = defaultdict(list)
+    for wo, w in g.entities("work_order"):
+        a, b = _t(w.get("opened_at")), _t(w.get("closed_at"))
+        if a and b and b > a and w.get("station"):
+            out[w["station"]].append((w["opened_at"], round((b - a).total_seconds() / 3600, 3)))
+    return {k: sorted(v) for k, v in out.items()}
+
+
+DATASETS = [
+    DatasetSpec("wo_defect", "Will this work order raise a nonconformance?", (), defect_rows, baseline=_prior_ncr,
+                baseline_label="Rule: orders for the part with recurring defects (BRK-2207) are flagged", min_rows=150, min_positive=20,
+                objective="Predict which work orders will raise a nonconformance, so inspection is focused where defects happen.", stage="inspected"),
+    DatasetSpec("station_cycle_time", "How long will the next order take at each station?", (), cycle_series, baseline=None,
+                baseline_label="Baseline: each station's average cycle time so far", min_rows=60, kind="forecast",
+                objective="Forecast cycle time per station so bottlenecks show before orders back up.", stage="completed"),
+]

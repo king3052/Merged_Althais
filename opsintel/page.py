@@ -1,6 +1,7 @@
 """The /ops app: Althais Operational Intelligence, its own product with its own shell (sidebar + views).
 
-Views: Overview, Discovery, Agents, Workflows, Intelligence (the knowledge graph), Integrations, Impact. Everything shown
+Pages: Command Center, Discovery, Ask Althais, Engineering, Models, AI Workforce, Intelligence, Workflows, Impact,
+Integrations, Governance, scoped to a workspace (one per connected industry). Everything shown
 comes from /api/ops/...; all text is escaped before it goes in the page. States are shown as they are: an agent that
 hasn't been approved and run is "Proposed", never "Active" or "Executing"; an estimate is never shown as savings.
 """
@@ -10,8 +11,8 @@ PAGE = r"""<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=vie
 <link rel=preconnect href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel=stylesheet>
 <script>try{var t=localStorage.getItem('althais-ops-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <style>
-:root{--bg:#f4f3f0;--panel:#fff;--card:#fbfaf8;--line:#e7e5e0;--line2:#efede9;--ink:#1b1b1a;--ink2:#4f4c47;--muted:#8a867f;--hover:#ebe9e4;--active:#e8e6e1;
---green:#2f7d4a;--green-bg:#e8f3eb;--orange:#9a5a12;--orange-bg:#fbefdc;--purple:#5a46c8;--purple-bg:#efebff;--blue:#2d5bb4;--blue-bg:#e9effb;--red:#b4322a;--red-bg:#fbeceb;--gray-bg:#f0efec;
+:root{--bg:#f5f4f0;--panel:#fff;--card:#fbfaf7;--line:#e6e3dc;--line2:#efede9;--ink:#1b1b1a;--ink2:#4f4c47;--muted:#8a867f;--hover:#ebe9e4;--active:#e8e6e1;
+--green:#2f7d4a;--green-bg:#e8f3eb;--orange:#9a5a12;--orange-bg:#fbefdc;--purple:#6553b8;--purple-bg:#f0edfb;--blue:#2d5bb4;--blue-bg:#e9effb;--red:#b4322a;--red-bg:#fbeceb;--gray-bg:#f0efec;
 --btn:#1b1b1a;--btn-ink:#fff;--shadow:0 1px 2px rgba(20,20,15,.04)}
 :root[data-theme=dark]{color-scheme:dark;--bg:#121211;--panel:#1a1a19;--card:#1f1f1d;--line:#2e2d2a;--line2:#272624;--ink:#ecebe8;--ink2:#bdbab3;--muted:#8d8981;--hover:#262523;--active:#2b2a27;
 --green:#6fcf8e;--green-bg:#17271c;--orange:#e8ad62;--orange-bg:#2b2112;--purple:#a99bff;--purple-bg:#221d3a;--blue:#8fb2f5;--blue-bg:#17213a;--red:#f08b82;--red-bg:#2d1715;--gray-bg:#252422;--btn:#ecebe8;--btn-ink:#121211}
@@ -267,6 +268,7 @@ body.wf-open .wf-scrim{opacity:1;pointer-events:auto}body.wf-open .wf-drawer{tra
 .cb-msgs>.cb-loading{align-self:center;margin-top:40px}
 @keyframes cbdot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
 .cb-refs{display:flex;flex-direction:column;gap:6px;margin:7px 0 2px;width:100%}
+.cb-src{font-size:11.5px;color:var(--muted);margin:4px 4px 0}
 .cb-ref{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:12px;padding:6px 7px 6px 12px;background:var(--panel);font-size:13px;max-width:560px}
 .cb-ref a{color:var(--muted);flex:none}.cb-ref a:hover{color:var(--ink)}
 .cb-ref-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -288,13 +290,105 @@ body.wf-open .wf-scrim{opacity:1;pointer-events:auto}body.wf-open .wf-drawer{tra
 .cb-menu button{display:flex;align-items:center;gap:9px;width:100%;background:none;border:0;border-radius:8px;padding:6px 9px;text-align:left;color:var(--ink);font-size:13.5px}
 .cb-menu button:hover{background:var(--hover)}.cb-menu button span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cb-menu button em{font-style:normal;color:var(--muted);font-size:12px}.cb-menu button b{font-weight:500;color:var(--muted)}
 @media (max-width:980px){.cb{grid-template-columns:1fr}.cb-side{display:none}.cb-msgs,.cb-foot{padding-left:14px;padding-right:14px}}
-</style><script src="/static/ops/graph.js" defer></script><script src="/static/ops/intelligence.js" defer></script><script src="/static/ops/chat.js" defer></script><script src="/static/ops/workforce.js" defer></script></head><body>
+
+/* ── platform ───────────────────────────────────────────── */
+.wsw{position:relative;margin:0 0 14px}.wsw>button{width:100%;display:grid;grid-template-columns:1fr auto;text-align:left;gap:0 6px;border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:7px 10px;color:var(--ink)}
+.wsw .o{font-size:11.5px;color:var(--muted);grid-column:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wsw .w{font-weight:500;grid-column:1}.wsw svg{grid-column:2;grid-row:1/3;align-self:center;color:var(--muted)}
+.wsm{position:absolute;z-index:20;top:calc(100% + 4px);left:0;right:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(20,20,15,.1);padding:4px}
+.wsm button{display:block;width:100%;text-align:left;border:0;background:none;border-radius:7px;padding:7px 9px;color:var(--ink)}.wsm button:hover:not(:disabled),.wsm button.on{background:var(--hover)}.wsm button:disabled{opacity:.45;cursor:default}
+.wsm button span{display:block;font-size:12px;color:var(--muted)}.wsm a{display:block;padding:7px 9px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line2);margin-top:4px}
+.nav .ng .sec{margin:14px 10px 4px;font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}.nav .ng:first-child .sec{margin-top:0}.nav a{font-size:14px;padding:6px 10px}
+.app.collapsed .wsw,.app.collapsed .nav .sec{display:none}
+.tag{display:inline-block;font-size:11.5px;line-height:18px;padding:0 6px;border-radius:5px;background:var(--gray-bg);color:var(--ink2);white-space:nowrap}
+.tag.t-green{background:var(--green-bg);color:var(--green)}.tag.t-orange{background:var(--orange-bg);color:var(--orange)}.tag.t-red{background:var(--red-bg);color:var(--red)}.tag.t-blue{background:var(--blue-bg);color:var(--blue)}.tag.t-purple{background:var(--purple-bg);color:var(--purple)}.tag.t-gray{background:var(--gray-bg);color:var(--muted)}
+.lp{display:inline-flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap;color:var(--ink2)}.lp i{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.lp.t-green i{background:var(--green)}.lp.t-purple i{background:var(--purple)}.lp.t-blue i{background:var(--blue)}.lp.t-orange i{background:var(--orange)}
+.pd{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--muted);margin-right:7px;flex:none}.pd.ok{background:var(--green)}.pd.warn{background:#d08a2e}.pd.bad{background:var(--red)}
+.warn{color:var(--orange)}.err{color:var(--red)}.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.pf-strip{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:13px;color:var(--ink2);padding:9px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);margin:0 0 14px}.pf-strip>div{display:flex;align-items:center}
+.pf-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));border:1px solid var(--line);border-radius:10px;background:var(--panel);margin:0 0 14px;overflow:hidden}
+.pf-num{display:flex;flex-direction:column;padding:12px 16px;border-right:1px solid var(--line2);gap:2px}.pf-num:last-child{border-right:0}.pf-num:hover{background:var(--card)}
+.pf-num .k{font-size:12px;color:var(--muted)}.pf-num .v{font-size:22px;font-weight:500;letter-spacing:-.01em;font-variant-numeric:tabular-nums}.pf-num .s{font-size:12px;color:var(--ink2)}
+.pf-num.purple .v{color:var(--purple)}.pf-num.green .v{color:var(--green)}
+.pf-grid2{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;margin-bottom:14px;align-items:start}.pf-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.pf-grid2b{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px}
+@media (max-width:1200px){.pf-grid2,.pf-grid3,.pf-grid2b{grid-template-columns:1fr}}
+.panel{border-radius:10px}.pf-ph{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:11px 14px;border-bottom:1px solid var(--line2)}.pf-ph b{font-weight:500}
+.pf-grid3 .panel>:not(.pf-ph){margin:0}.pf-grid3 .panel{padding-bottom:8px}.pf-grid3 .muted.small{padding:10px 14px}
+.pf-map{padding:6px 10px 12px;overflow-x:auto}.pf-map svg{width:100%;min-width:820px;height:auto;display:block}
+.pf-mh{font-size:11px;fill:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.pf-mn{cursor:pointer}.pf-mn rect{fill:var(--card);stroke:var(--line);stroke-width:1}.pf-mn .l{font-size:12px;fill:var(--ink);font-weight:500}.pf-mn .s{font-size:10.5px;fill:var(--muted)}
+.pf-mn.n-system rect{fill:var(--panel)}.pf-mn.n-process rect{fill:var(--gray-bg)}.pf-mn.n-discovery rect{fill:var(--orange-bg);stroke:color-mix(in srgb,var(--orange) 30%,transparent)}
+.pf-mn.n-discovery.hyp rect{stroke-dasharray:3 2}.pf-mn.n-solution rect{fill:var(--purple-bg);stroke:color-mix(in srgb,var(--purple) 30%,transparent)}.pf-mn.n-agent rect{fill:var(--green-bg);stroke:color-mix(in srgb,var(--green) 30%,transparent)}
+.pf-mn.off rect{fill:var(--panel);stroke-dasharray:3 2}.pf-mn:hover rect{stroke:var(--ink2)}
+.pf-me{fill:none;stroke:var(--line);stroke-width:1.2}.pf-me.verified{stroke:color-mix(in srgb,var(--ink2) 45%,transparent)}.pf-me.inferred,.pf-me.recommended{stroke-dasharray:4 3}
+svg.focus .pf-mn:not(.on){opacity:.28}svg.focus .pf-me:not(.on){opacity:.08}svg.focus .pf-me.on{stroke:var(--ink);stroke-width:1.6}.pf-mn,.pf-me{transition:opacity .15s}
+.pf-feed{max-height:520px;display:flex;flex-direction:column}.pf-fl{overflow:auto;padding:4px 0}
+.pf-fi{display:flex;gap:10px;padding:8px 14px}.pf-fi:hover{background:var(--card)}.pf-fi i{flex:none;width:7px;height:7px;border-radius:50%;background:var(--muted);margin-top:6px}
+.pf-fi.ok i{background:var(--green)}.pf-fi.model i{background:var(--purple)}.pf-fi.warn i{background:#d08a2e}.pf-fi.bad i{background:var(--red)}.pf-fi b{font-weight:500;font-size:13px}.pf-fi .small{overflow-wrap:anywhere}
+.pf-att{display:flex;align-items:flex-start;padding:7px 14px;font-size:13px}.pf-att:hover{background:var(--card)}.pf-att .pd{margin-top:6px}
+.pf-opp{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:7px 14px;font-size:13px}.pf-opp:hover{background:var(--card)}.pf-opp .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pf-opp .v{font-variant-numeric:tabular-nums}
+.pf-bars{display:flex;flex-direction:column;gap:5px;padding:6px 0}.pf-grid3 .pf-bars{padding:10px 14px}
+.pf-bar{display:grid;grid-template-columns:minmax(90px,38%) 1fr 64px;gap:10px;align-items:center;font-size:12.5px}.pf-bar .l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink2)}
+.pf-bar .b{height:8px;background:var(--gray-bg);border-radius:4px;overflow:hidden}.pf-bar .b i{display:block;height:100%;background:var(--ink2);border-radius:4px}
+.pf-bar .b i.green{background:var(--green)}.pf-bar .b i.purple{background:var(--purple)}.pf-bar .b i.warn,.pf-bar .b i.orange{background:#d08a2e}.pf-bar .b i.blue{background:var(--blue)}.pf-bar .b i.gray{background:var(--muted)}
+.pf-bar .v{text-align:right;font-variant-numeric:tabular-nums}
+.pf-col{width:100%;height:150px}.pf-col rect{fill:var(--ink2)}.pf-col rect.warn{fill:#d08a2e}.pf-col rect.purple{fill:var(--purple)}.pf-col text{font-size:10px;fill:var(--muted)}
+.pf-sec{margin:0 0 22px}.pf-sec h2{font-size:14px;font-weight:500;margin:0 0 10px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.pf-pipe{display:flex;align-items:center;gap:6px;margin:0 0 14px;flex-wrap:wrap}.pf-pipe>div{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:5px 11px;font-size:12.5px;color:var(--muted)}
+.pf-pipe>div b{font-weight:500;margin-right:6px;color:var(--muted)}.pf-pipe>div.has{color:var(--ink)}.pf-pipe>div.has b{color:var(--ink)}.pf-pipe i{color:var(--muted);font-style:normal}
+.pf-dl{padding:0}.pf-dr{display:grid;grid-template-columns:28px minmax(0,1fr) 140px 110px 80px 130px;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line2)}
+.pf-dr:last-child{border-bottom:0}.pf-dr:not(.hd):hover{background:var(--card)}.pf-dr.hd{font-size:12px;color:var(--muted);padding:8px 14px}.pf-dr .rk{color:var(--muted);font-variant-numeric:tabular-nums}
+.pf-dr .t{font-weight:500}.pf-dr .cf,.pf-dr .im{display:flex;flex-direction:column;gap:2px;align-items:flex-start}.pf-dr .im b{font-weight:500;font-variant-numeric:tabular-nums}.pf-dr .pr{font-variant-numeric:tabular-nums;color:var(--ink2)}
+.pf-meta{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px;color:var(--ink2);margin:-4px 0 18px}
+.pf-hyp{display:flex;gap:10px;align-items:flex-start;padding:6px 0}.pf-recs{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;background:var(--panel);max-height:320px;overflow:auto}
+.pf-recs>div{display:flex;flex-direction:column;padding:6px 10px;border-bottom:1px solid var(--line2);font-size:13px}.pf-recs>div:last-child{border-bottom:0}.pf-recs b{font-weight:500}
+.pf-eng{display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px;align-items:start}.pf-eng aside{position:sticky;top:0;max-height:calc(100vh - 150px);overflow:auto}
+@media (max-width:1100px){.pf-eng{grid-template-columns:1fr}.pf-eng aside{position:static;max-height:none}}
+.pf-es{display:block;padding:9px 14px;border-bottom:1px solid var(--line2)}.pf-es:hover{background:var(--card)}.pf-es.on{background:var(--active)}.pf-es .t{font-size:13px;font-weight:500;margin-bottom:3px}.pf-es .row2{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pf-wsh{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:14px}.pf-wt{font-size:19px;font-weight:500;margin:2px 0 6px}
+.pf-steps{border-left:1px solid var(--line);margin:0 0 24px 11px}
+.pf-step{display:flex;gap:14px;margin:0 0 18px -12px}.pf-step .n{flex:none;width:23px;height:23px;border-radius:50%;display:grid;place-items:center;font-size:11.5px;background:var(--bg);border:1px solid var(--line);color:var(--muted)}
+.pf-step.done .n{background:var(--ink);color:var(--bg);border-color:var(--ink)}.pf-step .c{flex:1;min-width:0}.pf-step h3{font-size:14px;font-weight:500;margin:2px 0 8px}.pf-step p{margin:0 0 6px}
+.pf-alt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pf-alt>div{border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px;background:var(--panel)}
+.pf-alt>div.on{border-color:var(--purple);background:var(--purple-bg)}.pf-alt b{font-weight:500;font-size:13px}
+.pf-impl{border:1px solid var(--line);border-radius:8px;background:var(--panel);margin:0 0 8px}.pf-impl summary{padding:8px 12px;cursor:pointer;font-size:13px}.pf-impl>:not(summary){margin:0 12px 10px}
+.pf-code{background:var(--card);border:1px solid var(--line2);border-radius:6px;padding:10px 12px;overflow:auto;max-height:340px;font:12px/1.5 ui-monospace,Menlo,monospace;margin:0}
+.pf-run{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:10px 12px;margin:0 0 10px}.pf-runh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.pf-checks{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.pf-t{width:100%;font-size:12.5px}.pf-t td,.pf-t th{padding:6px 8px}.pf-t tr.sel td{background:var(--purple-bg)}.pf-t.click tbody tr{cursor:pointer}.pf-t.click tbody tr:hover td{background:var(--card)}
+.pf-tests>div{display:flex;gap:8px;padding:4px 0;font-size:13px}.pf-tests i{font-style:normal;width:14px}.pf-tests .ok i{color:var(--green)}.pf-tests .bad i{color:var(--red)}.pf-tests .na i{color:var(--muted)}
+.pf-dec{padding:7px 0;border-bottom:1px solid var(--line2);font-size:13px}.pf-dec:last-child{border-bottom:0}
+.pf-tlx>div{display:grid;grid-template-columns:120px 1fr;column-gap:12px;padding:5px 0;border-bottom:1px solid var(--line2);font-size:13px}.pf-tlx .at{grid-row:1/3;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}.pf-tlx b{font-weight:500}
+.pf-tasks{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;margin-bottom:22px}.pf-task{padding:0 14px 12px}.pf-task .pf-ph{margin:0 -14px 8px}
+.pf-trns{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px}.pf-trn{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--panel);display:flex;flex-direction:column}.pf-trn.off{opacity:.6}.pf-trn b{font-weight:500}
+.pf-play{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:10px}.pf-play label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px}
+.pf-play select,.pf-play input{font:inherit;font-size:13px;padding:5px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.pf-flow{display:flex;align-items:stretch;gap:8px;overflow-x:auto;padding-bottom:4px}.pf-flow .arr{align-self:center;color:var(--muted)}
+.pf-wn{flex:none;width:200px;border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:var(--panel);display:flex;flex-direction:column;gap:3px}
+.pf-wn .dep{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}.pf-wn b{font-weight:500}.pf-wn .st{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.pf-wn.bn{border-color:#d08a2e;box-shadow:inset 3px 0 0 #d08a2e}.pf-wn.ex{background:var(--card)}
+.pf-branch{display:flex;gap:8px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);flex-wrap:wrap}
+.pf-iv{margin-top:6px;border-radius:6px;padding:5px 7px;font-size:12px;background:var(--gray-bg)}.pf-iv span{display:block;color:var(--muted);font-size:11.5px}
+.pf-iv.agent.live{background:var(--green-bg)}.pf-iv.model.live{background:var(--purple-bg)}
+.pf-conn{margin:0 0 8px}.pf-conn summary{display:flex;gap:10px;align-items:center;padding:11px 14px;cursor:pointer;flex-wrap:wrap}.pf-conn summary .btn{margin-left:auto}
+.pf-conn>:not(summary){margin:0 14px 12px}.pf-schema>div{padding:8px 0;border-top:1px solid var(--line2)}.pf-schema .cols{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.pf-schema .cols span{font:11.5px ui-monospace,Menlo,monospace;padding:1px 6px;border-radius:4px;background:var(--gray-bg);color:var(--muted)}.pf-schema .cols span.m{background:var(--green-bg);color:var(--green)}
+.pf-cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}.pf-catg h4{margin:0 0 6px;font-size:12px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+.pf-cat{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--panel);margin-bottom:6px}.pf-cat b{font-weight:500;margin-right:6px}.pf-cat.planned{background:transparent}
+.pf-stop{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--panel);margin:0 0 20px}.pf-stop>div{flex:1;display:flex;flex-direction:column}
+.pf-stop.on{border-color:var(--red);background:var(--red-bg)}.btn.danger{background:var(--red);border-color:var(--red);color:#fff}
+.pf-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}.pf-mode{border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:var(--panel);display:flex;flex-direction:column;gap:3px;cursor:pointer}
+.pf-mode input{display:none}.pf-mode.on,.pf-mode:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.pf-mode b{font-weight:500}
+.wf-meta{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;color:var(--ink2)}
+.view.wide{max-width:none}
+</style><script src="/static/ops/graph.js" defer></script><script src="/static/ops/intelligence.js" defer></script><script src="/static/ops/chat.js" defer></script><script src="/static/ops/workforce.js" defer></script><script src="/static/ops/platform.js" defer></script></head><body>
 <div class=app id=app>
 <aside class=side>
   <div class=brand><a class=logo href="#overview"><i>α</i><span>ALTHAIS</span></a><button class=icon-btn id=collapse title="Collapse sidebar" aria-label="Collapse sidebar">
   <svg width=18 height=18 viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7><rect x=3.5 y=4.5 width=17 height=15 rx=2 /><path d="M9.5 4.5v15"/></svg></button></div>
+  <div class=wsw><button id=wsbtn onclick="toggleWS()" aria-haspopup=listbox><span class=o id=wsorg></span><span class=w id=wsname>All workspaces</span><svg width=14 height=14 viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2><path d="m7 10 5 5 5-5"/></svg></button><div class=wsm id=wsmenu hidden></div></div>
   <nav class=nav id=nav></nav>
-  <div class=sec id=asec>Agents</div><div class=alist id=alist></div>
   <div class=foot id=foot></div>
 </aside>
 <main class=main><div class=view id=view></div></main>
@@ -321,15 +415,23 @@ const I={
  sun:'<circle cx=12 cy=12 r=4 /><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',monitor:'<rect x=3.5 y=4.5 width=17 height=11.5 rx=2 /><path d="M8.5 20h7M12 16v4"/>',
  sliders:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx=16 cy=7 r=2 /><circle cx=10 cy=17 r=2 />',x:'<path d="M6 6l12 12M18 6 6 18"/>'};
 const ico=(k,s=18)=>`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round>${I[k]}</svg>`;
-const KIND_ICON={sync:['sync','green'],finding:['discovery','orange'],agent:['agents','purple'],decision:['check','green']};
-const NAV=[['overview','Overview'],['discovery','Discovery'],['chat','Chat'],['agents','Agents'],['workflows','Workflows'],['intelligence','Intelligence'],['integrations','Integrations'],['impact','Impact']];
-let STATE={overview:null,agents:null};
-
-function navHTML(active,openCount){$('nav').innerHTML=NAV.map(([k,l])=>`<a href="#${k}" class="${k===active?'on':''}">${ico(k)}<span class=lbl>${l}</span>${k==='discovery'&&openCount?`<span class=badge>${openCount}</span>`:''}</a>`).join('')}
-function sideAgents(agents,dev){const DOT={active:'green',improving:'purple',developing:'purple',training:'purple',validating:'purple',ready:'purple',paused:'',suspended:'orange'};
- if(dev&&dev.length){$('asec').textContent='Agents';$('alist').innerHTML=dev.map(a=>`<a href="#chat/${e(a.key)}" title="${e(a.status)}"><span class="dot ${DOT[a.status]||''}"></span><span class=nm>${e(a.name)}</span><span class="n ${a.stats.awaiting?'new':''}" title="awaiting approval">${a.stats.awaiting||''}</span></a>`).join('');return}
- const prop=agents.filter(a=>a.state==='proposed');$('asec').textContent='Recommended agents';
- $('alist').innerHTML=prop.length?prop.map(a=>`<a href="#chat/${e(a.key)}"><span class="dot purple"></span><span class=nm>${e(a.name)}</span><span class="n new" title="findings that recommend it">${a.recommended_by.findings}</span></a>`).join(''):'<div class="small muted" style="padding:0 10px">None yet</div>'}
+const NAV=[['Operate',[['command','Command Center'],['discovery','Discovery'],['ask','Ask Althais']]],
+ ['Engineer',[['engineering','Engineering'],['models','Models'],['workforce','AI Workforce']]],
+ ['Understand',[['intelligence','Intelligence'],['workflows','Workflows']]],
+ ['Measure',[['impact','Impact']]],['Configure',[['integrations','Integrations'],['governance','Governance']]]];
+Object.assign(I,{command:'<rect x=3.5 y=3.5 width=7 height=7 rx=1.5 /><rect x=13.5 y=3.5 width=7 height=4.5 rx=1.5 /><rect x=13.5 y=11 width=7 height=9.5 rx=1.5 /><rect x=3.5 y=13.5 width=7 height=7 rx=1.5 />',
+ ask:I.chat,engineering:'<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',models:'<path d="M12 3.5 20 8v8l-8 4.5L4 16V8z"/><path d="M4 8l8 4.5L20 8M12 12.5v8"/>',
+ workforce:I.agents,governance:'<path d="M12 3.5 19.5 6v5.5c0 4.5-3.2 8-7.5 9-4.3-1-7.5-4.5-7.5-9V6z"/><path d="m9 12 2 2 4-4"/>'});
+window.WS='';window.WSLIST=[];
+try{window.WS=localStorage.getItem('althais-ws')||''}catch(x){}
+async function loadWS(){try{const r=await j('/api/ops/workspaces');window.WSLIST=r.workspaces;const con=r.workspaces.filter(w=>w.connected);
+ if(window.WS&&!con.some(w=>w.key===window.WS))window.WS='';if(!window.WS&&con.length)window.WS=con[0].key;drawWS(r.organization)}catch(x){}}
+function drawWS(org){if(org)$('wsorg').textContent=org;const w=window.WSLIST.find(x=>x.key===window.WS);$('wsname').textContent=w?w.label:'All workspaces';
+ $('wsmenu').innerHTML=window.WSLIST.map(x=>`<button class="${x.key===window.WS?'on':''}" ${x.connected?'':'disabled'} onclick="setWS('${e(x.key)}')"><b>${e(x.label)}</b><span>${x.connected?x.open+' open problems':'not connected'}</span></button>`).join('')+`<a href="#integrations" onclick="toggleWS(false)">Connect a system…</a>`}
+function toggleWS(on){const m=$('wsmenu');m.hidden=on===false?true:!m.hidden}
+function setWS(k){window.WS=k;try{localStorage.setItem('althais-ws',k)}catch(x){}toggleWS(false);drawWS();route()}
+document.addEventListener('click',ev=>{if(!ev.target.closest('.wsw'))toggleWS(false)});
+function navHTML(active,badge){$('nav').innerHTML=NAV.map(([g,items])=>`<div class=ng><div class=sec>${g}</div>${items.map(([k,l])=>`<a href="#${k}" class="${k===active?'on':''}">${ico(k,17)}<span class=lbl>${l}</span>${k==='discovery'&&badge?`<span class=badge>${badge}</span>`:''}</a>`).join('')}</div>`).join('')}
 const THEMES=[['light','sun','Light'],['dark','moon','Dark'],['system','monitor','System']];
 function theme(){try{return localStorage.getItem('althais-ops-theme')||'system'}catch(x){return 'system'}}
 function setTheme(t){try{localStorage.setItem('althais-ops-theme',t)}catch(x){}
@@ -338,102 +440,22 @@ function drawTheme(){const cur=theme();$('theme').innerHTML=THEMES.map(([k,i,l])
 $('foot').insertAdjacentHTML('beforebegin','<div class=theme id=theme role=group aria-label="Color theme"></div>');drawTheme();
 $('foot').innerHTML=`<b>${e(ME.org||'')}</b>${e(ME.name)} · ${e(ME.role)}<br><a href="/v4/overview">Open EMR</a> · <a href="/logout">Sign out</a>`;
 $('collapse').onclick=()=>$('app').classList.toggle('collapsed');
-
-async function refreshChrome(active){try{const [o,a,w,fd]=await Promise.all([j('/api/ops/overview'),j('/api/ops/agents'),j('/api/ops/workforce'),j('/api/ops/feed')]);STATE.overview=o;STATE.agents=a;
- navHTML(active,fd.cases.filter(c=>c.stage==='requires_attention').length||fd.cases.length);sideAgents(a.agents,w.agents)}catch(x){navHTML(active,0)}}
-
+async function refreshChrome(active){navHTML(active,0);try{const d=await j('/api/ops/discovery?ws='+encodeURIComponent(window.WS||''));
+ const n=d.cases.filter(c=>c.life==='requires_attention'||c.awaiting.length).length;navHTML(active,n||'')}catch(x){}}
 function header(title,lead,btn){return `<div class=head><div><h1>${title}</h1><p class=lead>${lead}</p></div>${btn||''}</div>`}
-const oversight=`<a class=btn href="#agents">${ico('sliders',17)}Agent Oversight</a>`;
-function synBanner(o){return o.systems.synthetic?`<div class=banner><span class=syn>SYNTHETIC</span>${o.systems.synthetic} connected system${o.systems.synthetic>1?'s hold':' holds'} made-up demo data. Findings and dollars from ${o.systems.synthetic>1?'them':'it'} are illustrative, not real.</div>`:''}
-
-// ── Overview ─────────────────────────────────────────────────────────────────────────────────────────────
-async function vOverview(){const [o,w,fd,act]=await Promise.all([j('/api/ops/overview'),j('/api/ops/workforce'),j('/api/ops/feed'),j('/api/ops/activity?limit=8')]);
- const est=o.impact.estimated+o.impact.observed;const activeN=w.agents.filter(x=>x.status==='active'||x.status==='improving').length;
- const building=w.agents.filter(x=>['developing','training','validating','ready'].includes(x.status)).length;const waitN=fd.cases.reduce((t,c)=>t+c.awaiting.length,0);
- const items=act.items.map(it=>{const [ik,tone]=KIND_ICON[it.kind]||['check','gray'];return `<div class=item><div class="ic ${it.kind==='finding'&&it.tone==='blue'?'blue':tone}">${ico(ik,15)}</div><div class=tx><div class=t>${e(it.title)}</div><div class=sb>${e(it.sub)}</div></div><span class="pill ${e(it.tone)}">${e(it.pill)}</span><span class=tm>${ago(it.at)}</span></div>`}).join('');
- const flows=fd.cases.slice(0,5).map(c=>`<a class=item href="#discovery/${c.id}"><div class=tx><div class=t>${e(c.finding.title)}</div><div class=sb>${e(c.agent.name||'')}${c.waiting?' · '+e(c.waiting):''}</div></div>${'<span class="pill '+({active:'green',monitoring:'green',resolved:'green',requires_attention:'red',paused:'gray'}[c.stage]||'purple')+' lg"><span class=pd></span>'+e(fd.labels[c.stage]||c.stage)+'</span>'}</a>`).join('');
- return header('Operational Intelligence','Real-time intelligence across your operations.',oversight)+synBanner(o)+`
- <div class=stats>
-  <div class=stat><div class=k>Active agents</div><div class=v>${activeN}</div><div class="s ${activeN?'up':''}">${w.mode==='observe'?'Observe mode: investigating only':[building?building+' in development':'',waitN?waitN+' change'+(waitN>1?'s':'')+' awaiting approval':''].filter(Boolean).join(' · ')||'working within your permissions'}</div></div>
-  <div class=stat><div class=k>Inefficiencies found</div><div class=v>${o.findings.open}</div><div class=s>${o.findings.verified} verified · ${o.findings.hypothesis} hypothes${o.findings.hypothesis===1?'is':'es'}</div></div>
-  <div class=stat><div class=k>Est. impact</div><div class=v>${money(est)}</div><div class=s>${o.systems.synthetic?'illustrative · ':''}${money(o.impact.observed)} observed, ${money(o.impact.estimated)} estimated</div></div></div>
- <div class=grid2>
-  <div class=panel><div class=panel-h>Live activity<span class=live>Live</span></div>${items||`<div class=empty>Nothing yet. ${ADMIN?'Connect a system under Integrations.':'An admin connects systems under Integrations.'}</div>`}</div>
-  <div class=panel><div class=panel-h>Autonomous workflows<a class="small muted" href="#workflows">View all</a></div>${flows||'<div class=empty>Workflows appear as Althais finds problems.</div>'}</div></div>
- ${o.top.length?`<h2>Top opportunities</h2><div class=panel style="padding:0 8px"><table class=tbl><thead><tr><th>Finding</th><th>Status</th><th class=r>Records</th><th class=r>Confidence</th><th class=r>Impact</th></tr></thead><tbody>${o.top.map(f=>`<tr><td><a href="#discovery/${f.id}">${e(f.title)}</a><div class="small muted">${e(f.industry)}</div></td><td>${statusPill(f.status)}</td><td class=r>${f.frequency}</td><td class=r>${Math.round(f.confidence*100)}%</td><td class=r>${f.impact_dollars?money(f.impact_dollars):'<span class=muted>—</span>'}<div class="small muted">${f.impact_dollars?(f.impact_basis==='observed'?'observed':'estimated'):''}</div></td></tr>`).join('')}</tbody></table></div>`:''}
- <p class=note>Verified findings are facts the records show directly; hypotheses are patterns worth checking. Every dollar figure shows its arithmetic in Discovery. An estimate is not a saving: verified impact counts only after an approved agent runs and the records show the change.</p>`}
-const statusPill=s=>s==='verified'?'<span class="pill green">Verified</span>':'<span class="pill blue">Hypothesis</span>';
-
-// ── Discovery ────────────────────────────────────────────────────────────────────────────────────────────
-let FSTATE='open';
-function findingHTML(r,open){const f=r.finding||{};const im=f.impact||{};
- const inputs=Object.entries(im.inputs||{}).map(([k,v])=>`${e(k.replace(/_/g,' '))} <b>${e(typeof v==='object'?JSON.stringify(v):v)}</b>`).join(' · ');
- const ev=f.evidence||[];const det=(f.details||[]).slice(0,10);
- return `<div class="find ${open?'open':''}" id=f${r.id}><div class=find-h onclick="this.parentNode.classList.toggle('open')">${statusPill(r.status)}<span class=t>${e(r.title)}</span><span class="pill gray">${e(r.industry)}</span><span class=d>${r.impact_dollars?money(r.impact_dollars):im.hours?e(Math.round(im.hours))+' h':'—'}</span></div>
- <div class=find-b><div class=kv><div>Likely cause</div><div>${e(f.cause)}</div><div>Frequency</div><div>${r.frequency} record${r.frequency>1?'s':''} · confidence ${Math.round(r.confidence*100)}%</div>
- <div>Impact</div><div>${money(im.dollars)}${im.hours?' · '+e(im.hours)+' hours':''} <span class=muted>(${im.basis==='observed'?'observed in the records':'estimated'})</span><div class="small muted" style="margin-top:3px">${e(im.method)}${inputs?' — '+inputs:''}</div>${(im.assumptions||[]).map(a=>`<div class="small muted">Assumes: ${e(a)}</div>`).join('')}</div>
- <div>Recommended</div><div>${e(f.intervention)}${r.agent_template?`<div class=small style="margin-top:4px">Agent: <a href="#agents" style="text-decoration:underline">${e(r.agent_template)}</a></div>`:''}</div>
- <div>Difficulty · risk</div><div>${e(r.difficulty)} · ${e(r.risk)}</div><div>Evidence (${ev.length})</div><div class=mono>${ev.slice(0,40).map(e).join(', ')}${ev.length>40?' …':''}</div>
- ${det.length?`<div>Details</div><div class=mono>${det.map(d=>e(Object.entries(d).map(([k,v])=>k+'='+(Array.isArray(v)?v.join('-'):v)).join('  '))).join('<br>')}</div>`:''}</div>
- <div class=row style="margin-top:16px">${r.state!=='accepted'?`<button class="btn sm" onclick="act(${r.id},'accept')">Accept</button>`:''}${r.state!=='dismissed'?`<button class="btn sm ghost" onclick="act(${r.id},'dismiss')">Dismiss</button>`:''}${r.state!=='open'?`<button class="btn sm ghost" onclick="act(${r.id},'reopen')">Reopen</button>`:''}
- <span class="small muted">${e(r.state)}${r.decided_by?' by '+e(r.decided_by):''} · rule ${e(r.rule)}</span></div></div></div>`}
-async function vDiscovery(arg){return OpsWF.discovery(arg)}
-async function runDiscovery(){const b=$('run');b.disabled=true;b.lastChild.textContent='Running…';try{const s=await post('/api/ops/discover');await route();$('dmsg').textContent=`${s.new} new · ${s.updated} updated · ${s.superseded} superseded`+(s.errors.length?' · '+s.errors.join('; '):'')}catch(x){$('dmsg').innerHTML='<span class=err>'+e(x.message)+'</span>';b.disabled=false}}
-async function act(id,a){try{await post(`/api/ops/findings/${id}/${a}`);route()}catch(x){alert(x.message)}}
-
-// ── Agents ───────────────────────────────────────────────────────────────────────────────────────────────
-async function vAgents(){return OpsWF.agents()}
-async function vPermissions(){return OpsWF.permissions()}
-
-// ── Workflows ────────────────────────────────────────────────────────────────────────────────────────────
-async function vWorkflows(){return OpsWF.workflows()}
-
-// ── Intelligence (the workspace lives in static/ops/intelligence.js) ─────────────────────────────────────
-async function vChat(){return '<div class=cb id=chat></div>'}
-async function vIntelligence(){return header('Intelligence','How your organization operates: its systems and records, how work flows, where value is lost, and which agents would fix it.','')+'<div class=iw id=intel></div>'}
-
-// ── Integrations ─────────────────────────────────────────────────────────────────────────────────────────
-const FORMS={csv:`<input type=text id=ftable placeholder="table name, e.g. encounters"><input type=file id=ffile accept=".csv,text/csv">`,
- webhook:`<span class="small muted">A signing secret is made for you and shown once.</span>`,
- rest:`<input type=text id=furl placeholder="https://api.example.com" style="width:240px"><input type=text id=fep placeholder='{"table":"/path"}'><input type=text id=ftok placeholder="token env var">`,
- database:`<input type=text id=fenv placeholder="connection string env var"><input type=text id=ftabs placeholder='{"table":["col"]}' style="width:240px">`,
- extension:`<span class="small muted">The browser extension sends what it reads, with your own sign-in.</span>`};
-const HEALTH={ok:'green',degraded:'orange',failing:'red',new:'gray'};
-async function vIntegrations(){const r=await j('/api/ops/connectors');
- const rows=r.connectors.map(c=>`<tr><td><b style="font-weight:500">${e(c.name)}</b> ${c.synthetic?'<span class=syn>SYNTHETIC</span>':''}<div class="small muted">${e(r.industries[c.industry]||c.industry)}</div></td>
- <td>${e(c.kind)}${c.push?' <span class=muted>(receives)</span>':''}</td><td><span class="pill gray">Read-only</span></td><td><span class="pill ${HEALTH[c.health]||'gray'}">${e(c.health)}</span>${c.last_error?`<div class="small err">${e(c.last_error.slice(0,140))}</div>`:''}</td>
- <td class=muted>${c.last_sync_at?ago(c.last_sync_at+'Z')+' ago':'never'}</td><td class="r small muted">${c.last_run?`+${c.last_run.created} · ${c.last_run.unchanged} same${c.last_run.rejected?' · '+c.last_run.rejected+' rejected':''}`:''}</td>
- <td class=r>${!c.push&&ADMIN?`<button class="btn sm ghost" onclick="syncC(${c.id},this)">Sync</button>`:''}</td></tr>`).join('');
- return header('Integrations','Systems Althais reads from. Read-only by default: nothing here writes back.',ADMIN?`<div class=row><button class="btn ghost" onclick="demo('healthcare',this)">Load healthcare demo</button><button class="btn ghost" onclick="demo('aerospace',this)">Load aerospace demo</button></div>`:'')+
- (rows?`<div class=panel style="padding:0 8px"><table class=tbl><thead><tr><th>System</th><th>Kind</th><th>Access</th><th>Health</th><th>Last sync</th><th class=r>Last run</th><th></th></tr></thead><tbody>${rows}</tbody></table></div><p class=note>Syncs are incremental: records already seen change nothing. Demo connectors hold synthetic data with known problems planted.</p>`:'<div class=empty>No systems connected yet.</div>')+
- (ADMIN?`<h2>Add a system</h2><div class=panel style="padding:18px 20px"><div class=row><select id=nkind onchange="$('nform').innerHTML=FORMS[this.value]"><option value=csv>CSV files</option><option value=webhook>Webhook (signed)</option><option value=rest>REST API (GET only)</option><option value=database>Database (read-only)</option><option value=extension>Browser extension</option></select>
- <select id=nind>${Object.entries(r.industries).map(([k,v])=>`<option value=${e(k)}>${e(v)}</option>`).join('')}</select><input type=text id=nname placeholder="Name"></div>
- <div class=row id=nform style="margin:12px 0">${FORMS.csv}</div><div class=row><button class=btn onclick="addC()">Add system</button><span class=small id=nmsg></span></div></div>`:'')}
-async function syncC(id,b){b.disabled=true;try{await post(`/api/ops/connectors/${id}/sync`);route()}catch(x){alert(x.message);b.disabled=false}}
-async function demo(ind,b){b.disabled=true;try{await post('/api/ops/demo/'+ind);await post('/api/ops/discover');route()}catch(x){alert(x.message);b.disabled=false}}
-async function addC(){const k=$('nkind').value;const b={kind:k,industry:$('nind').value,name:$('nname').value||k,config:{}};
- try{if(k==='csv'){const f=$('ffile').files[0];if(!f)throw new Error('Choose a CSV file.');b.config={tables:{[$('ftable').value||'records']:await f.text()}}}
- if(k==='rest')b.config={base_url:$('furl').value,endpoints:JSON.parse($('fep').value||'{}'),token_env:$('ftok').value};
- if(k==='database')b.config={url_env:$('fenv').value,tables:JSON.parse($('ftabs').value||'{}')};
- const r=await post('/api/ops/connectors',b);if(r.webhook)prompt('Webhook URL and secret (copy now, the secret is not shown again):',r.webhook.url+'  secret: '+r.webhook.secret);route()}
- catch(x){$('nmsg').innerHTML='<span class=err>'+e(x.message)+'</span>'}}
-
-// ── Impact ───────────────────────────────────────────────────────────────────────────────────────────────
-async function vImpact(){const [o,w]=await Promise.all([j('/api/ops/overview'),j('/api/ops/workforce')]);
- const sim=w.agents.reduce((t,a)=>t+a.stats.verified_ok,0),simv=w.agents.reduce((t,a)=>t+a.stats.resolved_value_estimated,0),done=w.agents.reduce((t,a)=>t+a.stats.actions_done,0);
- return header('Impact','Verified outcomes from approved agents.','')+`<div class=stats>
- <div class=stat><div class=k>Verified savings</div><div class=v>${money(o.impact.verified_savings)}</div><div class=s>measured after an approved change</div></div>
- <div class=stat><div class=k>Observed in records</div><div class=v>${money(o.impact.observed)}</div><div class=s>e.g. recorded nonconformance cost</div></div>
- <div class=stat><div class=k>Estimated opportunity</div><div class=v>${money(o.impact.estimated)}</div><div class=s>from your own payment history</div></div></div>
- <h2>What agents did</h2><div class=stats>
- <div class=stat><div class=k>Actions completed</div><div class=v>${done}</div><div class=s>every one logged, with its before-image</div></div>
- <div class=stat><div class=k>Fixes verified in the records</div><div class=v>${sim}</div><div class=s>${w.agents.some(a=>a.stats.simulated)?'in SIMULATED demo systems':'re-read from the source system'}</div></div>
- <div class=stat><div class=k>Value of fixed records</div><div class=v>${money(simv)}</div><div class=s>estimated; counted as savings only once paid</div></div></div>
- <div class=empty>Verified savings are $0 until a real payment or cost record after an agent's change shows the difference. Fixes in simulated systems and estimates never count as savings.</div>`}
-
-const VIEWS={overview:vOverview,discovery:vDiscovery,chat:vChat,agents:vAgents,permissions:vPermissions,workflows:vWorkflows,intelligence:vIntelligence,integrations:vIntegrations,impact:vImpact};
-async function route(){const [k,arg]=(location.hash.slice(1)||'overview').split('/');const key=VIEWS[k]?k:'overview';
- refreshChrome(key==='permissions'?'agents':key);$('view').classList.toggle('wide',key==='intelligence');$('view').classList.toggle('full',key==='chat');try{$('view').innerHTML=await VIEWS[key](arg);if(key==='intelligence'&&window.OpsIntel)OpsIntel.mount($('intel'));if(key==='chat'&&window.OpsChat)OpsChat.mount($('chat'),arg);if(arg){const el=$('f'+arg);el&&el.scrollIntoView({block:'center'})}}catch(x){$('view').innerHTML=header(NAV.find(n=>n[0]===key)[1],'','')+'<div class="empty err">'+e(x.message)+'</div>'}}
+async function vIntelligence(){return header('Intelligence','How the organization operates, built from its connected records: the knowledge graph, system map, business process, entities, where value is lost, and which agents and models act where.','')+'<div class=iw id=intel></div>'}
+async function vAsk(){return '<div class=cb id=chat></div>'}
+const VIEWS={command:()=>PF.command(),discovery:a=>PF.discovery(a),ask:vAsk,engineering:a=>PF.engineering(a),models:a=>PF.models(a),workforce:()=>OpsWF.agents(),
+ intelligence:vIntelligence,workflows:()=>PF.workflows(),impact:()=>PF.impact(),integrations:()=>PF.integrations(),governance:()=>PF.governance()};
+const ALIAS={overview:'command',chat:'ask',agents:'workforce',permissions:'governance'};
+const TITLES=Object.fromEntries(NAV.flatMap(g=>g[1]));
+let ROUTE_N=0;
+async function route(){let [k,arg]=(location.hash.slice(1)||'command').split('/');if(ALIAS[k]){location.replace('#'+ALIAS[k]+(arg?'/'+arg:''));return}
+ const key=VIEWS[k]?k:'command',n=++ROUTE_N;refreshChrome(key);document.title=(TITLES[key]||'Althais')+' · Althais';
+ $('view').classList.toggle('wide',key==='intelligence'||key==='command'||key==='engineering');$('view').classList.toggle('full',key==='ask');
+ try{const html=await VIEWS[key](arg);if(n!==ROUTE_N)return;$('view').innerHTML=html;
+  if(key==='intelligence'&&window.OpsIntel)OpsIntel.mount($('intel'),window.WS);if(key==='ask'&&window.OpsChat)OpsChat.mount($('chat'),arg)}
+ catch(x){if(n===ROUTE_N)$('view').innerHTML=header(TITLES[key]||'','','')+'<div class="empty err">'+e(x.message)+'</div>'}}
 window.addEventListener('hashchange',()=>{route();document.querySelector('.main').scrollTop=0});
-route();
+window.addEventListener('DOMContentLoaded',async()=>{await loadWS();route()});
 </script></body></html>"""

@@ -103,7 +103,43 @@ Rules:
 
 Answer with JSON only, in exactly this shape:
 {{"paragraphs": ["...", "..."], "chart_quotes": ["...", "..."], "needs_from_biller": ["..."], "citations": ["reference id"]}}"""),
+    "ops_chat": ("ops-chat-v1", """You are {agent_name}, an operational agent inside Althais, talking with a member of the organization's staff.
+{agent_about}
+
+What Althais knows about this organization right now (the only facts about the organization you may state):
+---
+{facts}
+---
+
+The conversation so far:
+{history}
+
+The person now asks:
+{question}
+
+Rules:
+- Answer whatever they ask. If it's about this organization (its operations, problems found, money, records, agents,
+  actions, outcomes), use only the facts above. If the facts don't cover it, say so plainly and say where in Althais to
+  look (Discovery, Chat, Agents, Workflows, Intelligence, Integrations, Impact, Permissions). Never invent numbers,
+  records, actions, outcomes or policies.
+- For general questions (what a term means, how something works, advice, anything else), answer from general knowledge
+  and make clear when the answer isn't drawn from their records.
+- Say whether a dollar figure is observed in the records or estimated. Only call savings verified if the facts do.
+- This chat can't take actions, approve changes or change permissions. If asked, explain how that's done in Althais
+  (approvals in Discovery or Chat cards, permissions by an admin under Permissions).
+- Placeholders in brackets, like [PATIENT] or [DATE 2026], stand for removed details: keep them, don't guess them, and
+  never ask for patient identifiers.
+- Be brief and plain. Markdown lists and **bold** are fine. Refer to findings as #id.
+
+Answer with JSON only, in exactly this shape:
+{{"answer": "...", "findings_used": [finding ids you relied on], "about_records": true or false}}"""),
 }
+
+
+class OpsChatAnswer(BaseModel):
+    answer: str
+    findings_used: List[int] = []
+    about_records: bool = True
 
 
 class AppealArgument(BaseModel):

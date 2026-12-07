@@ -131,6 +131,8 @@ class Healthcare(Adapter):
     process_anchor = "encounter"
     finding_stage = {"missing_billable_service": "claim", "recurring_preventable_denial": "denied", "provider_denial_outlier": "denied"}
 
+    departments = {"visit": "Clinical", "claim": "Billing", "response": "Revenue cycle", "paid": "Revenue cycle", "denied": "Revenue cycle"}
+
     def process_stages(self) -> List[Stage]:
         return [Stage("visit", "Visit documented", None, _visit_at, "The encounter's date of service"),
                 Stage("claim", "Claim submitted", "visit", _claim_at, "The claim that billed the encounter was sent"),
@@ -457,14 +459,16 @@ def denial_rows(g: GraphView):
         ids.append(f"{cid}:{ev['code']}:{i}")
         X.append({"payer": claim.get("payer", ""), "code": ev["code"], "provider": encs[0][1].get("provider", "") if encs else "",
                   "is_em": int(is_em), "mod25": int("25" in mods), "proc_same_claim": int(proc),
-                  "em_no25_with_proc": int(is_em and proc and "25" not in mods), "n_lines": len(codes)})
+                  "em_no25_with_proc": int(is_em and proc and "25" not in mods), "n_lines": len(codes),
+                  "mods": "-".join(sorted(mods)) or "none"})
         y.append(int(ev.get("paid", 0) == 0 and bool(ev.get("carc"))))
     return ids, X, y
 
 
 DATASETS = [DatasetSpec("claim_line_denial", "Will this claim line be denied?", ("claim_precheck",), denial_rows,
                         baseline=lambda x: bool(x.get("em_no25_with_proc")),
-                        baseline_label="Rule: a visit code billed with a same-day procedure and no modifier 25 is denied")]
+                        baseline_label="Rule: a visit code billed with a same-day procedure and no modifier 25 is denied",
+                        objective="Predict which claim lines a payer will deny before the claim is sent, so they're fixed first.", stage="claim")]
 
 
 TEMPLATES = [

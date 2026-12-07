@@ -187,6 +187,7 @@ class OpsPolicy(Base):
     mode: Mapped[str] = mapped_column(String(16), default="observe")
     paused: Mapped[int] = mapped_column(Integer, default=0)            # the emergency stop: nothing executes while 1
     grants: Mapped[str] = mapped_column(Text, default="")
+    workspaces: Mapped[str] = mapped_column(Text, default="")          # JSON {industry: {"mode": str|None, "paused": 0|1}}
     version: Mapped[int] = mapped_column(Integer, default=1)
     updated_by: Mapped[str] = mapped_column(String(255), default="")
     updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now, onupdate=now)
@@ -308,7 +309,29 @@ class OpsModel(Base):
     n_test: Mapped[int] = mapped_column(Integer, default=0)
     reason: Mapped[str] = mapped_column(String(500), default="")           # why it was promoted or not
     synthetic: Mapped[int] = mapped_column(Integer, default=0)
+    run_id: Mapped[int] = mapped_column(Integer, default=0)                # the training run that produced it
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+
+
+class OpsTrainingRun(Base):
+    """One model-engineering run for a task: dataset construction and its quality report, every candidate trained and
+    how it scored, which was selected and why. status: running | done | insufficient_data | failed."""
+    __tablename__ = "ops_training_runs"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    task: Mapped[str] = mapped_column(String(64))
+    industry: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(20), default="running")
+    trigger: Mapped[str] = mapped_column(String(255), default="")
+    dataset: Mapped[str] = mapped_column(Text, default="{}")               # JSON report: sizes, balance, quality checks (no rows)
+    candidates: Mapped[str] = mapped_column(Text, default="[]")            # JSON [{kind, label, validation, test, model_id}]
+    selected_model_id: Mapped[int] = mapped_column(Integer, default=0)
+    promoted: Mapped[int] = mapped_column(Integer, default=0)
+    why: Mapped[str] = mapped_column(String(500), default="")
+    seconds: Mapped[float] = mapped_column(Float, default=0.0)
+    synthetic: Mapped[int] = mapped_column(Integer, default=0)
+    started_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    finished_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
 
 
 class OpsSchemaMigration(Base):
@@ -320,7 +343,7 @@ class OpsSchemaMigration(Base):
 
 TENANT_TABLES = ("ops_connectors", "ops_sync_runs", "ops_entities", "ops_events", "ops_relations", "ops_findings",
                  "ops_chat_messages", "ops_chat_reads", "ops_policies", "ops_agents", "ops_cases", "ops_lifecycle_events",
-                 "ops_actions", "ops_jobs", "ops_models")
+                 "ops_actions", "ops_jobs", "ops_models", "ops_training_runs")
 
 
 def enable_rls(conn) -> bool:

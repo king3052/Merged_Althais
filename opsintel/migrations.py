@@ -47,12 +47,21 @@ def _lifecycle_tables(conn) -> None:
     m.enable_rls(conn)
 
 
+def _model_engineering(conn) -> None:
+    Base.metadata.create_all(conn, tables=[Base.metadata.tables["ops_training_runs"]])
+    for table, col, ddl in (("ops_models", "run_id", "INTEGER DEFAULT 0"), ("ops_policies", "workspaces", "TEXT DEFAULT ''")):
+        if col not in {c["name"] for c in inspect(conn).get_columns(table)}:
+            conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}"))
+    m.enable_rls(conn)
+
+
 STEPS: List[Step] = [
     (1, "create ops tables", _create_tables),
     (2, "row-level security on ops tables", _rls),
     (3, "index findings by org and score", _finding_score_index),
     (4, "agent chat tables", _chat_tables),
     (5, "autonomous lifecycle: policies, agents, cases, events, actions, jobs, models", _lifecycle_tables),
+    (6, "model engineering runs; per-workspace policy", _model_engineering),
 ]
 
 

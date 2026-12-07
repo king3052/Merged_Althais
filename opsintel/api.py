@@ -22,6 +22,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Stre
 from sqlalchemy import func, select
 
 import agent_loop as al
+from opsintel import platform as pf
 from opsintel import connectors as cx
 from opsintel import autonomy, chat, discovery, engine, ingest, jobs, migrations, modeling, registry, roi, synthetic
 from opsintel import workforce as wf
@@ -100,6 +101,32 @@ def list_connectors(request: Request, db=Depends(_db)):
             "industries": {n: registry.get(n).label for n in registry.names()}}
 
 
+def _excel_tables(b64: str) -> dict:
+    import base64
+    import csv as _csv
+    import io
+    import openpyxl
+    try:
+        wb = openpyxl.load_workbook(io.BytesIO(base64.b64decode(b64 or "")), read_only=True, data_only=True)
+    except Exception as e:                                       # noqa: BLE001
+        raise ValueError(f"That isn't a readable .xlsx workbook ({type(e).__name__}).")
+    out = {}
+    for ws in wb.worksheets:
+        buf = io.StringIO()
+        w = _csv.writer(buf, lineterminator="\n")
+        n = 0
+        for row in ws.iter_rows(values_only=True):
+            if n > 200000:
+                break
+            w.writerow(["" if v is None else (v.isoformat() if hasattr(v, "isoformat") else v) for v in row])
+            n += 1
+        if n > 1:
+            out[ws.title.strip().lower().replace(" ", "_")] = buf.getvalue()
+    if not out:
+        raise ValueError("The workbook has no sheet with a header row and data.")
+    return out
+
+
 @router.post("/api/ops/connectors")
 async def add_connector(request: Request, db=Depends(_db)):
     u, org, bad = _who(request, db, "admin")
@@ -110,6 +137,12 @@ async def add_connector(request: Request, db=Depends(_db)):
     if not isinstance(config, dict):
         return JSONResponse({"error": "config must be an object."}, status_code=400)
     once = {}
+    if kind == "excel":                               # each sheet becomes a CSV table; the connector is then a plain CSV one
+        try:
+            config = {"tables": _excel_tables(config.get("workbook_b64", "")), "cursor_fields": config.get("cursor_fields") or {}}
+        except ValueError as e:
+            return JSONResponse({"error": str(e)}, status_code=400)
+        kind = "csv"
     if kind == "webhook":
         config["secret"] = secrets.token_hex(32)       # made here, shown once, sealed at rest
         once["secret"] = config["secret"]
@@ -192,7 +225,8 @@ def load_demo(industry: str, request: Request, db=Depends(_db)):
     row = db.scalar(select(m.OpsConnector).where(m.OpsConnector.org_key == org, m.OpsConnector.name == name))
     if row is None:
         row = ingest.create_connector(db, org, name=name, kind="csv", industry=industry, actor=u.email, synthetic=True, simulated=True,
-                                      config={"tables": synthetic.GENERATORS[industry](), "cursor_fields": synthetic.CURSORS[industry]})
+                                      config={"tables": synthetic.GENERATORS[industry](history=synthetic.HISTORY[industry]),
+                                              "cursor_fields": synthetic.CURSORS[industry]})
     run = ingest.sync(db, org, row, u.email)
     engine.tick(db, org)                       # the engine takes it from here (discover -> investigate -> ...)
     db.commit()
@@ -438,7 +472,7 @@ def workforce(request: Request, db=Depends(_db)):
     u, org, bad = _who(request, db)
     if bad:
         return bad
-    return wf.workforce(db, org)
+    return wf.workforce(db, org, _ws(request))
 
 
 @router.get("/api/ops/workforce/{aid}")
@@ -504,7 +538,7 @@ def policy_get(request: Request, db=Depends(_db)):
     u, org, bad = _who(request, db)
     if bad:
         return bad
-    out = autonomy.view(db, org)
+    out = autonomy.view(db, org, request.query_params.get("ws") or None)
     db.commit()
     return {**out, "can_edit": u.role == "admin"}
 
@@ -516,12 +550,13 @@ async def policy_put(request: Request, db=Depends(_db)):
         return bad
     b = await _body(request)
     try:
-        autonomy.set_policy(db, org, u.email, mode=b.get("mode"), paused=b.get("paused"), grants_in=b.get("grants"))
+        autonomy.set_policy(db, org, u.email, mode=b.get("mode"), paused=b.get("paused"), grants_in=b.get("grants"),
+                            workspace=b.get("workspace") or None)
     except ValueError as e:
         return JSONResponse({"error": str(e)}, status_code=400)
     engine.tick(db, org)                        # cases held by observe mode can move on now
     db.commit()
-    return {**autonomy.view(db, org), "can_edit": True}
+    return {**autonomy.view(db, org, b.get("workspace") or None), "can_edit": True}
 
 
 @router.get("/api/ops/models")
@@ -529,9 +564,167 @@ def models_list(request: Request, db=Depends(_db)):
     u, org, bad = _who(request, db)
     if bad:
         return bad
-    rows = db.scalars(select(m.OpsModel).where(m.OpsModel.org_key == org).order_by(m.OpsModel.task, m.OpsModel.version.desc())).all()
-    return {"models": [modeling.model_view(r) for r in rows], "trainers": modeling.trainers(),
-            "gate": {"margin": modeling.PROMOTE_MARGIN, "regression_tolerance": modeling.REGRESSION_TOLERANCE, "min_test": modeling.MIN_TEST}}
+    return modeling.registry_view(db, org, request.query_params.get("ws") or None)
+
+
+@router.get("/api/ops/models/{mid}")
+def model_detail(mid: int, request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    r = db.scalar(select(m.OpsModel).where(m.OpsModel.org_key == org, m.OpsModel.id == mid))
+    if r is None:
+        return JSONResponse({"error": "No such model."}, status_code=404)
+    versions = db.scalars(select(m.OpsModel).where(m.OpsModel.org_key == org, m.OpsModel.task == r.task).order_by(m.OpsModel.version)).all()
+    run = db.get(m.OpsTrainingRun, r.run_id) if r.run_id else None
+    agents = [{"id": a.id, "key": a.template_key, "status": a.status} for a in db.scalars(select(m.OpsAgent).where(m.OpsAgent.org_key == org))
+              if a.model_id == r.id or a.template_key in (registry.get(r.industry).datasets().get(r.task).templates if registry.get(r.industry).datasets().get(r.task) else ())]
+    ds = registry.get(r.industry).datasets().get(r.task)
+    return {"model": modeling.model_view(r), "versions": [modeling.model_view(x) for x in versions], "run": modeling.run_view(run) if run else None,
+            "drift": modeling.drift(db, org, r), "agents": agents, "objective": ds.objective if ds else "", "label": ds.label if ds else r.task,
+            "retrain": {"eligible": True, "rule": f"Retrained when the dataset grows, or after {modeling.RETRAIN_AFTER} new verified outcomes for an agent using it."}}
+
+
+@router.post("/api/ops/models/{mid}/predict")
+async def model_predict(mid: int, request: Request, db=Depends(_db)):
+    """The internal inference endpoint: score one record with a stored model artifact."""
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    b = await _body(request)
+    try:
+        out = modeling.predict(db, org, mid, b.get("features") or {})
+    except KeyError:
+        return JSONResponse({"error": "No such model."}, status_code=404)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    return out
+
+
+@router.post("/api/ops/models/train")
+async def model_train(request: Request, db=Depends(_db)):
+    """Run a training run now (admins). The engine also does this by itself when data grows."""
+    u, org, bad = _who(request, db, "admin")
+    if bad:
+        return bad
+    b = await _body(request)
+    ind, task = str(b.get("industry", "")), str(b.get("task", ""))
+    if ind not in registry.names() or task not in registry.get(ind).datasets():
+        return JSONResponse({"error": "Unknown task."}, status_code=404)
+    res = modeling.train(db, org, ind, task, reason=f"requested by {u.email}")
+    al.audit(db, org, u.email, "ops_model_train", detail=f"{task}: run {res['run']['id'] if res['run'] else 0}, promoted {res['promoted']}")
+    db.commit()
+    return res
+
+
+def _ws(request: Request) -> str:
+    w = request.query_params.get("ws") or ""
+    return w if w in registry.names() else ""
+
+
+@router.get("/api/ops/workspaces")
+def workspaces(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    have = discovery.industries(db, org)
+    counts = dict(db.execute(select(m.OpsFinding.industry, func.count()).where(m.OpsFinding.org_key == org, m.OpsFinding.state.in_(("open", "accepted")))
+                             .group_by(m.OpsFinding.industry)).all())
+    return {"organization": org, "workspaces": [{"key": n, "label": registry.get(n).label, "connected": n in have, "open": counts.get(n, 0)}
+                                                for n in registry.names()], "role": u.role}
+
+
+@router.get("/api/ops/command")
+def command(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    out = pf.command_center(db, org, _ws(request))
+    db.commit()
+    return out
+
+
+@router.get("/api/ops/discovery")
+def discovery_list(request: Request, state: str = "live", db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    out = pf.discovery_ranked(db, org, _ws(request), state if state in ("live", "resolved", "dismissed") else "live")
+    db.commit()
+    return out
+
+
+@router.get("/api/ops/investigation/{cid}")
+def investigation(cid: int, request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    d = pf.investigation(db, org, cid)
+    return d if d else JSONResponse({"error": "No such case."}, status_code=404)
+
+
+@router.get("/api/ops/engineering")
+def engineering(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    return pf.engineering_sessions(db, org, _ws(request))
+
+
+@router.get("/api/ops/engineering/{cid}")
+def engineering_session(cid: int, request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    d = pf.engineering_session(db, org, cid)
+    return d if d else JSONResponse({"error": "No such session."}, status_code=404)
+
+
+@router.get("/api/ops/runs/{rid}")
+def training_run(rid: int, request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    r = db.scalar(select(m.OpsTrainingRun).where(m.OpsTrainingRun.org_key == org, m.OpsTrainingRun.id == rid))
+    if r is None:
+        return JSONResponse({"error": "No such run."}, status_code=404)
+    ds = registry.get(r.industry).datasets().get(r.task)
+    return {"run": modeling.run_view(r), "label": ds.label if ds else r.task, "objective": ds.objective if ds else "",
+            "models": [modeling.model_view(x) for x in db.scalars(select(m.OpsModel).where(m.OpsModel.org_key == org, m.OpsModel.run_id == rid))]}
+
+
+@router.get("/api/ops/workflows")
+def workflows(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    return pf.workflows(db, org, _ws(request))
+
+
+@router.get("/api/ops/attribution")
+def attribution(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    return pf.impact(db, org, _ws(request))
+
+
+@router.get("/api/ops/integrations")
+def integrations(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    return {**pf.integrations(db, org, _ws(request)), "can_edit": u.role == "admin"}
+
+
+@router.get("/api/ops/governance")
+def governance(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    out = pf.governance(db, org, _ws(request))
+    db.commit()
+    return {**out, "can_edit": u.role == "admin"}
 
 
 @router.post("/api/ops/engine/run")

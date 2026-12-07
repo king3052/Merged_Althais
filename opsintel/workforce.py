@@ -63,6 +63,8 @@ def feed(db: Session, org: str, state: str = "live") -> dict:
         f = findings.get(c.finding_id)
         if f is None:
             continue
+        if f.state == "superseded":
+            continue                                    # replaced by a newer finding for the same problem
         if state == "live" and (c.stage == "resolved" or f.state == "dismissed"):
             continue
         if state == "resolved" and c.stage != "resolved":
@@ -88,7 +90,7 @@ def feed(db: Session, org: str, state: str = "live") -> dict:
     counts = defaultdict(int)
     for c in cases:
         f = findings.get(c.finding_id)
-        if f is not None and f.state != "dismissed":
+        if f is not None and f.state not in ("dismissed", "superseded"):
             counts[engine.stage_shown(c, agents.get(c.agent_id), pol)] += 1
     return {"engine": engine_status(db, org), "cases": out, "counts": dict(counts), "labels": STAGE_LABEL}
 
@@ -134,15 +136,25 @@ def _stats(db: Session, org: str, agent: m.OpsAgent) -> dict:
             "simulated": all(c.simulated for c in cases) if cases else False}
 
 
-def workforce(db: Session, org: str) -> dict:
-    pol = autonomy.get(db, org)
+def workforce(db: Session, org: str, ws: str = "") -> dict:
+    pol = autonomy.get(db, org, ws or None)
     out = []
+    cons = db.scalars(select(m.OpsConnector).where(m.OpsConnector.org_key == org)).all()
     for a in db.scalars(select(m.OpsAgent).where(m.OpsAgent.org_key == org).order_by(m.OpsAgent.id)):
+        if ws and a.industry != ws:
+            continue
         t = registry.all_templates().get(a.template_key)
         model = db.get(m.OpsModel, a.model_id) if a.model_id else None
+        ad = registry.get(a.industry)
+        st = _stats(db, org, a)
+        n = st["actions_done"] + st["failed"] + st["awaiting"] + st["blocked"]
+        st["error_rate"] = round(st["failed"] / n, 4) if n else None
+        st["escalation_rate"] = round((st["awaiting"] + st["blocked"]) / n, 4) if n else None
         out.append({"id": a.id, "key": a.template_key, "name": agent_name(a), "industry": a.industry, "status": a.status, "status_reason": a.status_reason,
                     "version": a.version, "approach": a.approach, "purpose": t.purpose if t else "",
-                    "model": modeling.model_view(model) if model else None, "stats": _stats(db, org, a), "updated_at": _iso(a.updated_at)})
+                    "process": [s.label for s in ad.process_stages() if t and s.key in t.acts_at],
+                    "systems": [c.name for c in cons if c.industry == a.industry], "tools": t.tools if t else [], "permissions": t.permissions if t else [],
+                    "model": modeling.model_view(model) if model else None, "stats": st, "updated_at": _iso(a.updated_at)})
     return {"agents": out, "engine": engine_status(db, org), "mode": pol.mode}
 
 

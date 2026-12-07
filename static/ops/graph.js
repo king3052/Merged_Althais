@@ -330,9 +330,9 @@
 
   // ── minimap ──────────────────────────────────────────────────────────────────────────────────────────────
   P._drawMini = function () {
-    var b = this._bounds(), W = 180, H = 112, pad = 8, self = this;
-    var s = Math.min((W - pad * 2) / (b.x1 - b.x0 || 1), (H - pad * 2) / (b.y1 - b.y0 || 1));
-    var ox = pad + ((W - pad * 2) - (b.x1 - b.x0) * s) / 2 - b.x0 * s, oy = pad + ((H - pad * 2) - (b.y1 - b.y0) * s) / 2 - b.y0 * s;
+    var b = this._bounds(), MW = 180, MH = 112, pad = 8, self = this;
+    var s = Math.min((MW - pad * 2) / (b.x1 - b.x0 || 1), (MH - pad * 2) / (b.y1 - b.y0 || 1));
+    var ox = pad + ((MW - pad * 2) - (b.x1 - b.x0) * s) / 2 - b.x0 * s, oy = pad + ((MH - pad * 2) - (b.y1 - b.y0) * s) / 2 - b.y0 * s;
     this._mini = { s: s, ox: ox, oy: oy };
     var rects = [];
     this.pos.forEach(function (p, id) {
@@ -341,7 +341,7 @@
     });
     var r = this.el.getBoundingClientRect(), v = this.view;
     var vx = (-v.x / v.k) * s + ox, vy = (-v.y / v.k) * s + oy, vw = (r.width / v.k) * s, vh = (r.height / v.k) * s;
-    this.mini.firstChild.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    this.mini.firstChild.setAttribute('viewBox', '0 0 ' + MW + ' ' + MH);
     this.mini.firstChild.innerHTML = rects.join('') + '<rect class="m-view" x="' + vx + '" y="' + vy + '" width="' + vw + '" height="' + vh + '" rx="3"/>';
   };
   P._miniJump = function (e) {
