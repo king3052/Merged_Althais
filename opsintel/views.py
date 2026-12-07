@@ -65,7 +65,7 @@ class Ctx:
     """Everything one request needs, loaded once and only for this org and industry."""
 
     def __init__(self, db: Session, org: str, industry: str):
-        self.org, self.industry = org, industry
+        self.db, self.org, self.industry = db, org, industry
         self.ad = registry.get(industry)
         self.g = gr.load(db, org, industry)
         self.connectors = {c.id: c for c in db.scalars(select(m.OpsConnector).where(m.OpsConnector.org_key == org, m.OpsConnector.industry == industry))}
@@ -252,7 +252,12 @@ def agents(c: Ctx) -> dict:
     return {"nodes": nodes, "edges": edges}
 
 
-VIEWS = {"knowledge": knowledge, "process": process, "inefficiency": inefficiency, "agents": agents}
+def architecture(c: Ctx) -> dict:
+    from opsintel import architecture as arch
+    return arch.view(c)
+
+
+VIEWS = {"architecture": architecture, "knowledge": knowledge, "process": process, "inefficiency": inefficiency, "agents": agents}
 
 
 # ══ expanding a node ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -367,8 +372,44 @@ def _agents_for(c: Ctx, fids) -> List[dict]:
     return [{"id": f"agent:{k}", "label": c.templates[k].name, "state": "proposed"} for k in keys]
 
 
+def _system_sections(c: Ctx, conn, per) -> List[dict]:
+    run = c.db.scalar(select(m.OpsSyncRun).where(m.OpsSyncRun.org_key == c.org, m.OpsSyncRun.connector_id == conn.id).order_by(m.OpsSyncRun.id.desc()).limit(1))
+    cfg = m.unseal(conn.config) or {}
+    tables = list((cfg.get("tables") or {}).keys()) if isinstance(cfg, dict) else []
+    sync = [["Status", run.status if run else "never synced"], ["Last sync", conn.last_sync_at.strftime("%Y-%m-%d %H:%M") if conn.last_sync_at else "never"]]
+    if run:
+        sync += [["Received", f"{run.received:,}"], ["Created / updated", f"{run.created:,} / {run.updated:,}"], ["Rejected", f"{run.rejected:,}"]]
+    if conn.last_error:
+        sync.append(["Last error", conn.last_error[:160]])
+    caps = [f"Reads {t}" for t in (tables or list(c.ad.tables))] + [f"Supplies {_title(t).lower()} records ({n:,})" for t, n in per.items()]
+    caps.append("Incremental sync by cursor" if conn.kind in ("csv", "rest", "database") else "Push (signed)" if conn.kind in ("webhook", "extension") else "")
+    if conn.simulated:
+        caps.append("Sandbox write channel for agents (demo stand-in)")
+    return [{"title": "Synchronization", "rows": sync},
+            {"title": "Permissions", "rows": [["Access", "read-only" + (" · sandbox write" if conn.simulated else "")], ["Writes to the real system", "none (no write channel)"]]},
+            {"title": "Capabilities", "items": [x for x in caps if x]}]
+
+
+def _finding_sections(c: Ctx, r, stage_label: str) -> List[dict]:
+    from opsintel import architecture as arch
+    p = arch.priority(c, r)
+    ranked = sorted((arch.priority(c, x)["priority"] for x, _ in c.findings), reverse=True)
+    pos = ranked.index(p["priority"]) + 1 if p["priority"] in ranked else None
+    return [{"title": "Priority", "rows": [["Rank", f"#{pos} of {len(ranked)}" if pos else "—"], ["Priority score", _money(p["priority"])],
+                                           ["Estimated impact", _money(r.impact_dollars) + f" ({r.impact_basis})"],
+                                           ["Potential ROI (expected value)", _money(p["expected_value"]) + " = impact × confidence"],
+                                           ["Confidence", f"{round(p['confidence'] * 100)}%"],
+                                           ["Feasibility", "an action can fix it" if p["feasible"] else "no automated action yet (×0.4)"],
+                                           ["Risk", f"{r.risk} (×{p['risk_factor']})"], ["Implementation cost", f"{r.difficulty} (×{p['cost_factor']})"]]},
+            {"title": "Context", "rows": [["Root cause", c.by_id[r.id][1].get("cause", "")], ["Affected workflow", stage_label or "—"],
+                                          ["Discovered", r.created_at.strftime("%Y-%m-%d %H:%M") if r.created_at else "—"]]}]
+
+
 def detail(c: Ctx, node_id: str) -> dict:
     kind, _, rest = node_id.partition(":")
+    if kind == "arch":
+        from opsintel import architecture as arch
+        return arch.detail(c, node_id) or {"id": node_id, "kind": "unknown", "title": "Not found"}
     if kind == "type":
         n = c.g.counts()
         fids = [f for k, fs in c.cited.items() if k.split(":", 1)[0] == rest for f in fs]
@@ -438,7 +479,7 @@ def detail(c: Ctx, node_id: str) -> dict:
                 "systems": [{"id": f"sys:{cid}", "label": c.connectors[cid].name, "sub": f"{n} evidence records"} for cid, n in srcs.items() if cid in c.connectors],
                 "related": [{"id": f"stage:{stage}", "label": stage_label, "rel": "occurs at", "dir": "out", "verified": r.status == "verified"}] if stage else [],
                 "evidence": [{"id": f"rec:{e}", "label": c.record_node(*e.split(":", 1))["label"], "sub": c.record_node(*e.split(":", 1))["sub"]} for e in ev[:40]],
-                "evidence_total": len(ev), "state": r.state, "finding_id": r.id}
+                "evidence_total": len(ev), "state": r.state, "finding_id": r.id, "sections": _finding_sections(c, r, stage_label)}
     if kind == "agent" and rest in c.templates:
         t = c.templates[rest]
         fids = c.recommended.get(rest, [])
@@ -462,6 +503,7 @@ def detail(c: Ctx, node_id: str) -> dict:
                 "metrics": [{"label": "Records", "value": f"{sum(per.values()):,}"}, {"label": "Health", "value": conn.health},
                             {"label": "Last sync", "value": conn.last_sync_at.strftime("%Y-%m-%d %H:%M") if conn.last_sync_at else "never"}],
                 "related": [{"id": f"type:{t}", "label": _title(t), "rel": "syncs", "dir": "out", "count": n, "verified": True} for t, n in per.items()],
+                "sections": _system_sections(c, conn, per),
                 "findings": _findings_list(c, fids), "impact": _impact(c, fids)}
     if kind == "stage":
         stages, reached, waits = c.process_stats()
@@ -488,6 +530,9 @@ def detail(c: Ctx, node_id: str) -> dict:
 def card(c: Ctx, node_id: str) -> Optional[dict]:
     """One node's card, for adding it to the canvas when someone navigates to it from the panel."""
     kind, _, rest = node_id.partition(":")
+    if kind == "arch":
+        from opsintel import architecture as arch
+        return arch.card(c, node_id)
     try:
         if kind == "type" and rest in c.ad.entity_types:
             return c.type_node(rest)

@@ -17,6 +17,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function W(n) { return n && n._sat ? NW - IND : NW; }
   function H(n) { return n && n._sat ? SH : (n && n.kind === 'record' ? 56 : NH); }
+  function hid(set, n) { return !!n && (set.has(n.kind) || (n.band != null && set.has('band:' + n.band))); }
   function h(tag, cls, html) { var d = document.createElement(tag); if (cls) d.className = cls; if (html != null) d.innerHTML = html; return d; }
 
   function OpsGraph(el, opts) {
@@ -35,13 +36,14 @@
     this.world = h('div', 'og-world');
     this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     this.svg.setAttribute('class', 'og-edges');
-    this.svg.innerHTML = '<defs>' + ['verified', 'inferred', 'recommendation', 'instance', 'flow', 'provenance', 'on'].map(function (k) {
+    this.svg.innerHTML = '<defs>' + ['verified', 'inferred', 'recommendation', 'instance', 'flow', 'provenance', 'loop', 'on'].map(function (k) {
       return '<marker id="og-ar-' + k + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1,1.5 L9,5 L1,8.5" fill="none" class="og-ar og-ar-' + k + '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>';
     }).join('') + '</defs><g class="og-paths"></g>';
     this.paths = this.svg.querySelector('.og-paths');
+    this.lanes = h('div', 'og-lanes');
     this.labels = h('div', 'og-labels');
     this.layer = h('div', 'og-nodes');
-    this.world.appendChild(this.svg); this.world.appendChild(this.labels); this.world.appendChild(this.layer);
+    this.world.appendChild(this.lanes); this.world.appendChild(this.svg); this.world.appendChild(this.labels); this.world.appendChild(this.layer);
     el.appendChild(this.world);
     var ctl = h('div', 'og-ctl', [['zin', '+', 'Zoom in'], ['zout', '−', 'Zoom out'], ['fit', '⤢', 'Fit to screen'], ['full', '⛶', 'Fullscreen']].map(function (b) {
       return '<button type="button" data-a="' + b[0] + '" title="' + b[2] + '" aria-label="' + b[2] + '">' + b[1] + '</button>';
@@ -131,6 +133,7 @@
   // ── data ─────────────────────────────────────────────────────────────────────────────────────────────────
   P.setData = function (d) {
     this.nodes.clear(); this.edges.clear(); this.addedBy.clear(); this.expanded.clear(); this.sel = null; this.matches = null;
+    this.bands = d.bands || null;
     (d.nodes || []).forEach(function (n) { this.nodes.set(n.id, n); }, this);
     (d.edges || []).forEach(function (e) { this.edges.set(e.id, e); }, this);
     this.relayout(); this.fit(false, true);
@@ -138,7 +141,11 @@
   P.merge = function (d, parent) {
     var added = [];
     (d.nodes || []).forEach(function (n) {
-      if (!this.nodes.has(n.id)) { this.nodes.set(n.id, n); if (parent) this.addedBy.set(n.id, parent); added.push(n.id); }
+      if (!this.nodes.has(n.id)) {
+        var pn = parent && this.nodes.get(parent);
+        if (this.bands && n.band == null && pn) { n.band = pn.band; n.col = (pn.col || 0) + 1; }
+        this.nodes.set(n.id, n); if (parent) this.addedBy.set(n.id, parent); added.push(n.id);
+      }
     }, this);
     (d.edges || []).forEach(function (e) { if (!this.edges.has(e.id)) { if (parent) e._by = parent; this.edges.set(e.id, e); } }, this);
     if (parent) this.expanded.add(parent);
@@ -171,11 +178,13 @@
     var self0 = this, sats = new Map();
     this.nodes.forEach(function (n, id) {
       var a = n.attach && self0.nodes.get(n.attach);
-      n._sat = !!(a && !self0.hidden.has(a.kind) && !self0.hidden.has(n.kind));
+      n._sat = !!(a && !hid(self0.hidden, a) && !hid(self0.hidden, n));
       if (n._sat) { if (!sats.has(n.attach)) sats.set(n.attach, []); sats.get(n.attach).push(id); }
     });
     this.sats = sats;
-    var ids = Array.from(this.nodes.keys()).filter(function (id) { var n = this.nodes.get(id); return !this.hidden.has(n.kind) && !n._sat; }, this);
+    var ids = Array.from(this.nodes.keys()).filter(function (id) { var n = this.nodes.get(id); return !hid(this.hidden, n) && !n._sat; }, this);
+    if (this.bands) { this._bandLayout(ids, sats); return; }
+    this.lanes.innerHTML = '';
     var set = new Set(ids), out = {}, inn = {};
     ids.forEach(function (id) { out[id] = []; inn[id] = []; });
     this.edges.forEach(function (e) { if (set.has(e.source) && set.has(e.target) && e.source !== e.target) { out[e.source].push(e.target); inn[e.target].push(e.source); } });
@@ -219,8 +228,64 @@
     this._render();
   };
 
+
+  // banded layout (architecture view): each node names its band (a layer) and a column inside it. Bands are horizontal
+  // lanes stacked top to bottom; inside a lane work flows left to right by column, and each column is ordered by its
+  // neighbours (barycenter) to cut crossings. Edges between lanes run downward; feedback loops run up the left gutter.
+  var LANE_HEAD = 58, LANE_PAD = 30, LANE_GAP = 46;
+  P._bandLayout = function (ids, sats) {
+    var self = this, cols = {}, inn = {}, out = {}, set = new Set(ids);
+    ids.forEach(function (id) { inn[id] = []; out[id] = []; });
+    this.edges.forEach(function (e) { if (set.has(e.source) && set.has(e.target) && e.kind !== 'loop') { out[e.source].push(e.target); inn[e.target].push(e.source); } });
+    function colKey(id) { var n = self.nodes.get(id); return (n.band || 0) * 100 + (n.col || 0); }
+    ids.forEach(function (id) { var k = colKey(id); (cols[k] = cols[k] || []).push(id); });
+    var keys = Object.keys(cols).map(Number).sort(function (a, b) { return a - b; }), order = {};
+    keys.forEach(function (k) { cols[k].forEach(function (id, i) { order[id] = i; }); });
+    function bary(L, nb) {
+      var b = {}; L.forEach(function (id) {
+        var ns = nb[id].filter(function (x) { return x in order && colKey(x) !== colKey(id); });
+        b[id] = ns.length ? ns.reduce(function (s, x) { return s + (order[x] + 0.5) / cols[colKey(x)].length; }, 0) / ns.length : (order[id] + 0.5) / L.length;
+      });
+      L.sort(function (a, c) { return b[a] - b[c]; }); L.forEach(function (id, i) { order[id] = i; });
+    }
+    for (var it = 0; it < 4; it++) { keys.forEach(function (k) { bary(cols[k], inn); }); keys.slice().reverse().forEach(function (k) { bary(cols[k], out); }); }
+    function block(id) { var k = (sats.get(id) || []).length; return H(self.nodes.get(id)) + (k ? SG + k * (SH + SG) - SG : 0); }
+    var bands = {}, gy = GY;
+    keys.forEach(function (k) {
+      var b = Math.floor(k / 100), hgt = cols[k].reduce(function (t, id) { return t + block(id) + gy; }, -gy);
+      bands[b] = bands[b] || { cols: 0, h: 0 }; bands[b].cols = Math.max(bands[b].cols, k % 100 + 1); bands[b].h = Math.max(bands[b].h, hgt);
+    });
+    var used = Object.keys(bands).map(Number).sort(function (a, b) { return a - b; });
+    var maxW = Math.max.apply(null, used.map(function (b) { return bands[b].cols * (NW + GX) - GX; }));
+    var y = 0;
+    used.forEach(function (b) { var B = bands[b]; B.y = y; B.x = 0; y += LANE_HEAD + B.h + LANE_PAD + LANE_GAP; });
+    keys.forEach(function (k) {
+      var B = bands[Math.floor(k / 100)], L = cols[k], hgt = L.reduce(function (t, id) { return t + block(id) + gy; }, -gy);
+      var yy = B.y + LANE_HEAD + (B.h - hgt) / 2, xx = B.x + (k % 100) * (NW + GX);
+      L.forEach(function (id) {
+        self.pos.set(id, { x: xx, y: yy });
+        (sats.get(id) || []).forEach(function (sid, i) { self.pos.set(sid, { x: xx + IND, y: yy + H(self.nodes.get(id)) + SG + i * (SH + SG) }); });
+        yy += block(id) + gy;
+      });
+    });
+    var pad = 40, lanes = [];
+    used.forEach(function (b) {
+      var meta = self.bands[b] || { title: 'Layer ' + (b + 1) }, B = bands[b];
+      lanes.push('<div class="og-lane ln-' + esc(meta.kind || '') + '" style="transform:translate(' + (-pad) + 'px,' + (B.y - 6) + 'px);width:' + (maxW + pad * 2) + 'px;height:' + (LANE_HEAD + B.h + LANE_PAD + 6) + 'px">' +
+        '<div class="og-lane-h"><span class="og-lane-n">' + (b + 1) + '</span>' + esc(meta.title) + '</div></div>');
+    });
+    this._laneBox = { x0: -pad, x1: maxW + pad, y0: -6, y1: y - LANE_GAP };
+    this.lanes.innerHTML = lanes.join('');
+    this.el.classList.toggle('og-quiet', false);
+    this._render();
+  };
+  function vbez(a, b, wa, ha, wb) {   // top-down: from a's bottom to b's top
+    var x1 = a.x + wa / 2, y1 = a.y + ha, x2 = b.x + wb / 2, y2 = b.y, dy = Math.max(40, (y2 - y1) * 0.5);
+    return [x1, y1, x1, y1 + dy, x2, y2 - dy, x2, y2];
+  }
+
   // ── drawing ──────────────────────────────────────────────────────────────────────────────────────────────
-  var KIND_LABEL = { system: 'System', entity: 'Entity', record: 'Record', workflow: 'Process step', inefficiency: 'Inefficiency', agent: 'Agent' };
+  var KIND_LABEL = { intel: 'Organizational intelligence', model: 'Model intelligence', exec: 'Execution', guard: 'Governance', learn: 'Optimization', system: 'System', entity: 'Entity', record: 'Record', workflow: 'Process step', inefficiency: 'Inefficiency', agent: 'Agent' };
   P._card = function (n) {
     var ic = (this.o.icons || {})[n.kind] || '';
     var st = n.status ? ' s-' + n.status : '';
@@ -234,9 +299,9 @@
   };
   P._render = function () {
     var self = this, html = [];
-    this.nodes.forEach(function (n) { if (!self.hidden.has(n.kind)) html.push(self._card(n)); });
+    this.nodes.forEach(function (n) { if (!hid(self.hidden, n)) html.push(self._card(n)); });
     this.layer.innerHTML = html.join('');
-    this.nodes.forEach(function (n, id) { if (!self.hidden.has(n.kind)) self._place(id); });
+    this.nodes.forEach(function (n, id) { if (!hid(self.hidden, n)) self._place(id); });
     this._drawEdges(); this._classes(); this._drawMini();
   };
   P._place = function (id) {
@@ -255,14 +320,29 @@
   }
   P._drawEdges = function () {
     var self = this, ps = [], ls = [];
+    this._loopI = 0;
     this.edges.forEach(function (e, id) {
       var a = self.pos.get(e.source), b = self.pos.get(e.target);
       var na = self.nodes.get(e.source), nb = self.nodes.get(e.target);
-      if (!a || !b || !na || !nb || self.hidden.has(na.kind) || self.hidden.has(nb.kind)) return;
+      if (!a || !b || !na || !nb || hid(self.hidden, na) || hid(self.hidden, nb)) return;
       var k = e.kind || 'verified', sat = na._sat && na.attach === e.target ? [na, a, b] : nb._sat && nb.attach === e.source ? [nb, b, a] : null;
       if (sat) {   // a rail from the anchor down to the satellite: no arrow, no label (the nesting says it)
         var sp = sat[1], ap = sat[2], rx = ap.x + 13;
         ps.push('<path class="og-e og-rail e-' + k + '" data-e="' + esc(id) + '" data-s="' + esc(e.source) + '" data-t="' + esc(e.target) + '" d="M' + rx + ',' + (ap.y + H(self.nodes.get(sat[0].attach))) + ' L' + rx + ',' + (sp.y + SH / 2 - 6) + ' Q' + rx + ',' + (sp.y + SH / 2) + ' ' + (rx + 6) + ',' + (sp.y + SH / 2) + ' L' + sp.x + ',' + (sp.y + SH / 2) + '"/>');
+        return;
+      }
+      if (k === 'loop' && self._laneBox && self.bands) {   // feedback loop: down out of its lane, up the left gutter, into the target's left side
+        var li = (self._loopI = (self._loopI || 0) + 1), r = 12, sx = a.x + W(na) / 2, sy = a.y + H(na), by = self._laneBox.y1 + 18 + li * 16;
+        var gx = self._laneBox.x0 - 22 - li * 18, ty = b.y + H(nb) / 2, tx = b.x;
+        ps.push('<path class="og-e e-loop" data-e="' + esc(id) + '" data-s="' + esc(e.source) + '" data-t="' + esc(e.target) + '" d="M' + sx + ',' + sy + ' L' + sx + ',' + (by - r) + ' Q' + sx + ',' + by + ' ' + (sx - r) + ',' + by +
+          ' L' + (gx + r) + ',' + by + ' Q' + gx + ',' + by + ' ' + gx + ',' + (by - r) + ' L' + gx + ',' + (ty + r) + ' Q' + gx + ',' + ty + ' ' + (gx + r) + ',' + ty + ' L' + tx + ',' + ty + '" marker-end="url(#og-ar-loop)"/>');
+        if (e.label) ls.push('<div class="og-el e-loop" data-s="' + esc(e.source) + '" data-t="' + esc(e.target) + '" style="transform:translate(' + gx + 'px,' + ((ty + by) / 2 + li * 14) + 'px) translate(-50%,-50%)">' + esc(e.label) + '</div>');
+        return;
+      }
+      if (self.bands && na.band !== nb.band) {
+        var cv = vbez(a, b, W(na), H(na), W(nb));
+        ps.push('<path class="og-e e-' + k + '" data-e="' + esc(id) + '" data-s="' + esc(e.source) + '" data-t="' + esc(e.target) + '" d="M' + cv[0] + ',' + cv[1] + ' C' + cv[2] + ',' + cv[3] + ' ' + cv[4] + ',' + cv[5] + ' ' + cv[6] + ',' + cv[7] + '" marker-end="url(#og-ar-' + k + ')"/>');
+        if (e.label) { var mv = at(cv, 0.5); ls.push('<div class="og-el e-' + k + '" data-s="' + esc(e.source) + '" data-t="' + esc(e.target) + '" style="transform:translate(' + mv.x + 'px,' + mv.y + 'px) translate(-50%,-50%)">' + esc(e.label) + '</div>'); }
         return;
       }
       var c = bez(a, b, W(na), H(na), W(nb), H(nb));
@@ -292,17 +372,19 @@
   };
   P._bounds = function () {
     var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, self = this;
-    this.pos.forEach(function (p, id) { var n = self.nodes.get(id); if (!n || self.hidden.has(n.kind)) return; x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + W(n)); y1 = Math.max(y1, p.y + H(n)); });
+    this.pos.forEach(function (p, id) { var n = self.nodes.get(id); if (!n || hid(self.hidden, n)) return; x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + W(n)); y1 = Math.max(y1, p.y + H(n)); });
+    if (this.bands && this._laneBox && x0 !== Infinity) { y0 = Math.min(y0, this._laneBox.y0); y1 = Math.max(y1, this._laneBox.y1 + 70); x0 = Math.min(x0, this._laneBox.x0 - 90); x1 = Math.max(x1, this._laneBox.x1); }
     return x0 === Infinity ? { x0: 0, y0: 0, x1: NW, y1: NH } : { x0: x0, y0: y0, x1: x1, y1: y1 };
   };
   // readable: on first load never smaller than 0.72 (wide graphs start at their left edge; the minimap shows the rest)
   P.fit = function (anim, readable) {
     var b = this._bounds(), r = this.el.getBoundingClientRect(), pad = 56;
     var k = Math.min(1.05, Math.max(0.15, Math.min((r.width - pad * 2) / (b.x1 - b.x0), (r.height - pad * 2) / (b.y1 - b.y0))));
-    if (readable) k = Math.max(k, Math.min(0.72, 1.05));
+    if (readable) k = this.bands ? Math.max(Math.min(1.05, (r.width - pad * 2) / (b.x1 - b.x0)), 0.62) : Math.max(k, Math.min(0.72, 1.05));
     if (anim) this._animate();
     var w = (b.x1 - b.x0) * k, x = w > r.width - pad * 2 ? pad - b.x0 * k : (r.width - w) / 2 - b.x0 * k;
-    this.view = { k: k, x: x, y: (r.height - (b.y1 - b.y0) * k) / 2 - b.y0 * k };
+    var hh = (b.y1 - b.y0) * k, yv = hh > r.height - pad * 2 && this.bands ? pad * 0.5 - b.y0 * k : (r.height - hh) / 2 - b.y0 * k;
+    this.view = { k: k, x: x, y: yv };
     this._apply();
   };
   P.focus = function (id, select) {
@@ -326,7 +408,7 @@
     this.matches = m; this._classes();
     return Array.from(m);
   };
-  P.setHidden = function (set) { this.hidden = set; if (this.sel && this.hidden.has((this.nodes.get(this.sel) || {}).kind)) this.sel = null; this.relayout(); };
+  P.setHidden = function (set) { this.hidden = set; if (this.sel && hid(this.hidden, this.nodes.get(this.sel))) this.sel = null; this.relayout(); };
 
   // ── minimap ──────────────────────────────────────────────────────────────────────────────────────────────
   P._drawMini = function () {
@@ -336,7 +418,7 @@
     this._mini = { s: s, ox: ox, oy: oy };
     var rects = [];
     this.pos.forEach(function (p, id) {
-      var n = self.nodes.get(id); if (!n || self.hidden.has(n.kind)) return;
+      var n = self.nodes.get(id); if (!n || hid(self.hidden, n)) return;
       rects.push('<rect class="m-' + esc(n.kind) + (id === self.sel ? ' m-sel' : '') + '" x="' + (ox + p.x * s) + '" y="' + (oy + p.y * s) + '" width="' + Math.max(2, W(n) * s) + '" height="' + Math.max(2, H(n) * s) + '" rx="1.5"/>');
     });
     var r = this.el.getBoundingClientRect(), v = this.view;

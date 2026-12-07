@@ -1,4 +1,4 @@
-/* Althais Intelligence workspace (opsintel): four views over one org's operational graph, a search, kind filters, and
+/* Althais Intelligence workspace (opsintel): five views (the Intelligence Architecture first) over one org's operational graph, a search, kind filters, and
    the intelligence panel for whatever node is selected. Data: /api/ops/views/*, /api/ops/expand, /api/ops/node,
    /api/ops/card, /api/ops/search. The same component serves every industry adapter. */
 (function () {
@@ -12,33 +12,41 @@
     record: S('<path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10.5a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5z"/><path d="M14 3.5V8h4M9 12.5h6M9 16h4"/>'),
     workflow: S('<circle cx="6" cy="6.5" r="2"/><circle cx="18" cy="17.5" r="2"/><path d="M8 6.5h6.5a3 3 0 0 1 0 6h-5a3 3 0 0 0 0 6H16"/>'),
     inefficiency: S('<path d="M12 4 21 19.5H3z"/><path d="M12 10v4.2M12 17h.01"/>'),
-    agent: S('<rect x="4.5" y="8" width="15" height="11" rx="3"/><path d="M12 4.5V8M9.5 13h.01M14.5 13h.01M9.5 16h5"/>')
+    agent: S('<rect x="4.5" y="8" width="15" height="11" rx="3"/><path d="M12 4.5V8M9.5 13h.01M14.5 13h.01M9.5 16h5"/>'),
+    intel: S('<circle cx="12" cy="12" r="2.4"/><circle cx="5" cy="6" r="1.8"/><circle cx="19" cy="6" r="1.8"/><circle cx="5" cy="18" r="1.8"/><circle cx="19" cy="18" r="1.8"/><path d="M6.5 7.2 10.2 10.5M17.5 7.2l-3.7 3.3M6.5 16.8l3.7-3.3M17.5 16.8l-3.7-3.3"/>'),
+    model: S('<path d="M12 3.5 20 8v8l-8 4.5L4 16V8z"/><path d="M4 8l8 4.5L20 8M12 12.5V20.5"/><circle cx="12" cy="12.5" r="1.2"/>'),
+    exec: S('<path d="M13 3.5 5.5 13.5H11l-1 7 7.5-10H12z"/>'),
+    guard: S('<path d="M12 3.5 19 6.5v5.2c0 4.2-2.9 7.4-7 8.8-4.1-1.4-7-4.6-7-8.8V6.5z"/><path d="m9 12 2.2 2.2L15.5 10"/>'),
+    learn: S('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>')
   };
   var KINDS = [['system', 'Systems'], ['entity', 'Entities'], ['record', 'Records'], ['workflow', 'Process'], ['inefficiency', 'Inefficiencies'], ['agent', 'Agents']];
-  var VIEWS = [['knowledge', 'Knowledge Graph', 'Systems, entities and how their records connect.'],
+  var VIEWS = [['architecture', 'Intelligence Architecture', 'How Althais connects, understands, discovers, models, executes, governs and improves. Live from this workspace.'],
+               ['knowledge', 'Knowledge Graph', 'Systems, entities and how their records connect.'],
                ['process', 'Process Map', 'How work flows, computed from record timestamps.'],
                ['inefficiency', 'Inefficiency Map', 'Discovered problems and what they affect.'],
                ['agents', 'Agent Map', 'Agents, the problems they address, where they act.']];
   var REL_KIND = { verified: 'Verified', inferred: 'Inferred' };
 
   function Intel(root) {
-    this.root = root; this.view = 'knowledge'; this.industry = ''; this.hidden = new Set(); this.trail = [];
+    this.root = root; this.view = 'architecture'; this.source = 'live'; this.snap = null; this.industry = ''; this.hidden = new Set(); this.trail = [];
     root.innerHTML =
       '<div class="iw-bar"><div class="seg iw-views">' + VIEWS.map(function (v) { return '<button data-v="' + v[0] + '">' + v[1] + '</button>'; }).join('') + '</div>' +
-      '<select class="iw-ind" aria-label="Industry"></select><span class="syn iw-syn" style="display:none" title="This industry holds synthetic demo data: findings and dollars are illustrative">SYNTHETIC DATA</span><span class="iw-desc"></span>' +
+      '<div class="seg iw-src" title="Live: this workspace now. Snapshot: a filled-in demo workspace captured from the engine, read-only."><button data-s="live">Live</button><button data-s="snapshot">Snapshot</button></div>' +
+      '<select class="iw-ind" aria-label="Industry"></select><span class="syn iw-snapnote" style="display:none"></span><span class="syn iw-syn" style="display:none" title="This industry holds synthetic demo data: findings and dollars are illustrative">SYNTHETIC DATA</span><span class="iw-desc"></span>' +
       '<div class="iw-right"><div class="iw-search"><input type="text" placeholder="Search nodes and records" aria-label="Search"><div class="iw-res"></div></div></div></div>' +
-      '<div class="iw-filters">' + KINDS.map(function (k) { return '<button class="iw-chip on" data-k="' + k[0] + '"><span class="iw-kd k-' + k[0] + '"></span>' + k[1] + '</button>'; }).join('') +
-      '<span class="iw-legend"><span class="iw-ln ln-verified"></span>Verified<span class="iw-ln ln-inferred"></span>Inferred<span class="iw-ln ln-recommendation"></span>Recommended</span></div>' +
+      '<div class="iw-filters"><span class="iw-chips"></span>' +
+      '<span class="iw-legend"><span class="iw-ln ln-verified"></span>Verified<span class="iw-ln ln-inferred"></span>Inferred<span class="iw-ln ln-recommendation"></span>Recommended<span class="iw-ln ln-loop iw-arch-only"></span><span class="iw-arch-only">Feedback loop</span></span></div>' +
       '<div class="iw-body"><div class="iw-wrap"><div class="iw-canvas"></div><div class="iw-hint"></div></div><aside class="iw-panel" aria-label="Intelligence panel"></aside></div>';
     var self = this;
     this.$ = function (s) { return root.querySelector(s); };
     this.g = new window.OpsGraph(this.$('.iw-canvas'), {
       icons: ICONS,
       onSelect: function (id) { if (id) self.open(id, true); else self.close(); },
-      onExpand: function (id) { return j('/api/ops/expand?industry=' + encodeURIComponent(self.industry) + '&node=' + encodeURIComponent(id)).then(function (d) {
+      onExpand: function (id) { if (self.snapshot()) return Promise.resolve(null); return j('/api/ops/expand?industry=' + encodeURIComponent(self.industry) + '&node=' + encodeURIComponent(id)).then(function (d) {
         self.hint(d.total > d.shown ? 'Showing ' + d.shown + ' of ' + d.total.toLocaleString() + ' (records cited by findings first). Search to find others.' : ''); return d; }); }
     });
     this.$('.iw-views').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { self.view = b.dataset.v; self.load(); } });
+    this.$('.iw-src').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && b.dataset.s !== self.source) { self.source = b.dataset.s; self.load(); } });
     this.$('.iw-ind').addEventListener('change', function (e) { self.industry = e.target.value; self.load(); });
     this.$('.iw-filters').addEventListener('click', function (e) {
       var b = e.target.closest('.iw-chip'); if (!b) return;
@@ -71,6 +79,11 @@
     });
   }
   var P = Intel.prototype;
+  P.chips = function (bands) {
+    var hidden = this.hidden, items = bands ? bands.map(function (b, i) { return ['band:' + i, (i + 1) + ' · ' + b.title, b.kind]; }) : KINDS.map(function (k) { return [k[0], k[1], k[0]]; });
+    this.$('.iw-chips').innerHTML = items.map(function (k) { return '<button class="iw-chip' + (hidden.has(k[0]) ? '' : ' on') + '" data-k="' + esc(k[0]) + '"><span class="iw-kd k-' + esc(k[2]) + '"></span>' + esc(k[1]) + '</button>'; }).join('');
+    this.root.classList.toggle('iw-arch', !!bands);
+  };
   P.hint = function (t) { var el = this.$('.iw-hint'); el.textContent = t; el.classList.toggle('on', !!t); };
 
   P.load = function () {
@@ -78,7 +91,17 @@
     this.root.querySelectorAll('.iw-views button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === self.view); });
     this.$('.iw-desc').textContent = VIEWS.filter(function (v) { return v[0] === self.view; })[0][2];
     this.close(); this.hint('');
-    return j('/api/ops/views/' + this.view + '?industry=' + encodeURIComponent(this.industry)).then(function (d) {
+    var arch = this.view === 'architecture';
+    this.$('.iw-src').style.display = arch ? '' : 'none';
+    this.root.querySelectorAll('.iw-src button').forEach(function (b) { b.classList.toggle('on', b.dataset.s === (arch ? self.source : 'live')); });
+    this.root.classList.toggle('iw-snap', this.snapshot());
+    var src = this.snapshot() ? this.fromSnap() : j('/api/ops/views/' + this.view + '?industry=' + encodeURIComponent(this.industry));
+    return src.then(function (d) {
+      if (arch && !self.snapshot() && !d.nodes.length && !self._autoSnap) { self._autoSnap = true; self.source = 'snapshot'; return self.load(); }   // nothing live yet: show the filled-in one
+      var note = self.$('.iw-snapnote');
+      note.style.display = self.snapshot() ? '' : 'none';
+      if (self.snapshot()) self.$('.iw-desc').textContent = 'The engine filled in on a demo workspace: every number as the engine computed it at capture time. Read-only.';
+      if (self.snapshot()) { note.textContent = 'SNAPSHOT · ' + d.captured_at; note.title = 'Captured from a synthetic demo workspace. Read-only: switch to Live for this workspace.'; }
       self.industry = d.industry;
       var sel = self.$('.iw-ind'), inds = Object.keys(d.industries);
       sel.innerHTML = inds.map(function (k) { return '<option value="' + esc(k) + '"' + (k === d.industry ? ' selected' : '') + '>' + esc(d.industries[k]) + '</option>'; }).join('');
@@ -87,16 +110,30 @@
         self.$('.iw-wrap').classList.add('empty');
         self.hint(inds.length ? 'Nothing to show in this view yet. Run discovery to find problems and agents.' : 'No systems connected yet. Add one under Integrations.');
       } else self.$('.iw-wrap').classList.remove('empty');
-      self.g.setHidden(new Set(self.hidden));
+      self.chips(d.bands || null);
+      self.g.hidden = new Set(self.hidden);
       self.g.setData(d);
       self.$('.iw-syn').style.display = d.synthetic ? '' : 'none';
     }).catch(function (e) { self.hint(e.message); });
+  };
+
+  P.snapshot = function () { return this.view === 'architecture' && this.source === 'snapshot'; };
+  P.fromSnap = function () {
+    var self = this;
+    var p = this.snap ? Promise.resolve(this.snap) : fetch('/static/ops/arch-snapshot.json', { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('No snapshot on this server.'); return r.json(); });
+    return p.then(function (snap) {
+      self.snap = snap;
+      var ind = snap.data[self.industry] ? self.industry : Object.keys(snap.data).indexOf('healthcare') >= 0 ? 'healthcare' : Object.keys(snap.data)[0];
+      var v = snap.data[ind].view;
+      return { industries: snap.industries, industry: ind, nodes: JSON.parse(JSON.stringify(v.nodes)), edges: JSON.parse(JSON.stringify(v.edges)), bands: v.bands, synthetic: true, captured_at: snap.captured_at };
+    });
   };
 
   // navigate to a node: select it if it's on the canvas, otherwise add it next to the current one
   P.go = function (id, rel, relkind) {
     var self = this;
     if (this.g.has(id)) { this.g.focus(id); return; }
+    if (this.snapshot()) { this.open(id, true); return; }
     j('/api/ops/card?industry=' + encodeURIComponent(this.industry) + '&id=' + encodeURIComponent(id)).then(function (n) {
       var from = self.g.sel, edges = [];
       if (from && rel) edges.push({ id: from + '>' + id + '>' + rel, source: from, target: id, label: rel, kind: relkind || 'verified' });
@@ -111,6 +148,12 @@
     if (push && this.trail[this.trail.length - 1] !== id) this.trail.push(id);
     this.root.classList.add('panel-open');
     panel.innerHTML = '<div class="ip-load">Loading…</div>';
+    if (this.snapshot()) {
+      var d = this.snap && this.snap.data[this.industry] && this.snap.data[this.industry].details[id];
+      panel.innerHTML = d ? this.panel(d) + '<p class="ip-note ip-snapfoot">Snapshot captured ' + esc(this.snap.captured_at) + ' from a synthetic demo workspace. Switch to Live for this workspace.</p>'
+        : '<div class="ip-load">Not in the snapshot. Switch to Live to open it.</div>';
+      panel.scrollTop = 0; return;
+    }
     j('/api/ops/node?industry=' + encodeURIComponent(this.industry) + '&id=' + encodeURIComponent(id)).then(function (d) { panel.innerHTML = self.panel(d); panel.scrollTop = 0; })
       .catch(function (e) { panel.innerHTML = '<div class="ip-load err">' + esc(e.message) + '</div>'; });
   };
@@ -154,6 +197,12 @@
       h += sec('Decision', '<div class="ip-actions">' + (d.state !== 'accepted' ? '<button class="btn sm" data-act="accept" data-fid="' + d.finding_id + '">Accept</button>' : '') +
         (d.state !== 'dismissed' ? '<button class="btn sm ghost" data-act="dismiss" data-fid="' + d.finding_id + '">Dismiss</button>' : '') + '<span class="ip-note">Now ' + esc(d.state) + '</span></div>');
     }
+    (d.sections || []).forEach(function (s) {
+      var body = s.rows ? '<div class="ip-kv">' + s.rows.map(function (r) { return '<span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b>'; }).join('') + '</div>'
+        : s.items ? list(s.items)
+        : s.links ? s.links.map(function (l) { return go(l.id, '<span class="ip-row"><span class="ip-rl">' + esc(l.label) + '</span><span class="ip-rv">' + esc(l.sub || '') + '</span></span>'); }).join('') : '';
+      h += sec(esc(s.title), body);
+    });
     if (d.systems && d.systems.length) h += sec('Connected systems', d.systems.map(function (s) { return go(s.id, '<span class="ip-row"><span class="ip-ic k-system">' + ICONS.system + '</span><span class="ip-rl">' + esc(s.label) + '</span><span class="ip-rv">' + esc(s.sub || '') + '</span></span>', 'syncs', 'verified'); }).join(''));
     if (d.related && d.related.length) h += sec('Relationships', d.related.map(function (r) {
       var kind = r.verified ? 'verified' : 'inferred';

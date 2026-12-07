@@ -163,6 +163,28 @@ svg.graph text{fill:var(--ink);font:12px Inter,system-ui,sans-serif}svg.graph .l
 .og-mini svg{width:100%;height:100%;display:block}.og-mini rect{fill:var(--line)}
 .og-mini .m-entity{fill:var(--blue);opacity:.45}.og-mini .m-record{fill:var(--blue);opacity:.25}.og-mini .m-workflow{fill:var(--green);opacity:.5}.og-mini .m-inefficiency{fill:var(--orange);opacity:.55}.og-mini .m-agent{fill:var(--purple);opacity:.5}.og-mini .m-system{fill:var(--ink2);opacity:.4}
 .og-mini .m-sel{opacity:1}.og-mini .m-view{fill:var(--ink);fill-opacity:.04;stroke:var(--ink2);stroke-width:1}
+/* intelligence architecture: seven layers in lanes */
+:root{--teal:#1f7a78;--teal-bg:#e3f2f1}:root[data-theme=dark]{--teal:#6fd0cb;--teal-bg:#142a29}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--teal:#6fd0cb;--teal-bg:#142a29}}
+.og-lanes{position:absolute;left:0;top:0}
+.og-lane{position:absolute;left:0;top:0;border-radius:16px;border:1px solid var(--line2);pointer-events:none}
+.og-lane::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--panel);opacity:.6}
+:root[data-theme=dark] .og-lane::before{opacity:.45}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .og-lane::before{opacity:.45}}
+.og-lane-h{position:absolute;left:22px;top:16px;display:flex;align-items:center;gap:10px;font-size:15px;font-weight:500;color:var(--ink);letter-spacing:-.005em;white-space:nowrap}
+.og-lane-n{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:12px;background:var(--gray-bg);color:var(--ink2)}
+.ln-intel .og-lane-n{background:var(--blue-bg);color:var(--blue)}.ln-inefficiency .og-lane-n{background:var(--orange-bg);color:var(--orange)}.ln-model .og-lane-n{background:var(--teal-bg);color:var(--teal)}
+.ln-exec .og-lane-n{background:var(--purple-bg);color:var(--purple)}.ln-guard .og-lane-n{background:var(--red-bg);color:var(--red)}.ln-learn .og-lane-n{background:var(--green-bg);color:var(--green)}
+.og-far .og-lane-h{font-size:24px}.og-far .og-lane-n{width:34px;height:34px;font-size:17px}
+.k-intel .og-ic{background:var(--blue-bg);color:var(--blue)}.k-model .og-ic{background:var(--teal-bg);color:var(--teal)}.k-exec .og-ic{background:var(--purple-bg);color:var(--purple)}
+.k-guard .og-ic{background:var(--red-bg);color:var(--red)}.k-learn .og-ic{background:var(--green-bg);color:var(--green)}
+.og-node.s-available{border-style:dashed}.og-node.s-available .og-l{color:var(--ink2)}.og-node.s-available .og-ic{opacity:.7}
+.og-e.e-loop{stroke:var(--green);stroke-dasharray:6 5;opacity:.7}.og-ar-loop{stroke:var(--green)}.og-el.e-loop{color:var(--green)}.og-e.e-loop.og-on{stroke:var(--green);opacity:1}
+.og-mini .m-intel{fill:var(--blue);opacity:.45}.og-mini .m-model{fill:var(--teal);opacity:.5}.og-mini .m-exec{fill:var(--purple);opacity:.5}.og-mini .m-guard{fill:var(--red);opacity:.45}.og-mini .m-learn{fill:var(--green);opacity:.5}
+.iw-kd.k-intel{background:var(--blue)}.iw-kd.k-model{background:var(--teal)}.iw-kd.k-exec{background:var(--purple)}.iw-kd.k-guard{background:var(--red)}.iw-kd.k-learn{background:var(--green)}
+.iw-ln.ln-loop{border-top:1.5px dashed var(--green)}.iw-arch-only{display:none}.iw-arch .iw-arch-only{display:inline-block}
+.iw-chips{display:contents}.iw-src button{min-width:64px}.iw-snap .og-x{display:none}.ip-snapfoot{padding:0 22px 22px}.iw-arch .iw-body{min-height:max(620px,calc(100vh - 330px))}
+.ip-kind.k-intel{color:var(--blue)}.ip-kind.k-model{color:var(--teal)}.ip-kind.k-exec{color:var(--purple)}.ip-kind.k-guard{color:var(--red)}.ip-kind.k-learn{color:var(--green)}
 /* intelligence panel */
 .ip-load{padding:24px;color:var(--muted)}
 .ip-head{padding:18px 20px 14px;border-bottom:1px solid var(--line2)}
@@ -475,7 +497,7 @@ async function teamDemo(b){b.disabled=true;b.textContent='Loading…';try{await 
 async function althais(b){b.disabled=true;try{const r=await post('/api/ops/connectors',{kind:'althais',industry:'healthcare',name:'Claims and payments in Althais'});
  await post(`/api/ops/connectors/${r.connector.id}/sync`);await post('/api/ops/discover');route()}catch(x){alert(x.message);b.disabled=false}}
 function header(title,lead,btn){return `<div class=head><div><h1>${title}</h1><p class=lead>${lead}</p></div>${btn||''}</div>`}
-async function vIntelligence(){return header('Intelligence','How the organization operates, built from its connected records: the knowledge graph, system map, business process, entities, where value is lost, and which agents and models act where.','')+'<div class=iw id=intel></div>'}
+async function vIntelligence(){return header('Intelligence','How Althais understands, engineers, executes and keeps improving this organization&#39;s operations: its intelligence architecture, knowledge graph, business process, where value is lost, and which agents and models act where.','')+'<div class=iw id=intel></div>'}
 async function vAsk(){return '<div class=cb id=chat></div>'}
 const VIEWS={command:()=>PF.command(),discovery:a=>PF.discovery(a),ask:vAsk,engineering:a=>PF.engineering(a),models:a=>PF.models(a),workforce:()=>OpsWF.agents(),
  intelligence:vIntelligence,workflows:()=>PF.workflows(),impact:()=>PF.impact(),integrations:()=>PF.integrations(),governance:()=>PF.governance()};

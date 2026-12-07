@@ -304,7 +304,7 @@ def intel_view(view: str, request: Request, industry: str = "", db=Depends(_db))
     if bad:
         return bad
     if view not in vw.VIEWS:
-        return JSONResponse({"error": "knowledge, process, inefficiency or agents"}, status_code=404)
+        return JSONResponse({"error": "architecture, knowledge, process, inefficiency or agents"}, status_code=404)
     inds = discovery.industries(db, org)
     if not industry and inds:                                  # start where the most open problems are
         counts = dict(db.execute(select(m.OpsFinding.industry, func.count()).where(m.OpsFinding.org_key == org, m.OpsFinding.state.in_(("open", "accepted")))
