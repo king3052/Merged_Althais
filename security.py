@@ -696,7 +696,7 @@ def setup_page(request: Request, db: Session = Depends(get_db)):
         return RedirectResponse("/login", status_code=302)
     import main
     return main.templates.TemplateResponse(request, "setup_2fa.html", {"email": user.email, "required": mfa_required(user, db),
-                                                                        "enabled": bool(user.mfa_enabled), "next": "/portal" if getattr(user, "portal_only", 0) else "/overview"})
+                                                                        "enabled": bool(user.mfa_enabled), "next": "/portal" if getattr(user, "portal_only", 0) else __import__("auth").app_home(user)})
 
 
 _SETUP_OK = ("/setup-2fa", "/logout", "/api/me/2fa/", "/api/me/security", "/api/me", "/api/session/", "/static/", "/login", "/favicon")

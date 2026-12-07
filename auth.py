@@ -540,6 +540,14 @@ def require_user(request: Request, db: Session = Depends(get_db)) -> User:
 ROLE_LEVELS = {"viewer": 0, "front_desk": 0, "provider": 1, "biller": 2, "admin": 3}   # front desk: viewer level, plus patient intake and registration (require_any_role)
 
 
+def app_home(user) -> str:
+    """Where a signed-in person lands. Billers and admins in an organization open the Command Center (/ops); the EMR is
+    reached only by going to /emr. Everyone else (who can't open /ops) keeps the EMR overview."""
+    if ROLE_LEVELS.get(getattr(user, "role", None) or "viewer", 0) >= ROLE_LEVELS["biller"] and (getattr(user, "organization", "") or "").strip():
+        return "/ops"
+    return "/overview"
+
+
 def _role_level(user: User) -> int:
     return ROLE_LEVELS.get(user.role or "viewer", 0)
 
@@ -774,7 +782,7 @@ def finish_sign_in(request: Request, db: Session, user: User, detail: str = "") 
     import security
     setup = security.mfa_required(user, db) and not user.mfa_enabled
     # invited staff whose clinic only gives them the Staff Portal land there; everyone else in the app
-    resp = JSONResponse({"ok": True, "redirect": "/set-password" if temp_login else "/setup-2fa" if setup else "/portal" if getattr(user, "portal_only", 0) else "/overview"})
+    resp = JSONResponse({"ok": True, "redirect": "/set-password" if temp_login else "/setup-2fa" if setup else "/portal" if getattr(user, "portal_only", 0) else app_home(user)})
     _set_session_cookie(resp, user.id, request)
     return resp
 
@@ -799,7 +807,7 @@ async def set_own_password(request: Request, user: User = Depends(require_user),
     row, _ = security.session_row(request)
     security.password_changed(db, user, keep_sid=row.sid if row else "")
     setup = security.mfa_required(user, db) and not user.mfa_enabled
-    return {"ok": True, "redirect": "/setup-2fa" if setup else "/portal" if user.portal_only else "/overview"}
+    return {"ok": True, "redirect": "/setup-2fa" if setup else "/portal" if user.portal_only else app_home(user)}
 
 
 @router.get("/api/me")
@@ -852,7 +860,7 @@ def complete_onboarding(
     user.provider_name = provider_name.strip()
     user.onboarding_complete = 1
     db.commit()
-    return JSONResponse({"ok": True, "redirect": "/overview"})
+    return JSONResponse({"ok": True, "redirect": app_home(user)})
 
 
 @router.post("/api/change-password")

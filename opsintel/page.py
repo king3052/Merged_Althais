@@ -451,7 +451,7 @@ function setTheme(t){try{localStorage.setItem('althais-ops-theme',t)}catch(x){}
  if(t==='system')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t);drawTheme();if($('mini'))drawMini()}
 function drawTheme(){const cur=theme();$('theme').innerHTML=THEMES.map(([k,i,l])=>`<button class="${k===cur?'on':''}" onclick="setTheme('${k}')" title="${l} mode" aria-pressed="${k===cur}">${ico(i,14)}${l}</button>`).join('')}
 $('foot').insertAdjacentHTML('beforebegin','<div class=theme id=theme role=group aria-label="Color theme"></div>');drawTheme();
-$('foot').innerHTML=`<b>${e(ME.org||'')}</b>${e(ME.name)} · ${e(ME.role)}<br><a href="/v4/overview">Open EMR</a> · <a href="/logout">Sign out</a>`;
+$('foot').innerHTML=`<b>${e(ME.org||'')}</b>${e(ME.name)} · ${e(ME.role)}<br><a href="/logout">Sign out</a>`;
 function setCollapsed(on){$('app').classList.toggle('collapsed',on);if(on&&window.drawMini)drawMini();const b=$('collapse');b.title=b.ariaLabel=on?'Expand sidebar':'Collapse sidebar';try{localStorage.setItem('althais-ops-side',on?'1':'')}catch(x){}}
 $('collapse').onclick=()=>setCollapsed(!$('app').classList.contains('collapsed'));
 try{if(localStorage.getItem('althais-ops-side'))setCollapsed(true)}catch(x){}

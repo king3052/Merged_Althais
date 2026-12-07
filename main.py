@@ -726,6 +726,9 @@ def _home_for_user_base(user, products=None) -> str:
         return "/set-password"   # signed in with an invitation's temporary password
     if getattr(user, "portal_only", 0):
         return "/portal"   # invited staff whose clinic gives them the Staff Portal only
+    from auth import app_home
+    if app_home(user) == "/ops":
+        return "/ops"          # the Command Center; the EMR is reached only at /emr
     products = products if products is not None else _user_products(user)
     blocked = member_blocked(user)
     home = _home_for(products)
@@ -748,16 +751,17 @@ async def onboarding(request: Request, user=Depends(current_user)):
         return RedirectResponse(url="/login", status_code=302)
     # Already done - skip straight to the app
     if getattr(user, "onboarding_complete", 1):
-        return RedirectResponse(url="/overview", status_code=302)
+        return RedirectResponse(url=_home_for_user(user), status_code=302)
     return templates.TemplateResponse(request, "onboarding.html", {"user": user})
 
 
 @app.get("/emr")
 async def emr(request: Request, user=Depends(current_user)):
     """The full clinical EMR workspace (patient chart SPA), unchanged, reached from
-    the EMR workspace's sub-pages for deep patient-record functionality."""
+    the EMR workspace's sub-pages for deep patient-record functionality. Typing /emr is the way into the EMR: signing in
+    otherwise lands on the Command Center (/ops)."""
     if not user:
-        return RedirectResponse(url="/login", status_code=302)
+        return RedirectResponse(url="/login?next=/emr", status_code=302)
     return _gate(request, user) or _v4_redirect(request, user) or _render_emr(user)
 
 

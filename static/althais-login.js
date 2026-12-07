@@ -4,6 +4,12 @@
   var mode = "login"; // "login" | "register" | "mfa" (the code after a correct password)
   var challenge = "";
   function $(id) { return document.getElementById(id); }
+  // ?next=/emr (or another page on this site) wins over the default landing page, except for the setup steps that must come first
+  function nextOr(dest) {
+    var n = new URLSearchParams(location.search).get("next") || "";
+    var setup = dest === "/set-password" || dest === "/setup-2fa" || dest === "/onboarding";
+    return n && n.charAt(0) === "/" && n.charAt(1) !== "/" && n.indexOf("\\") < 0 && !setup ? n : (dest || "/ops");
+  }
   var msg = $("auth-msg"), btn = $("submit-btn"), label = $("submit-label");
   var fields = ["f-email", "f-password"];
 
@@ -130,7 +136,7 @@
     }).then(function (r) {
       if (r.ok && r.data && r.data.ok) {
         label.textContent = "Redirecting…";
-        window.location.href = r.data.redirect || "/overview";
+        window.location.href = nextOr(r.data.redirect);
         return;
       }
       if (r.ok && r.data && r.data.mfa) { btn.disabled = false; mfaMode(r.data.challenge); return; }
@@ -154,7 +160,7 @@
       .then(function (r) {
         if (r.ok && r.data.ok) {
           label.textContent = "Redirecting…";
-          var go = function () { window.location.href = r.data.redirect || "/overview"; };
+          var go = function () { window.location.href = nextOr(r.data.redirect); };
           if (r.data.notice) { showMsg(r.data.notice, "ok"); setTimeout(go, 3500); } else go();
           return;
         }
