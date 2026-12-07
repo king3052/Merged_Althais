@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field, field_validator
 if TYPE_CHECKING:
     from opsintel.graph import GraphView
 
-ConnectorKind = Literal["csv", "rest", "webhook", "database", "extension"]
+ConnectorKind = Literal["csv", "rest", "webhook", "database", "extension", "althais"]
 Access = Literal["read"]          # Phase 1: there is no other value. Write access needs the Agent engine's approval flow.
 FindingStatus = Literal["verified", "hypothesis"]
 RelationMethod = Literal["key_match", "timestamp", "rule", "llm"]

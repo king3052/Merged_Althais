@@ -50,6 +50,7 @@ LIVE = ("open", "accepted")
 OBSERVE_WAIT = "Observe mode: Althais investigates but doesn't develop agents or change anything. An admin can change this in Permissions."
 DISCOVER_EVERY_H = 6
 SUSPEND_WINDOW, SUSPEND_FAILURES = 5, 2
+MIN_HELDOUT = 20                     # fewer held-out records than this and validation doesn't judge precision
 
 
 class IllegalStage(ValueError):
@@ -311,8 +312,12 @@ def h_validate(db: Session, org: str, p: dict) -> None:
     ds = modeling.dataset_for(f.industry, f.agent_template)
     if ds is not None:
         name, met = modeling.incumbent_metrics(db, org, f.industry, ds.task)
-        results.append({"key": "precision", "ok": met.get("precision", 0) >= development.PRECISION_MIN, "value": met.get("precision"),
-                        "label": f"{name}: precision {met.get('precision', 0):.2f}, recall {met.get('recall', 0):.2f} on {met.get('n', 0)} held-out records"})
+        if met.get("n", 0) < MIN_HELDOUT:            # a precision measured on a handful of records says nothing either way
+            results.append({"key": "precision", "ok": None, "value": met.get("precision"),
+                            "label": f"{name}: only {met.get('n', 0)} held-out records, too few to measure precision (needs {MIN_HELDOUT}); a person approves"})
+        else:
+            results.append({"key": "precision", "ok": met.get("precision", 0) >= development.PRECISION_MIN, "value": met.get("precision"),
+                            "label": f"{name}: precision {met.get('precision', 0):.2f}, recall {met.get('recall', 0):.2f} on {met.get('n', 0)} held-out records"})
     passed = all(r["ok"] is not False for r in results)
     put(case, validation={"results": results, "tested": tested, "plans": plans, "at": m.now().isoformat()})
     if agent is not None:
@@ -376,7 +381,7 @@ def h_deploy(db: Session, org: str, p: dict) -> None:
             continue
         dollars = round(sum(float(s.get("dollars") or 0) for s in steps), 2)
         conn, why = (execution.channel_for(db, org, f.industry, a.table) if a.external else (None, ""))
-        verdict, reason = autonomy.decide(db, org, a, dollars, tested=bool((val.get("tested") or {}).get(key)))
+        verdict, reason = _authorize(db, org, a, conn, dollars, tested=bool((val.get("tested") or {}).get(key)))
         if why:
             status, reason = "blocked", why
         else:
@@ -391,6 +396,14 @@ def h_deploy(db: Session, org: str, p: dict) -> None:
         if status == "planned":
             jobs.enqueue(db, org, "execute", {"action": row.id}, key=f"execute:{row.id}")
     _settle(db, case)
+
+
+def _authorize(db: Session, org: str, a, conn: Optional[m.OpsConnector], dollars: float, *, tested: bool):
+    """autonomy.decide, unless the action goes through an adapter's write channel, which says itself what needs a person."""
+    ch = execution.channel_of(conn, a.table) if (a.external and conn is not None) else None
+    if ch is not None:
+        return ch.authorize(db, org, a, autonomy.get(db, org))
+    return autonomy.decide(db, org, a, dollars, tested=tested)
 
 
 # ── execute ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -418,16 +431,27 @@ def h_execute(db: Session, org: str, p: dict) -> None:
         event(db, org, "action_blocked", case=case, action_id=act.id, detail=act.reason)
         _settle(db, case)
         return
+    conn = db.get(m.OpsConnector, act.connector_id) if act.connector_id else None
     if act.status == "planned":                                   # authorized again now: the policy may have changed
         tested = bool((data(case).get("validation", {}).get("tested") or {}).get(act.action_key))
-        verdict, reason = autonomy.decide(db, org, a, act.dollars, tested=tested)
+        verdict, reason = _authorize(db, org, a, conn, act.dollars, tested=tested)
         if verdict != "execute":
             act.status, act.reason = ("awaiting_approval" if verdict == "approval" else "blocked"), reason
             event(db, org, "awaiting_approval" if verdict == "approval" else "action_blocked", case=case, action_id=act.id, detail=f"{a.label}: {reason}")
             _settle(db, case)
             return
     t0 = time.perf_counter()
-    conn = db.get(m.OpsConnector, act.connector_id) if act.connector_id else None
+    ch = execution.channel_of(conn, a.table) if (a.external and conn is not None and conn.org_key == org) else None
+    if ch is not None:                                            # an adapter's own write channel (execution.CHANNELS)
+        res = ch.execute(db, org, act, case, steps)
+        act.status, act.executed_at = "done", m.now()
+        act.result = m.seal({"applied": res["applied"], "steps": len(steps), "ms": round((time.perf_counter() - t0) * 1000, 2),
+                             "summaries": [s.get("summary", "") for s in steps][:50], "channel": ch.name, **(res.get("result") or {})})
+        event(db, org, "action_executed", case=case, agent_id=act.agent_id, action_id=act.id, actor=f"agent:{agent.template_key}",
+              detail=f"{a.label}: {res['applied']} of {len(steps)} {res.get('where') or 'handed to ' + ch.label}", simulated=act.simulated)
+        if case.stage == "active":
+            move(db, case, "monitoring", waiting=res.get("waiting") or "")
+        return
     if a.external:
         if conn is None or conn.org_key != org or not conn.simulated:
             act.status, act.reason = "blocked", "No write channel for this system."

@@ -2259,6 +2259,7 @@ def poll_eras() -> int:
             chx.save_connection(db, chx.PLATFORM, conn); db.commit()
             return 0
         n, done = 0, conn.get("lastEraId") or "0"
+        paid_orgs = set()
         for r in sorted(rows, key=lambda r: int(r["eraid"]) if r["eraid"].isdigit() else 0):
             try:
                 text = cmd.era_835(r["eraid"])
@@ -2270,7 +2271,7 @@ def poll_eras() -> int:
                     print(f"[RECOVERY] ERA {r['eraid']}: {e}")
                 try:            # kept for the clinic it pays, so Althais keeps watching its payments (monitor.py)
                     import monitor
-                    monitor.route_era(db, text, str(r["eraid"]))
+                    paid_orgs.update(monitor.route_era(db, text, str(r["eraid"])) or [])
                 except Exception as e:
                     print(f"[MONITOR] ERA {r['eraid']}: {type(e).__name__}")
                 db.commit()
@@ -2284,7 +2285,13 @@ def poll_eras() -> int:
         conn["lastEraId"], conn["lastEraPoll"] = done, _now().isoformat()
         chx.save_connection(db, chx.PLATFORM, conn)
         db.commit()
-        return n
+    if paid_orgs:       # the agents match the new payments to the fixes they sent, now rather than tonight (agent_loop.py)
+        try:
+            import agent_loop
+            agent_loop.payments_arrived(sorted(paid_orgs))
+        except Exception as e:
+            print(f"[AGENTS] payment check: {type(e).__name__}")
+    return n
 
 
 # ── The daily batch: a signed (approved) claim is queued; Althais submits every queued claim at the end of the day.
