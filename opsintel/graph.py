@@ -84,3 +84,19 @@ def load(db: Session, org: str, industry: str) -> GraphView:
         if ev.entity_type in types:
             g.add_event(ev.etype, (ev.entity_type, ev.entity_ext_id), ev.at, m.unseal(ev.attrs))
     return g
+
+
+def from_records(org: str, industry: str, records) -> GraphView:
+    """A view built from normalized records in memory, never stored: validation applies a planned change to a copy of the
+    source rows and re-runs the rules on this, so a fix is tested before it touches anything."""
+    g = GraphView(org, industry)
+    for r in records:
+        if r.kind == "entity":
+            if r.attrs or (r.etype, r.ext_id) not in g.nodes:
+                g.add_entity(r.etype, r.ext_id, dict(r.attrs), {"simulated": True})
+    for r in records:
+        if r.kind == "relation":
+            g.add_relation(r.etype, (r.src_type, r.src_ext_id), (r.dst_type, r.dst_ext_id), {"method": r.method, "evidence": r.evidence})
+        elif r.kind == "event":
+            g.add_event(r.etype, (r.entity_type, r.entity_ext_id), r.at, dict(r.attrs))
+    return g

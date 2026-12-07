@@ -188,7 +188,107 @@ svg.graph text{fill:var(--ink);font:12px Inter,system-ui,sans-serif}svg.graph .l
 .ip-events div{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:12px;color:var(--muted);padding:6px 0;border-bottom:1px solid var(--line2)}.ip-events div:last-child{border-bottom:0}.ip-events b{color:var(--ink);font-weight:500}
 .ip-def>div{margin-bottom:10px}.ip-def span{font-size:12px;color:var(--muted)}.ip-actions{display:flex;gap:8px;align-items:center;margin-top:6px}
 @media (max-width:980px){.panel-open .iw-panel{width:100%}.stats,.grid2,.lanes{grid-template-columns:1fr}.side{display:none}.main{margin:0;border-radius:0}.view{padding:26px 18px}}
-</style><script src="/static/ops/graph.js" defer></script><script src="/static/ops/intelligence.js" defer></script></head><body>
+/* ── autonomous workforce (static/ops/workforce.js) ── */
+.wf-strip{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid var(--line);background:var(--card);border-radius:11px;padding:9px 12px 9px 14px;margin-bottom:18px;font-size:13.5px;color:var(--ink2)}
+.wf-strip b{font-weight:500;color:var(--ink)}.wf-sep{width:1px;height:16px;background:var(--line)}
+.wf-live{display:inline-flex;align-items:center;gap:7px;color:var(--green);font-weight:500}.wf-live:before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 0 0 currentColor;animation:wfpulse 2s infinite}
+.wf-live.off{color:var(--muted)}.wf-live.off:before{animation:none}.wf-live.red{color:var(--red)}
+@keyframes wfpulse{0%{box-shadow:0 0 0 0 rgba(63,143,90,.45)}70%{box-shadow:0 0 0 7px rgba(63,143,90,0)}100%{box-shadow:0 0 0 0 rgba(63,143,90,0)}}
+.wf-seg{flex-wrap:wrap}
+.wf-case .find-h{padding-bottom:6px}.wf-sub{display:flex;align-items:center;gap:12px;padding:0 18px 12px;flex-wrap:wrap}
+.wf-crumbs{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}.wf-crumbs span.on{color:var(--ink);font-weight:500}.wf-crumbs i{font-style:normal;opacity:.6}
+.wf-wait{margin:0 18px 12px;padding:8px 12px;border-radius:9px;background:var(--gray-bg);color:var(--ink2);font-size:13px}
+.wf-approve{display:flex;align-items:center;gap:10px;margin:0 18px 12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:13.5px}.wf-approve>div{flex:1;min-width:0}
+.wf-ul{margin:6px 0 0;padding-left:18px;font-size:13.5px}.wf-ul li{margin:2px 0}
+.wf-stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.wf-stats>div{border:1px solid var(--line2);background:var(--card);border-radius:9px;padding:7px 11px;font-size:12px;color:var(--muted);min-width:96px}.wf-stats b{display:block;font-size:16px;font-weight:500;color:var(--ink)}
+.lanes{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:20px}.lanes .stat{padding:12px 14px}.lanes .v{font-size:20px}
+.wf-board{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;align-items:flex-start}
+.wf-col{flex:0 0 250px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}.wf-col-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.wf-tile{display:flex;flex-direction:column;gap:4px;background:var(--panel);border:1px solid var(--line2);border-radius:9px;padding:9px 10px;margin-top:8px;font-size:13px}.wf-tile:hover{border-color:var(--ink2)}.wf-tile b{font-weight:500}
+.wf-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.wf-mode{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;background:var(--panel)}.wf-mode.on,.wf-mode:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.wf-mode input{display:none}.wf-mode b{font-weight:500;font-size:15px}.wf-mode span{font-size:13px;color:var(--muted)}
+.wf-stop{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 18px}.wf-stop.on{border-color:var(--red);background:var(--red-bg)}
+.wf-num{width:90px;height:30px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink);padding:0 8px;font:inherit;text-align:right}
+.wf-scrim{position:fixed;inset:0;background:rgba(0,0,0,.18);opacity:0;pointer-events:none;transition:opacity .15s;z-index:40}
+.wf-drawer{position:fixed;top:10px;right:10px;bottom:10px;width:min(520px,calc(100vw - 20px));background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 20px 50px -20px rgba(0,0,0,.35);transform:translateX(110%);transition:transform .18s;z-index:41;display:flex;flex-direction:column}
+body.wf-open .wf-scrim{opacity:1;pointer-events:auto}body.wf-open .wf-drawer{transform:none}
+.wf-dh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line2);font-size:16px}.wf-dh b{font-weight:500}
+.wf-db{flex:1;overflow:auto;padding:16px 18px 24px;font-size:14px}.wf-db h4{font-size:13px;font-weight:500;color:var(--muted);margin:18px 0 6px}.wf-db .wf-wait{margin:10px 0}.wf-db .kv{grid-template-columns:130px 1fr}
+.wf-tl>div{position:relative;padding:0 0 12px 20px;border-left:1px solid var(--line);margin-left:5px}.wf-tl>div:last-child{border-left-color:transparent}
+.wf-tl i{position:absolute;left:-5px;top:4px;width:9px;height:9px;border-radius:50%;background:var(--muted)}.wf-tl i.green{background:#3f8f5a}.wf-tl i.purple{background:#7c6ae0}.wf-tl i.blue{background:#4a7bd6}.wf-tl i.red{background:var(--red)}
+.wf-tl b{font-weight:500;text-transform:capitalize}.wf-act{border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.wf-mt td,.wf-mt th{padding:7px 8px;font-size:12.5px}
+@media (max-width:980px){.lanes,.wf-modes{grid-template-columns:1fr 1fr}}
+/* ── Chat ── */
+.view.full{max-width:none;height:100%;padding:0}
+.cb{position:relative;display:grid;grid-template-columns:minmax(260px,25%) minmax(0,1fr);height:100%;min-height:0}
+.cb-side{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);background:var(--card)}
+.cb-top{display:flex;align-items:center;justify-content:space-between;padding:20px 18px 6px}.cb-top b{font-size:19px;font-weight:600;letter-spacing:-.01em}
+.cb-tools{display:flex;gap:2px}.cb-ib{background:none;border:0;color:var(--ink);width:32px;height:32px;border-radius:8px;display:grid;place-items:center;padding:0}.cb-ib:hover{background:var(--hover)}
+.cb-search{padding:6px 14px 2px}.cb-search input{width:100%;height:34px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink);padding:0 11px;font:inherit;font-size:13.5px;outline:none}.cb-search input:focus{border-color:var(--ink2)}
+.cb-pins{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:14px 10px 10px}
+.cb-pin{display:flex;flex-direction:column;align-items:center;gap:7px;background:none;border:0;border-radius:12px;padding:8px 2px;color:var(--ink);min-width:0}
+.cb-pin:hover{background:var(--hover)}.cb-pin.on{background:var(--active)}
+.cb-pin-av{position:relative;display:block;line-height:0;transition:transform .15s}.cb-pin:hover .cb-pin-av{transform:translateY(-2px) rotate(-3deg)}
+.cb-pin-av .cb-unread{position:absolute;top:2px;right:0;border:2px solid var(--card)}
+.cb-pin-nm{font-size:13.5px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cb-list{flex:1;min-height:0;overflow:auto;padding:2px 8px 10px}
+.cb-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-radius:11px;padding:9px 10px;color:var(--ink)}
+.cb-row:hover{background:var(--hover)}.cb-row.on{background:var(--active)}.cb-row .cb-blob{flex:none}
+.cb-row-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.cb-row-top{display:flex;align-items:baseline;gap:8px}.cb-row-top b{font-weight:600;font-size:14.5px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cb-row-tm{font-size:12px;color:var(--muted);flex:none}
+.cb-row-pv{font-size:13.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cb-row-pv.un{color:var(--ink2)}
+.cb-unread{width:9px;height:9px;border-radius:50%;background:#3d7bf0;flex:none;display:block}
+.cb-ws{display:flex;align-items:center;gap:10px;padding:14px 20px;border-top:1px solid var(--line2);color:var(--ink2);font-size:14px}.cb-ws span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cb-empty{color:var(--muted);font-size:13px;padding:14px 10px}
+.cb-main{display:flex;flex-direction:column;min-height:0;min-width:0}
+.cb-head{display:flex;flex-direction:column;align-items:center;padding:16px 20px 8px;gap:2px}
+.cb-who{display:flex;align-items:center;gap:9px;background:none;border:0;border-radius:10px;padding:5px 10px;color:var(--ink)}.cb-who:hover{background:var(--hover)}.cb-who b{font-size:17px;font-weight:600}.cb-who svg:last-child{color:var(--muted)}
+.cb-sub{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
+.cb-st{width:7px;height:7px;border-radius:50%;background:var(--muted)}.cb-st.green{background:#3f8f5a}.cb-st.purple{background:#7c6ae0}.cb-st.red{background:var(--red)}
+.cb-scroll{flex:1;min-height:0;overflow:auto}
+.cb-msgs{max-width:760px;margin:0 auto;padding:8px 28px 18px;display:flex;flex-direction:column}
+.cb-time{align-self:center;color:var(--muted);font-size:13px;margin:18px 0 10px}
+.cb-msg{display:flex;flex-direction:column;max-width:82%;margin:4px 0}
+.cb-msg.them{align-self:flex-start;align-items:flex-start}.cb-msg.me{align-self:flex-end;align-items:flex-end}
+.cb-tag{font-size:11.5px;color:var(--muted);margin:6px 4px 3px;letter-spacing:.01em}
+.cb-bub{background:var(--hover);border-radius:18px;padding:11px 16px;font-size:14.5px;line-height:1.5;overflow-wrap:anywhere}
+.cb-msg.me .cb-bub{background:var(--active);border:1px solid var(--line)}
+.cb-msg.warn .cb-bub{background:var(--red-bg)}
+.cb-bub p{margin:0}.cb-bub p+p,.cb-bub ul+p,.cb-bub p+ul{margin-top:8px}.cb-bub ul{margin:0;padding-left:18px}.cb-bub li{margin:3px 0}
+.cb-bub b{font-weight:600}.cb-bub code{font:12.5px ui-monospace,Menlo,monospace;background:var(--panel);padding:1px 5px;border-radius:5px}
+.cb-bub a{color:var(--blue);text-decoration:underline;text-underline-offset:2px}
+.cb-caret{display:inline-block;width:7px;height:15px;margin-left:2px;vertical-align:-2px;background:var(--ink2);border-radius:1px;animation:cbblink 1s steps(2) infinite}
+@keyframes cbblink{50%{opacity:0}}
+.cb-loading{display:flex;gap:5px;padding:5px 2px}.cb-loading span{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:cbdot 1.2s infinite ease-in-out}
+.cb-loading span:nth-child(2){animation-delay:.15s}.cb-loading span:nth-child(3){animation-delay:.3s}
+.cb-msgs>.cb-loading{align-self:center;margin-top:40px}
+@keyframes cbdot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+.cb-refs{display:flex;flex-direction:column;gap:6px;margin:7px 0 2px;width:100%}
+.cb-ref{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:12px;padding:6px 7px 6px 12px;background:var(--panel);font-size:13px;max-width:560px}
+.cb-ref a{color:var(--muted);flex:none}.cb-ref a:hover{color:var(--ink)}
+.cb-ref-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cb-chip{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:4px 12px;font-size:13px;white-space:nowrap}.cb-chip:hover{background:var(--hover)}
+.cb-chip.ok{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}.cb-chip.ok:hover{opacity:.9}.cb-chip:disabled{opacity:.5}
+.cb-state{font-size:12px;border-radius:999px;padding:2px 10px;background:var(--gray-bg);color:var(--muted)}.cb-state.s-accepted,.cb-state.s-resolved,.cb-state.s-active,.cb-state.s-monitoring,.cb-state.s-done,.cb-state.s-approved{background:var(--green-bg);color:var(--green)}.cb-state.s-requires_attention,.cb-state.s-awaiting_approval{background:var(--red-bg);color:var(--red)}.cb-state.s-developing,.cb-state.s-validating,.cb-state.s-training,.cb-state.s-deploying,.cb-state.s-improving{background:var(--purple-bg);color:var(--purple)}.cb-state.s-investigating{background:var(--blue-bg);color:var(--blue)}
+.cb-intro{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;margin:12vh auto 0;max-width:420px}.cb-intro b{font-size:18px;font-weight:600}.cb-intro p{margin:0;color:var(--muted);font-size:14px}
+.cb-foot{padding:6px 28px 14px;max-width:816px;width:100%;margin:0 auto}
+.cb-sugg{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:10px}
+.cb-comp{display:flex;align-items:flex-end;gap:6px;border:1px solid var(--line);border-radius:26px;background:var(--panel);padding:7px 8px 7px 8px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 6px 20px -12px rgba(0,0,0,.18)}
+.cb-comp:focus-within{border-color:var(--ink2)}
+.cb-comp textarea{flex:1;border:0;outline:0;resize:none;background:none;color:var(--ink);font:inherit;font-size:15px;line-height:22px;padding:5px 2px;max-height:160px}
+.cb-comp textarea::placeholder{color:var(--muted)}
+.cb-att{color:var(--ink2);flex:none}.cb-send{flex:none;width:34px;height:34px;border:0;border-radius:50%;background:none;color:var(--ink);display:grid;place-items:center;padding:0}.cb-send:disabled{color:var(--muted);cursor:default}.cb-send:not(:disabled):hover{background:var(--hover)}
+.cb-note{text-align:center;color:var(--muted);font-size:11.5px;margin-top:8px}
+.cb-err{color:var(--red)}
+.cb-menu{position:absolute;z-index:20;min-width:240px;max-width:360px;max-height:360px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 12px 32px -12px rgba(0,0,0,.28)}
+.cb-menu-h{font-size:12px;color:var(--muted);padding:6px 9px 4px}.cb-menu-l{font-size:13px;color:var(--muted);padding:8px 9px}
+.cb-menu button{display:flex;align-items:center;gap:9px;width:100%;background:none;border:0;border-radius:8px;padding:6px 9px;text-align:left;color:var(--ink);font-size:13.5px}
+.cb-menu button:hover{background:var(--hover)}.cb-menu button span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cb-menu button em{font-style:normal;color:var(--muted);font-size:12px}.cb-menu button b{font-weight:500;color:var(--muted)}
+@media (max-width:980px){.cb{grid-template-columns:1fr}.cb-side{display:none}.cb-msgs,.cb-foot{padding-left:14px;padding-right:14px}}
+</style><script src="/static/ops/graph.js" defer></script><script src="/static/ops/intelligence.js" defer></script><script src="/static/ops/chat.js" defer></script><script src="/static/ops/workforce.js" defer></script></head><body>
 <div class=app id=app>
 <aside class=side>
   <div class=brand><a class=logo href="#overview"><i>α</i><span>ALTHAIS</span></a><button class=icon-btn id=collapse title="Collapse sidebar" aria-label="Collapse sidebar">
@@ -211,6 +311,7 @@ const ADMIN=ME.role==='admin';
 const I={
  overview:'<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>',
  discovery:'<circle cx=11 cy=11 r=6.5 /><path d="m20 20-4.2-4.2"/>',
+ chat:'<path d="M5 18.5V7a2.5 2.5 0 0 1 2.5-2.5h9A2.5 2.5 0 0 1 19 7v6.5a2.5 2.5 0 0 1-2.5 2.5H9z"/><path d="M9 9.5h6M9 12.5h3.5"/>',
  agents:'<rect x=4.5 y=8 width=15 height=11 rx=3 /><path d="M12 4.5V8M9 13h.01M15 13h.01"/><path d="M9.5 16h5"/>',
  workflows:'<circle cx=6.5 cy=6.5 r=2 /><circle cx=17.5 cy=17.5 r=2 /><path d="M6.5 8.5v4a3 3 0 0 0 3 3h6M17.5 15.5v-4a3 3 0 0 0-3-3h-6"/>',
  intelligence:'<path d="M4 20h16M7 16V10M12 16V5M17 16v-4"/>',
@@ -221,13 +322,14 @@ const I={
  sliders:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx=16 cy=7 r=2 /><circle cx=10 cy=17 r=2 />',x:'<path d="M6 6l12 12M18 6 6 18"/>'};
 const ico=(k,s=18)=>`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round>${I[k]}</svg>`;
 const KIND_ICON={sync:['sync','green'],finding:['discovery','orange'],agent:['agents','purple'],decision:['check','green']};
-const NAV=[['overview','Overview'],['discovery','Discovery'],['agents','Agents'],['workflows','Workflows'],['intelligence','Intelligence'],['integrations','Integrations'],['impact','Impact']];
+const NAV=[['overview','Overview'],['discovery','Discovery'],['chat','Chat'],['agents','Agents'],['workflows','Workflows'],['intelligence','Intelligence'],['integrations','Integrations'],['impact','Impact']];
 let STATE={overview:null,agents:null};
 
 function navHTML(active,openCount){$('nav').innerHTML=NAV.map(([k,l])=>`<a href="#${k}" class="${k===active?'on':''}">${ico(k)}<span class=lbl>${l}</span>${k==='discovery'&&openCount?`<span class=badge>${openCount}</span>`:''}</a>`).join('')}
-function sideAgents(agents){const act=agents.filter(a=>a.state==='active'),prop=agents.filter(a=>a.state==='proposed');
- $('asec').textContent=act.length?'Active agents':'Proposed agents';const list=act.length?act:prop;
- $('alist').innerHTML=list.length?list.map(a=>`<a href="#agents"><span class="dot ${a.state==='active'?'green':'purple'}"></span><span class=nm>${e(a.name)}</span><span class="n ${a.state==='proposed'?'new':''}" title="findings that recommend it">${a.state==='proposed'?a.recommended_by.findings:''}</span></a>`).join(''):'<div class="small muted" style="padding:0 10px">None yet</div>'}
+function sideAgents(agents,dev){const DOT={active:'green',improving:'purple',developing:'purple',training:'purple',validating:'purple',ready:'purple',paused:'',suspended:'orange'};
+ if(dev&&dev.length){$('asec').textContent='Agents';$('alist').innerHTML=dev.map(a=>`<a href="#chat/${e(a.key)}" title="${e(a.status)}"><span class="dot ${DOT[a.status]||''}"></span><span class=nm>${e(a.name)}</span><span class="n ${a.stats.awaiting?'new':''}" title="awaiting approval">${a.stats.awaiting||''}</span></a>`).join('');return}
+ const prop=agents.filter(a=>a.state==='proposed');$('asec').textContent='Recommended agents';
+ $('alist').innerHTML=prop.length?prop.map(a=>`<a href="#chat/${e(a.key)}"><span class="dot purple"></span><span class=nm>${e(a.name)}</span><span class="n new" title="findings that recommend it">${a.recommended_by.findings}</span></a>`).join(''):'<div class="small muted" style="padding:0 10px">None yet</div>'}
 const THEMES=[['light','sun','Light'],['dark','moon','Dark'],['system','monitor','System']];
 function theme(){try{return localStorage.getItem('althais-ops-theme')||'system'}catch(x){return 'system'}}
 function setTheme(t){try{localStorage.setItem('althais-ops-theme',t)}catch(x){}
@@ -237,25 +339,27 @@ $('foot').insertAdjacentHTML('beforebegin','<div class=theme id=theme role=group
 $('foot').innerHTML=`<b>${e(ME.org||'')}</b>${e(ME.name)} · ${e(ME.role)}<br><a href="/v4/overview">Open EMR</a> · <a href="/logout">Sign out</a>`;
 $('collapse').onclick=()=>$('app').classList.toggle('collapsed');
 
-async function refreshChrome(active){try{const [o,a]=await Promise.all([j('/api/ops/overview'),j('/api/ops/agents')]);STATE.overview=o;STATE.agents=a;navHTML(active,o.findings.open);sideAgents(a.agents)}catch(x){navHTML(active,0)}}
+async function refreshChrome(active){try{const [o,a,w,fd]=await Promise.all([j('/api/ops/overview'),j('/api/ops/agents'),j('/api/ops/workforce'),j('/api/ops/feed')]);STATE.overview=o;STATE.agents=a;
+ navHTML(active,fd.cases.filter(c=>c.stage==='requires_attention').length||fd.cases.length);sideAgents(a.agents,w.agents)}catch(x){navHTML(active,0)}}
 
 function header(title,lead,btn){return `<div class=head><div><h1>${title}</h1><p class=lead>${lead}</p></div>${btn||''}</div>`}
 const oversight=`<a class=btn href="#agents">${ico('sliders',17)}Agent Oversight</a>`;
 function synBanner(o){return o.systems.synthetic?`<div class=banner><span class=syn>SYNTHETIC</span>${o.systems.synthetic} connected system${o.systems.synthetic>1?'s hold':' holds'} made-up demo data. Findings and dollars from ${o.systems.synthetic>1?'them':'it'} are illustrative, not real.</div>`:''}
 
 // ── Overview ─────────────────────────────────────────────────────────────────────────────────────────────
-async function vOverview(){const [o,a,act]=await Promise.all([j('/api/ops/overview'),j('/api/ops/agents'),j('/api/ops/activity?limit=8')]);
- const prop=a.agents.filter(x=>x.state==='proposed');const est=o.impact.estimated+o.impact.observed;
+async function vOverview(){const [o,w,fd,act]=await Promise.all([j('/api/ops/overview'),j('/api/ops/workforce'),j('/api/ops/feed'),j('/api/ops/activity?limit=8')]);
+ const est=o.impact.estimated+o.impact.observed;const activeN=w.agents.filter(x=>x.status==='active'||x.status==='improving').length;
+ const building=w.agents.filter(x=>['developing','training','validating','ready'].includes(x.status)).length;const waitN=fd.cases.reduce((t,c)=>t+c.awaiting.length,0);
  const items=act.items.map(it=>{const [ik,tone]=KIND_ICON[it.kind]||['check','gray'];return `<div class=item><div class="ic ${it.kind==='finding'&&it.tone==='blue'?'blue':tone}">${ico(ik,15)}</div><div class=tx><div class=t>${e(it.title)}</div><div class=sb>${e(it.sub)}</div></div><span class="pill ${e(it.tone)}">${e(it.pill)}</span><span class=tm>${ago(it.at)}</span></div>`}).join('');
- const flows=prop.slice(0,4).map(x=>`<div class=item><div class=tx><div class=t>${e(x.name)}</div><div class=sb>${x.recommended_by.findings} finding${x.recommended_by.findings>1?'s':''}${x.recommended_by.dollars?', '+money(x.recommended_by.dollars):''}</div></div><span class="pill purple lg"><span class=pd></span>Awaiting approval</span></div>`).join('');
+ const flows=fd.cases.slice(0,5).map(c=>`<a class=item href="#discovery/${c.id}"><div class=tx><div class=t>${e(c.finding.title)}</div><div class=sb>${e(c.agent.name||'')}${c.waiting?' · '+e(c.waiting):''}</div></div>${'<span class="pill '+({active:'green',monitoring:'green',resolved:'green',requires_attention:'red',paused:'gray'}[c.stage]||'purple')+' lg"><span class=pd></span>'+e(fd.labels[c.stage]||c.stage)+'</span>'}</a>`).join('');
  return header('Operational Intelligence','Real-time intelligence across your operations.',oversight)+synBanner(o)+`
  <div class=stats>
-  <div class=stat><div class=k>Active agents</div><div class=v>${o.agents.active}</div><div class="s ${prop.length?'up':''}">${prop.length?prop.length+' proposed, awaiting approval':'none proposed yet'}</div></div>
+  <div class=stat><div class=k>Active agents</div><div class=v>${activeN}</div><div class="s ${activeN?'up':''}">${w.mode==='observe'?'Observe mode: investigating only':[building?building+' in development':'',waitN?waitN+' change'+(waitN>1?'s':'')+' awaiting approval':''].filter(Boolean).join(' · ')||'working within your permissions'}</div></div>
   <div class=stat><div class=k>Inefficiencies found</div><div class=v>${o.findings.open}</div><div class=s>${o.findings.verified} verified · ${o.findings.hypothesis} hypothes${o.findings.hypothesis===1?'is':'es'}</div></div>
   <div class=stat><div class=k>Est. impact</div><div class=v>${money(est)}</div><div class=s>${o.systems.synthetic?'illustrative · ':''}${money(o.impact.observed)} observed, ${money(o.impact.estimated)} estimated</div></div></div>
  <div class=grid2>
   <div class=panel><div class=panel-h>Live activity<span class=live>Live</span></div>${items||`<div class=empty>Nothing yet. ${ADMIN?'Connect a system under Integrations.':'An admin connects systems under Integrations.'}</div>`}</div>
-  <div class=panel><div class=panel-h>Agent workflows<a class="small muted" href="#workflows">View all</a></div>${flows||'<div class=empty>Workflows appear when discovery recommends an agent.</div>'}</div></div>
+  <div class=panel><div class=panel-h>Autonomous workflows<a class="small muted" href="#workflows">View all</a></div>${flows||'<div class=empty>Workflows appear as Althais finds problems.</div>'}</div></div>
  ${o.top.length?`<h2>Top opportunities</h2><div class=panel style="padding:0 8px"><table class=tbl><thead><tr><th>Finding</th><th>Status</th><th class=r>Records</th><th class=r>Confidence</th><th class=r>Impact</th></tr></thead><tbody>${o.top.map(f=>`<tr><td><a href="#discovery/${f.id}">${e(f.title)}</a><div class="small muted">${e(f.industry)}</div></td><td>${statusPill(f.status)}</td><td class=r>${f.frequency}</td><td class=r>${Math.round(f.confidence*100)}%</td><td class=r>${f.impact_dollars?money(f.impact_dollars):'<span class=muted>—</span>'}<div class="small muted">${f.impact_dollars?(f.impact_basis==='observed'?'observed':'estimated'):''}</div></td></tr>`).join('')}</tbody></table></div>`:''}
  <p class=note>Verified findings are facts the records show directly; hypotheses are patterns worth checking. Every dollar figure shows its arithmetic in Discovery. An estimate is not a saving: verified impact counts only after an approved agent runs and the records show the change.</p>`}
 const statusPill=s=>s==='verified'?'<span class="pill green">Verified</span>':'<span class="pill blue">Hypothesis</span>';
@@ -273,32 +377,19 @@ function findingHTML(r,open){const f=r.finding||{};const im=f.impact||{};
  ${det.length?`<div>Details</div><div class=mono>${det.map(d=>e(Object.entries(d).map(([k,v])=>k+'='+(Array.isArray(v)?v.join('-'):v)).join('  '))).join('<br>')}</div>`:''}</div>
  <div class=row style="margin-top:16px">${r.state!=='accepted'?`<button class="btn sm" onclick="act(${r.id},'accept')">Accept</button>`:''}${r.state!=='dismissed'?`<button class="btn sm ghost" onclick="act(${r.id},'dismiss')">Dismiss</button>`:''}${r.state!=='open'?`<button class="btn sm ghost" onclick="act(${r.id},'reopen')">Reopen</button>`:''}
  <span class="small muted">${e(r.state)}${r.decided_by?' by '+e(r.decided_by):''} · rule ${e(r.rule)}</span></div></div></div>`}
-async function vDiscovery(arg){const r=await j('/api/ops/findings?state='+FSTATE);
- const seg=['open','accepted','dismissed','superseded','all'].map(s=>`<button class="${s===FSTATE?'on':''}" onclick="FSTATE='${s}';route()">${s[0].toUpperCase()+s.slice(1)}</button>`).join('');
- return header('Discovery','Where operations lose value, with the records that show it.',`<button class=btn id=run onclick="runDiscovery()">${ico('discovery',17)}Run discovery</button>`)+
- `<div class=toolbar><div class=seg>${seg}</div><span class="small muted" id=dmsg></span></div>`+(r.findings.length?r.findings.map(f=>findingHTML(f,String(f.id)===arg)).join(''):'<div class=empty>No findings here. Discovery reports only what the records show, so clean data gives none.</div>')}
+async function vDiscovery(arg){return OpsWF.discovery(arg)}
 async function runDiscovery(){const b=$('run');b.disabled=true;b.lastChild.textContent='Running…';try{const s=await post('/api/ops/discover');await route();$('dmsg').textContent=`${s.new} new · ${s.updated} updated · ${s.superseded} superseded`+(s.errors.length?' · '+s.errors.join('; '):'')}catch(x){$('dmsg').innerHTML='<span class=err>'+e(x.message)+'</span>';b.disabled=false}}
 async function act(id,a){try{await post(`/api/ops/findings/${id}/${a}`);route()}catch(x){alert(x.message)}}
 
 // ── Agents ───────────────────────────────────────────────────────────────────────────────────────────────
-async function vAgents(){const r=await j('/api/ops/agents');const c={};r.agents.forEach(a=>c[a.state]=(c[a.state]||0)+1);
- const lanes=r.states.map(s=>`<div class=stat><div class=k>${s[0].toUpperCase()+s.slice(1)}</div><div class=v>${c[s]||0}</div></div>`).join('');
- const L=(t,xs)=>xs&&xs.length?`<div><b>${t}</b><ul>${xs.map(x=>`<li>${e(x)}</li>`).join('')}</ul></div>`:'';
- return header('Agent Oversight','Every agent, what it may touch, how it is checked, and who approves it.','')+`<div class=lanes>${lanes}</div><div class=banner>${e(r.note)}</div>`+
- (r.agents.length?r.agents.map(a=>`<div class=agent><h3>${e(a.name)}<span class="pill ${a.state==='proposed'?'purple':'gray'}">${a.state==='proposed'?'Proposed':'Available'}</span><span class="pill gray">${e(a.industry)}</span></h3>
- <div class=muted style="margin-top:4px">${e(a.purpose)}</div>${a.state==='proposed'?`<div style="margin-top:10px">Recommended by <b>${a.recommended_by.findings}</b> finding${a.recommended_by.findings>1?'s':''}${a.recommended_by.dollars?` worth <b>${money(a.recommended_by.dollars)}</b>`:''}.</div>`:''}
- <div class=cols>${L('Instructions',a.instructions)}${L('Tools',a.tools)}${L('Permissions',a.permissions)}${L('Triggers',a.triggers)}${L('Validation',a.validation)}${L('Success metrics',a.success_metrics)}${a.existing_module?L('Runs today in',[a.existing_module]):''}</div>
- <div class=row style="margin-top:16px"><button class="btn sm" disabled title="The agent engine (Phase 2) adds replay on history, sandbox tests and approval">Approve for testing</button><span class="small muted">Human approval required. No write access or deployment without explicit authorization.</span></div></div>`).join(''):'<div class=empty>No agents to suggest until a system is connected.</div>')}
+async function vAgents(){return OpsWF.agents()}
+async function vPermissions(){return OpsWF.permissions()}
 
 // ── Workflows ────────────────────────────────────────────────────────────────────────────────────────────
-async function vWorkflows(){const r=await j('/api/ops/agents');const flows=r.agents.filter(a=>a.state==='proposed');
- const STEPS=[['Problem discovered','with evidence'],['Agent configured','from a tested template'],['Replay on history','what it would have caught'],['Human approval','an admin signs off'],['Deployed','read-only first'],['Outcome verified','before vs after']];
- return header('Workflows','How each recommended agent goes from a discovered problem to a verified outcome.','')+(flows.length?flows.map(a=>`<div class=agent><h3>${e(a.name)}<span class="pill purple lg"><span class=pd></span>Awaiting approval</span></h3>
- <div class=muted style="margin-top:4px">Trigger: ${e(a.triggers.join(' · '))} · ${a.recommended_by.findings} finding${a.recommended_by.findings>1?'s':''}${a.recommended_by.dollars?', '+money(a.recommended_by.dollars):''}</div>
- <div class=steps>${STEPS.map(([t,s],i)=>`<div class="step ${i<2?'done':i===2?'next':''}"><i></i><b>${t}</b>${s}</div>`).join('')}</div></div>`).join('')+
- '<p class=note>Steps after "Agent configured" arrive with the agent engine (Phase 2): replay, sandbox tests, approval and rollback. Nothing moves past approval without an admin.</p>':'<div class=empty>No workflows yet. Run discovery to get agent recommendations.</div>')}
+async function vWorkflows(){return OpsWF.workflows()}
 
 // ── Intelligence (the workspace lives in static/ops/intelligence.js) ─────────────────────────────────────
+async function vChat(){return '<div class=cb id=chat></div>'}
 async function vIntelligence(){return header('Intelligence','How your organization operates: its systems and records, how work flows, where value is lost, and which agents would fix it.','')+'<div class=iw id=intel></div>'}
 
 // ── Integrations ─────────────────────────────────────────────────────────────────────────────────────────
@@ -328,16 +419,21 @@ async function addC(){const k=$('nkind').value;const b={kind:k,industry:$('nind'
  catch(x){$('nmsg').innerHTML='<span class=err>'+e(x.message)+'</span>'}}
 
 // ── Impact ───────────────────────────────────────────────────────────────────────────────────────────────
-async function vImpact(){const o=await j('/api/ops/overview');
+async function vImpact(){const [o,w]=await Promise.all([j('/api/ops/overview'),j('/api/ops/workforce')]);
+ const sim=w.agents.reduce((t,a)=>t+a.stats.verified_ok,0),simv=w.agents.reduce((t,a)=>t+a.stats.resolved_value_estimated,0),done=w.agents.reduce((t,a)=>t+a.stats.actions_done,0);
  return header('Impact','Verified outcomes from approved agents.','')+`<div class=stats>
  <div class=stat><div class=k>Verified savings</div><div class=v>${money(o.impact.verified_savings)}</div><div class=s>measured after an approved change</div></div>
  <div class=stat><div class=k>Observed in records</div><div class=v>${money(o.impact.observed)}</div><div class=s>e.g. recorded nonconformance cost</div></div>
  <div class=stat><div class=k>Estimated opportunity</div><div class=v>${money(o.impact.estimated)}</div><div class=s>from your own payment history</div></div></div>
- <div class=empty>No verified outcomes yet. Impact counts only when an agent has been approved, has run, and the records afterwards show the change compared with before. Estimates are never shown here as savings.</div>`}
+ <h2>What agents did</h2><div class=stats>
+ <div class=stat><div class=k>Actions completed</div><div class=v>${done}</div><div class=s>every one logged, with its before-image</div></div>
+ <div class=stat><div class=k>Fixes verified in the records</div><div class=v>${sim}</div><div class=s>${w.agents.some(a=>a.stats.simulated)?'in SIMULATED demo systems':'re-read from the source system'}</div></div>
+ <div class=stat><div class=k>Value of fixed records</div><div class=v>${money(simv)}</div><div class=s>estimated; counted as savings only once paid</div></div></div>
+ <div class=empty>Verified savings are $0 until a real payment or cost record after an agent's change shows the difference. Fixes in simulated systems and estimates never count as savings.</div>`}
 
-const VIEWS={overview:vOverview,discovery:vDiscovery,agents:vAgents,workflows:vWorkflows,intelligence:vIntelligence,integrations:vIntegrations,impact:vImpact};
+const VIEWS={overview:vOverview,discovery:vDiscovery,chat:vChat,agents:vAgents,permissions:vPermissions,workflows:vWorkflows,intelligence:vIntelligence,integrations:vIntegrations,impact:vImpact};
 async function route(){const [k,arg]=(location.hash.slice(1)||'overview').split('/');const key=VIEWS[k]?k:'overview';
- refreshChrome(key);$('view').classList.toggle('wide',key==='intelligence');try{$('view').innerHTML=await VIEWS[key](arg);if(key==='intelligence'&&window.OpsIntel)OpsIntel.mount($('intel'));if(arg){const el=$('f'+arg);el&&el.scrollIntoView({block:'center'})}}catch(x){$('view').innerHTML=header(NAV.find(n=>n[0]===key)[1],'','')+'<div class="empty err">'+e(x.message)+'</div>'}}
+ refreshChrome(key==='permissions'?'agents':key);$('view').classList.toggle('wide',key==='intelligence');$('view').classList.toggle('full',key==='chat');try{$('view').innerHTML=await VIEWS[key](arg);if(key==='intelligence'&&window.OpsIntel)OpsIntel.mount($('intel'));if(key==='chat'&&window.OpsChat)OpsChat.mount($('chat'),arg);if(arg){const el=$('f'+arg);el&&el.scrollIntoView({block:'center'})}}catch(x){$('view').innerHTML=header(NAV.find(n=>n[0]===key)[1],'','')+'<div class="empty err">'+e(x.message)+'</div>'}}
 window.addEventListener('hashchange',()=>{route();document.querySelector('.main').scrollTop=0});
 route();
 </script></body></html>"""

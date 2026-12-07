@@ -304,6 +304,25 @@ async def _billing_jobs():
 
 
 @app.on_event("startup")
+async def _ops_engine():
+    """The operational intelligence engine's worker (opsintel/engine.py): every 30 seconds, schedule what's due for each
+    org (periodic discovery, cases a policy change released) and run queued lifecycle jobs. Off with OPS_ENGINE_DISABLED."""
+    import asyncio, os
+    if os.environ.get("OPS_ENGINE_DISABLED") or os.environ.get("JOBS_DISABLED"):
+        return
+    from opsintel import engine as ops_engine
+
+    async def loop():
+        while True:
+            try:
+                await asyncio.to_thread(ops_engine.tick_all)
+            except Exception as e:
+                print(f"[OPS ENGINE] {type(e).__name__}")      # no details: they could include records
+            await asyncio.sleep(30)
+    asyncio.get_event_loop().create_task(loop())
+
+
+@app.on_event("startup")
 async def _dental_reminders_job():
     """Dental appointment reminders (72 and 24 hours ahead), every 15 minutes. Off with DENTAL_JOBS_DISABLED."""
     import asyncio, os

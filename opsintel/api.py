@@ -10,18 +10,21 @@ connector changes, syncs, discovery runs and decisions are also in the hash-chai
 """
 from __future__ import annotations
 
+import asyncio
 import html
 import json
+import re
 import secrets
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 from sqlalchemy import func, select
 
 import agent_loop as al
 from opsintel import connectors as cx
-from opsintel import discovery, ingest, migrations, registry, roi, synthetic
+from opsintel import autonomy, chat, discovery, engine, ingest, jobs, migrations, modeling, registry, roi, synthetic
+from opsintel import workforce as wf
 from opsintel import graph as gr
 from opsintel import models as m
 from opsintel import views as vw
@@ -191,6 +194,8 @@ def load_demo(industry: str, request: Request, db=Depends(_db)):
         row = ingest.create_connector(db, org, name=name, kind="csv", industry=industry, actor=u.email, synthetic=True, simulated=True,
                                       config={"tables": synthetic.GENERATORS[industry](), "cursor_fields": synthetic.CURSORS[industry]})
     run = ingest.sync(db, org, row, u.email)
+    engine.tick(db, org)                       # the engine takes it from here (discover -> investigate -> ...)
+    db.commit()
     return {"connector": _connector_view(row, run), "run": _run_view(run), "planted": synthetic.PLANTED[industry]}
 
 
@@ -201,7 +206,10 @@ def discover(request: Request, db=Depends(_db)):
     u, org, bad = _who(request, db)
     if bad:
         return bad
-    return discovery.run(db, org, u.email)
+    out = discovery.run(db, org, u.email)
+    engine.on_findings(db, org)
+    db.commit()
+    return out
 
 
 @router.get("/api/ops/findings")
@@ -387,8 +395,198 @@ def activity(request: Request, limit: int = 20, db=Depends(_db)):
         t = templates.get(key)
         if t:
             items.append({"kind": "agent", "at": iso(at), "pill": "Proposed", "tone": "purple", "title": f"Agent recommended: {t.name}", "sub": t.purpose})
+    LIFE = {"developing_plan": ("Developing", "purple", "agent"), "agent_activated": ("Deployed", "green", "agent"),
+            "validated": ("Validated", "purple", "agent"), "awaiting_approval": ("Needs approval", "orange", "agent"),
+            "action_executed": ("Executed", "green", "decision"), "resolved": ("Resolved", "green", "decision"),
+            "model_promoted": ("Model", "purple", "agent"), "model_rejected": ("Model", "gray", "agent"),
+            "requires_attention": ("Attention", "red", "finding"), "agent_suspended": ("Suspended", "red", "agent"),
+            "action_rolled_back": ("Rolled back", "gray", "decision")}
+    tnames = {a.id: (registry.all_templates().get(a.template_key).name if a.template_key in registry.all_templates() else a.template_key)
+              for a in db.scalars(select(m.OpsAgent).where(m.OpsAgent.org_key == org))}
+    for ev in db.scalars(select(m.OpsLifecycleEvent).where(m.OpsLifecycleEvent.org_key == org, m.OpsLifecycleEvent.event.in_(tuple(LIFE)))
+                         .order_by(m.OpsLifecycleEvent.id.desc()).limit(limit)):
+        pill, tone, kind = LIFE[ev.event]
+        items.append({"kind": kind, "at": iso(ev.created_at), "pill": pill, "tone": tone,
+                      "title": (tnames.get(ev.agent_id) or "Althais") + (" (simulated)" if ev.simulated else ""), "sub": ev.detail})
     items.sort(key=lambda x: x["at"] or "", reverse=True)
     return {"items": items[:limit]}
+
+
+# ── Autonomous lifecycle: feed, workforce, actions, policy, models ─────────────────────────────────────────
+
+@router.get("/api/ops/feed")
+def feed(request: Request, state: str = "live", db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    out = wf.feed(db, org, state)
+    db.commit()                                  # the default policy row, on first visit
+    return out
+
+
+@router.get("/api/ops/cases/{cid}")
+def case_detail(cid: int, request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    d = wf.case_detail(db, org, cid)
+    return d if d else JSONResponse({"error": "No such case."}, status_code=404)
+
+
+@router.get("/api/ops/workforce")
+def workforce(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    return wf.workforce(db, org)
+
+
+@router.get("/api/ops/workforce/{aid}")
+def workforce_agent(aid: int, request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    d = wf.agent_detail(db, org, aid)
+    return d if d else JSONResponse({"error": "No such agent."}, status_code=404)
+
+
+@router.post("/api/ops/workforce/{aid}/{action}")
+def workforce_pause(aid: int, action: str, request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    if action not in ("pause", "resume"):
+        return JSONResponse({"error": "pause or resume"}, status_code=400)
+    try:
+        a = engine.set_agent_paused(db, org, aid, action == "pause", u.email, admin=u.role == "admin")
+    except LookupError as e:
+        return JSONResponse({"error": str(e)}, status_code=404)
+    except PermissionError as e:
+        return JSONResponse({"error": str(e)}, status_code=403)
+    db.commit()
+    return {"agent": {"id": a.id, "status": a.status}}
+
+
+@router.post("/api/ops/actions/{aid}/{action}")
+def action_decide(aid: int, action: str, request: Request, db=Depends(_db)):
+    level = "admin" if action == "rollback" else "biller"
+    u, org, bad = _who(request, db, level)
+    if bad:
+        return bad
+    fn = {"approve": engine.approve, "decline": engine.decline, "rollback": engine.rollback}.get(action)
+    if fn is None:
+        return JSONResponse({"error": "approve, decline or rollback"}, status_code=400)
+    try:
+        a = fn(db, org, aid, u.email)
+    except LookupError as e:
+        return JSONResponse({"error": str(e)}, status_code=404)
+    except PermissionError as e:
+        return JSONResponse({"error": str(e)}, status_code=403)
+    db.commit()
+    return {"action": {"id": a.id, "status": a.status}}
+
+
+@router.post("/api/ops/findings/{fid}/incorrect")
+def finding_incorrect(fid: int, request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    try:
+        f = engine.report_incorrect(db, org, fid, u.email)
+    except LookupError as e:
+        return JSONResponse({"error": str(e)}, status_code=404)
+    db.commit()
+    return {"finding": discovery.view_row(f)}
+
+
+@router.get("/api/ops/policy")
+def policy_get(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    out = autonomy.view(db, org)
+    db.commit()
+    return {**out, "can_edit": u.role == "admin"}
+
+
+@router.put("/api/ops/policy")
+async def policy_put(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db, "admin")
+    if bad:
+        return bad
+    b = await _body(request)
+    try:
+        autonomy.set_policy(db, org, u.email, mode=b.get("mode"), paused=b.get("paused"), grants_in=b.get("grants"))
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    engine.tick(db, org)                        # cases held by observe mode can move on now
+    db.commit()
+    return {**autonomy.view(db, org), "can_edit": True}
+
+
+@router.get("/api/ops/models")
+def models_list(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    rows = db.scalars(select(m.OpsModel).where(m.OpsModel.org_key == org).order_by(m.OpsModel.task, m.OpsModel.version.desc())).all()
+    return {"models": [modeling.model_view(r) for r in rows], "trainers": modeling.trainers(),
+            "gate": {"margin": modeling.PROMOTE_MARGIN, "regression_tolerance": modeling.REGRESSION_TOLERANCE, "min_test": modeling.MIN_TEST}}
+
+
+@router.post("/api/ops/engine/run")
+def engine_run(request: Request, db=Depends(_db)):
+    """Run the engine's due work now instead of waiting for the next worker tick (the same jobs either way)."""
+    u, org, bad = _who(request, db, "admin")
+    if bad:
+        return bad
+    engine.tick(db, org)
+    db.commit()
+    n = jobs.run_until_idle(100)
+    return {"jobs_run": n, "queue": jobs.depth(db, org)}
+
+
+# ── Chat ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+@router.get("/api/ops/chat")
+def chat_threads(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    return chat.threads(db, org, u.email)
+
+
+@router.get("/api/ops/chat/{thread}")
+def chat_history(thread: str, request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    h = chat.history(db, org, u.email, thread)
+    return h if h is not None else JSONResponse({"error": "No such agent."}, status_code=404)
+
+
+@router.post("/api/ops/chat/{thread}")
+async def chat_send(thread: str, request: Request, db=Depends(_db)):
+    """Store the question, compute the answer from the records, then stream it as NDJSON: a "question" line, "delta"
+    lines that add up to the answer's text, and a "done" line with the stored answer."""
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    text = str((await _body(request)).get("text", "")).strip()
+    if not text:
+        return JSONResponse({"error": "Say something first."}, status_code=400)
+    out = chat.ask(db, org, thread, u.email, text)
+    if out is None:
+        return JSONResponse({"error": "No such agent."}, status_code=404)
+    q, a = out
+
+    async def stream():
+        yield json.dumps({"type": "question", "message": q}) + "\n"
+        for piece in re.findall(r"\S+\s*|\s+", a["text"]):
+            yield json.dumps({"type": "delta", "text": piece}) + "\n"
+            await asyncio.sleep(0.012)
+        yield json.dumps({"type": "done", "message": a}) + "\n"
+    return StreamingResponse(stream(), media_type="application/x-ndjson", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
 
 # ── the page ───────────────────────────────────────────────────────────────────────────────────────────────────

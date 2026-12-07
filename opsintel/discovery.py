@@ -73,7 +73,7 @@ def run(db: Session, org: str, actor: str) -> Dict:
             else:
                 for k, v in fields.items():
                     setattr(row, k, v)
-                if row.state == "superseded":
+                if row.state in ("superseded", "resolved"):      # it's back in the records
                     row.state = "open"
                 summary["updated"] += 1
     for fp, row in existing.items():

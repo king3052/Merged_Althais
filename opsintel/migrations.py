@@ -34,10 +34,25 @@ def _finding_score_index(conn) -> None:
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_ops_findings_org_score ON ops_findings (org_key, score)"))
 
 
+def _chat_tables(conn) -> None:
+    Base.metadata.create_all(conn, tables=[Base.metadata.tables["ops_chat_messages"], Base.metadata.tables["ops_chat_reads"]])
+    m.enable_rls(conn)            # idempotent; now covers the chat tables too
+
+
+LIFECYCLE_TABLES = ("ops_policies", "ops_agents", "ops_cases", "ops_lifecycle_events", "ops_actions", "ops_jobs", "ops_models")
+
+
+def _lifecycle_tables(conn) -> None:
+    Base.metadata.create_all(conn, tables=[Base.metadata.tables[t] for t in LIFECYCLE_TABLES])
+    m.enable_rls(conn)
+
+
 STEPS: List[Step] = [
     (1, "create ops tables", _create_tables),
     (2, "row-level security on ops tables", _rls),
     (3, "index findings by org and score", _finding_score_index),
+    (4, "agent chat tables", _chat_tables),
+    (5, "autonomous lifecycle: policies, agents, cases, events, actions, jobs, models", _lifecycle_tables),
 ]
 
 

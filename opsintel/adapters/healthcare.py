@@ -23,7 +23,7 @@ from typing import Dict, List, Tuple
 
 from opsintel import roi
 from opsintel.graph import GraphView
-from opsintel.registry import Adapter, Stage
+from opsintel.registry import ActionType, Adapter, DatasetSpec, Stage
 from opsintel.types import AgentTemplate, Finding, ImpactEstimate, Record
 
 PREVENTABLE = {"fix", "bundle", "coverage", "auth"}      # lost_money.CARC_KIND kinds a check before sending can catch
@@ -157,6 +157,12 @@ class Healthcare(Adapter):
     def agent_templates(self) -> List[AgentTemplate]:
         return TEMPLATES
 
+    def actions(self) -> List[ActionType]:
+        return ACTIONS
+
+    def datasets(self) -> Dict[str, DatasetSpec]:
+        return {d.task: d for d in DATASETS}
+
 
 def _visit_at(g, eid, enc):
     return enc.get("dos", "")
@@ -216,7 +222,7 @@ def missing_billable_service(g: GraphView) -> List[Finding]:
             for c in out:
                 code = str(c.get("code", "")).upper()
                 if code and code not in billed:
-                    by_code[code].append({"encounter": eid, "claim": cid, "documented": c.get("description", ""), "units": c.get("units", 1)})
+                    by_code[code].append({"encounter": eid, "claim": cid, "code": code, "documented": c.get("description", ""), "units": c.get("units", 1)})
     findings = []
     for code, hits in sorted(by_code.items()):
         rate = roi.typical(paid.get(code, []))
@@ -338,6 +344,127 @@ def provider_denial_outlier(g: GraphView) -> List[Finding]:
             intervention="Review a sample of this provider's denied claims with them; if a habit explains it, feed the corrections back to coding.",
             agent_template="provider_coding_feedback", difficulty="medium", risk="low"))
     return findings
+
+
+# ── interventions ───────────────────────────────────────────────────────────────────────────────────────────────
+# Anything that changes a claim has ceiling "supervised": a clinic attests to what it bills, so a person approves every
+# claim change whatever autonomy the organization allows (the same rule as agent_loop: no auto-submit).
+
+def _codes_str(codes: List[dict]) -> str:
+    return "|".join(c["code"] + ("-" + "-".join(c["mods"]) if c.get("mods") else "") for c in codes)
+
+
+def _median(b: dict) -> float:
+    return float((b.get("impact", {}).get("inputs") or {}).get("median_paid") or 0)
+
+
+def plan_add_documented_line(b: dict, g: GraphView) -> List[dict]:
+    steps = []
+    for d in b.get("details", []):
+        cid, code = d.get("claim"), d.get("code")
+        claim = g.get("claim", cid or "") if cid else None
+        if not claim or not code or any(c["code"] == code for c in claim.get("codes", [])):
+            continue
+        codes = [dict(c) for c in claim.get("codes", [])] + [{"code": code, "mods": []}]
+        steps.append({"table": "claims", "key_field": "claim_id", "key": cid, "set": {"codes": _codes_str(codes), "status": "corrected"},
+                      "evidence": [f"claim:{cid}", f"encounter:{d.get('encounter')}"], "dollars": round(_median(b) * int(d.get("units") or 1), 2),
+                      "summary": f"add {code} (documented: {d.get('documented') or code}) to claim {cid} as a corrected claim"})
+    return steps
+
+
+def plan_add_modifier_25(b: dict, g: GraphView) -> List[dict]:
+    import lost_money as lm
+    steps = []
+    for key in b.get("evidence", []):
+        et, _, cid = key.partition(":")
+        claim = g.get("claim", cid) if et == "claim" else None
+        if not claim:
+            continue
+        codes = [dict(c, mods=list(c.get("mods", []))) for c in claim.get("codes", [])]
+        em = [c for c in codes if c["code"] in lm.EM_ALL and "25" not in c["mods"]]
+        if not em or not any(lm._proc_needs_25(c["code"]) for c in codes):
+            continue
+        em[0]["mods"].append("25")
+        steps.append({"table": "claims", "key_field": "claim_id", "key": cid, "set": {"codes": _codes_str(codes), "status": "corrected"},
+                      "evidence": [key], "dollars": _median(b), "summary": f"add modifier 25 to {em[0]['code']} on claim {cid} as a corrected claim"})
+    return steps
+
+
+def plan_presend_rule(b: dict, g: GraphView) -> List[dict]:
+    d = (b.get("details") or [{}])[0]
+    code, carc = d.get("code", ""), d.get("carc", "")
+    if not code or not carc:
+        return []
+    return [{"artifact": {"kind": "presend_rule", "code": code, "carc": carc,
+                          "description": f"Before a claim with {code} is sent, check it for what reason {carc} denies; hold it with the fix if it fails."},
+             "evidence": list(b.get("evidence", [])), "summary": f"add a pre-send check for {code} / reason {carc} to the agent's rule set"}]
+
+
+def plan_provider_feedback(b: dict, g: GraphView) -> List[dict]:
+    provider = b.get("title", "").split(":")[0].strip()
+    by_reason: Dict[str, int] = defaultdict(int)
+    by_code: Dict[str, int] = defaultdict(int)
+    for key in b.get("evidence", []):
+        cid = key.partition(":")[2]
+        for ev in g.events_of.get(("claim", cid), []):
+            if ev.get("paid", 0) == 0 and ev.get("carc"):
+                by_reason[ev["carc"]] += 1
+                by_code[ev["code"]] += 1
+    if not provider or not by_reason:
+        return []
+    return [{"artifact": {"kind": "provider_feedback", "provider": provider, "claims": len(b.get("evidence", [])),
+                          "denied_by_reason": dict(by_reason), "denied_by_code": dict(by_code),
+                          "description": f"Summary of {provider}'s denied lines by reason and code, for the billing lead to review with them."},
+             "evidence": list(b.get("evidence", [])), "summary": f"prepare a coding feedback summary for {provider}"}]
+
+
+ACTIONS = [
+    ActionType("add_documented_line", "Add the documented service as a corrected claim", ("missing_billable_service",),
+               "Adds the service the visit note documents to the claim and marks it for a corrected claim.",
+               "write:claims", external=True, risk="high", reversible=True, ceiling="supervised", outcome="immediate",
+               plan=plan_add_documented_line, table="claims"),
+    ActionType("add_modifier_25", "Add modifier 25 and prepare corrected claims", ("recurring_preventable_denial",),
+               "Adds modifier 25 to the visit code on claims billed with a same-day procedure, as corrected claims.",
+               "write:claims", external=True, risk="high", reversible=True, ceiling="supervised", outcome="delayed",
+               plan=plan_add_modifier_25, table="claims"),
+    ActionType("install_presend_rule", "Add a pre-send check to the agent's rule set", ("recurring_preventable_denial",),
+               "A check inside Althais for future claims. Changes no connected system.",
+               "configure:agent_rules", external=False, risk="low", reversible=True, ceiling="autonomous", outcome="delayed",
+               plan=plan_presend_rule),
+    ActionType("provider_feedback_report", "Prepare a provider coding feedback summary", ("provider_denial_outlier",),
+               "A report inside Althais for the billing lead. Changes no connected system and contacts no one.",
+               "create:reports", external=False, risk="low", reversible=True, ceiling="autonomous", outcome="delayed",
+               plan=plan_provider_feedback),
+]
+
+
+# ── a prediction task the modeling engine can train for ───────────────────────────────────────────────────────
+
+def denial_rows(g: GraphView):
+    import lost_money as lm
+    ids, X, y = [], [], []
+    for i, ev in enumerate(g.events("remit_line")):
+        cid = ev["entity"][1]
+        claim = g.get("claim", cid) or {}
+        codes = claim.get("codes", [])
+        encs = g.related("claim", cid, "billed_as", direction="in")
+        mods = set(ev.get("mods") or [])
+        line = next((c for c in codes if c["code"] == ev["code"]), None)
+        if line:
+            mods |= set(line.get("mods", []))
+        is_em = ev["code"] in lm.EM_ALL
+        proc = any(lm._proc_needs_25(c["code"]) for c in codes)
+        ids.append(f"{cid}:{ev['code']}:{i}")
+        X.append({"payer": claim.get("payer", ""), "code": ev["code"], "provider": encs[0][1].get("provider", "") if encs else "",
+                  "is_em": int(is_em), "mod25": int("25" in mods), "proc_same_claim": int(proc),
+                  "em_no25_with_proc": int(is_em and proc and "25" not in mods), "n_lines": len(codes)})
+        y.append(int(ev.get("paid", 0) == 0 and bool(ev.get("carc"))))
+    return ids, X, y
+
+
+DATASETS = [DatasetSpec("claim_line_denial", "Will this claim line be denied?", ("claim_precheck",), denial_rows,
+                        baseline=lambda x: bool(x.get("em_no25_with_proc")),
+                        baseline_label="Rule: a visit code billed with a same-day procedure and no modifier 25 is denied")]
 
 
 TEMPLATES = [

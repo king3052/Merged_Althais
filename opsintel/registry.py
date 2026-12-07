@@ -27,6 +27,47 @@ class Stage:
     description: str = ""
 
 
+@dataclass
+class ActionType:
+    """An intervention an agent can carry out, declared by the industry adapter (the core knows none by name).
+
+    plan(finding_body, graph) returns steps. A step that changes a connected system:
+        {"table": source table, "key_field": its id column, "key": the row id, "set": {column: new value},
+         "evidence": "etype:ext_id" it fixes, "dollars": money the change touches}
+    A step inside Althais (a rule, a report): {"artifact": {...}, "evidence": [...]}
+
+    ceiling caps the org's autonomy mode for this action: "supervised" means a person approves every one, whatever the
+    org allows (for example, anything that changes a claim a clinician attests to). outcome: "immediate" when re-reading
+    the records should show the problem gone, "delayed" when it needs new data (a payer's response, next month's orders).
+    """
+    key: str
+    label: str
+    rules: Tuple[str, ...]
+    description: str
+    permission: str
+    external: bool
+    risk: str                      # low | medium | high
+    reversible: bool
+    ceiling: str                   # autonomous | supervised
+    outcome: str                   # immediate | delayed
+    plan: Callable
+    table: str = ""
+
+
+@dataclass
+class DatasetSpec:
+    """Labelled examples an industry can supply for a prediction task, so the modeling engine can train and benchmark a
+    specialized model against the deterministic baseline. build(graph) -> (ids, features, labels); baseline(features)
+    -> bool is the rule the model must beat."""
+    task: str
+    label: str
+    templates: Tuple[str, ...]     # agents that would use the model
+    build: Callable
+    baseline: Callable
+    baseline_label: str
+    min_rows: int = 200
+
+
 class Adapter:
     """What an industry supplies. Subclasses fill in every attribute and normalize()."""
     name = ""
@@ -56,6 +97,12 @@ class Adapter:
     def agent_templates(self) -> List[AgentTemplate]:
         raise NotImplementedError
 
+    def actions(self) -> List[ActionType]:
+        return []
+
+    def datasets(self) -> Dict[str, DatasetSpec]:
+        return {}
+
     def describe(self) -> dict:
         return {"name": self.name, "label": self.label, "entity_types": self.entity_types, "relation_types": self.relation_types,
                 "tables": self.tables, "rules": [k for k, _ in self.rules()],
@@ -78,6 +125,14 @@ def get(name: str) -> Adapter:
 
 def names() -> List[str]:
     return list(MODULES)
+
+
+def all_actions() -> Dict[str, ActionType]:
+    out: Dict[str, ActionType] = {}
+    for n in names():
+        for a in get(n).actions():
+            out[a.key] = a
+    return out
 
 
 def all_templates() -> Dict[str, AgentTemplate]:

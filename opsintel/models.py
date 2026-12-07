@@ -146,6 +146,171 @@ class OpsFinding(Base):
     updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now, onupdate=now)
 
 
+class OpsChatMessage(Base):
+    """One message in an agent's conversation (opsintel/chat.py). Agent messages a person didn't ask for (a problem found,
+    a decision needed, a failed sync) have user_email "" and are seen by everyone in the org; a question and its answer
+    belong to the person who asked. dedupe stops the same unprompted message being posted twice."""
+    __tablename__ = "ops_chat_messages"
+    __table_args__ = (UniqueConstraint("org_key", "dedupe", name="uq_ops_chat_dedupe"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    thread: Mapped[str] = mapped_column(String(64), index=True)     # "discovery" or an AgentTemplate.key
+    role: Mapped[str] = mapped_column(String(8))                    # agent | user
+    kind: Mapped[str] = mapped_column(String(16), default="reply")  # finding | handoff | exception | decision | question | reply
+    user_email: Mapped[str] = mapped_column(String(255), default="")
+    finding_id: Mapped[int] = mapped_column(Integer, default=0)
+    body: Mapped[str] = mapped_column(Text, default="")             # sealed: {"text": markdown, "refs": [...], ...}
+    dedupe: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+
+
+class OpsChatRead(Base):
+    """How far each person has read each conversation: the unread dots."""
+    __tablename__ = "ops_chat_reads"
+    __table_args__ = (UniqueConstraint("org_key", "user_email", "thread", name="uq_ops_chat_read"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    user_email: Mapped[str] = mapped_column(String(255))
+    thread: Mapped[str] = mapped_column(String(64))
+    last_id: Mapped[int] = mapped_column(Integer, default=0)
+
+
+# ── autonomous lifecycle (opsintel/engine.py; docs/OPS_PLATFORM.md "Autonomous lifecycle") ──────────────────────
+
+class OpsPolicy(Base):
+    """What an organization lets its agents do. Written only through the admin API (autonomy.set_policy, which refuses
+    the system actor), read by the engine. mode: observe | supervised | autonomous. grants: sealed JSON
+    {action_key: {"allowed": bool, "max_per_day": int, "max_dollars": float}}."""
+    __tablename__ = "ops_policies"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), unique=True)
+    mode: Mapped[str] = mapped_column(String(16), default="observe")
+    paused: Mapped[int] = mapped_column(Integer, default=0)            # the emergency stop: nothing executes while 1
+    grants: Mapped[str] = mapped_column(Text, default="")
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    updated_by: Mapped[str] = mapped_column(String(255), default="")
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now, onupdate=now)
+
+
+class OpsAgent(Base):
+    """A specialized agent the engine developed for this org from a registry template. One per template per org: a new
+    problem of the same kind reuses it. status: developing | training | validating | ready | active | improving |
+    paused | suspended | failed."""
+    __tablename__ = "ops_agents"
+    __table_args__ = (UniqueConstraint("org_key", "template_key", name="uq_ops_agent"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    template_key: Mapped[str] = mapped_column(String(64))
+    industry: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(16), default="developing")
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    approach: Mapped[str] = mapped_column(String(16), default="rules")     # rules | ml | llm
+    model_id: Mapped[int] = mapped_column(Integer, default=0)              # OpsModel in production use, 0 = rules only
+    spec: Mapped[str] = mapped_column(Text, default="")                    # sealed: capabilities, systems, criteria, validation
+    status_reason: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now, onupdate=now)
+
+
+class OpsCase(Base):
+    """One finding's way through Discover -> Investigate -> Develop -> Validate -> Deploy -> Execute -> Learn."""
+    __tablename__ = "ops_cases"
+    __table_args__ = (UniqueConstraint("org_key", "finding_id", name="uq_ops_case"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    finding_id: Mapped[int] = mapped_column(Integer)
+    agent_id: Mapped[int] = mapped_column(Integer, default=0)
+    stage: Mapped[str] = mapped_column(String(24), default="investigating")
+    waiting: Mapped[str] = mapped_column(String(255), default="")          # why it is holding here, in words ("" = moving)
+    data: Mapped[str] = mapped_column(Text, default="")                    # sealed: investigation, validation, outcome
+    simulated: Mapped[int] = mapped_column(Integer, default=0)             # 1 = the systems involved are demo stand-ins
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now, onupdate=now)
+
+
+class OpsLifecycleEvent(Base):
+    """Append-only: every stage change and every action step, as it happened. The activity feed and the agents' chat
+    messages are read from here, so nothing on screen is invented."""
+    __tablename__ = "ops_lifecycle_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    case_id: Mapped[int] = mapped_column(Integer, default=0, index=True)
+    agent_id: Mapped[int] = mapped_column(Integer, default=0, index=True)
+    action_id: Mapped[int] = mapped_column(Integer, default=0)
+    event: Mapped[str] = mapped_column(String(32))                          # a stage name, or action_executed, model_promoted, ...
+    actor: Mapped[str] = mapped_column(String(255), default="engine")
+    detail: Mapped[str] = mapped_column(String(500), default="")            # ids, counts, dollars: never patient data
+    simulated: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+
+
+class OpsAction(Base):
+    """One intervention an agent planned. status: planned | awaiting_approval | approved | executing | done | failed |
+    rolled_back | declined | blocked. Executed once per idempotency_key; before-images are kept for rollback."""
+    __tablename__ = "ops_actions"
+    __table_args__ = (UniqueConstraint("org_key", "idempotency_key", name="uq_ops_action"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    case_id: Mapped[int] = mapped_column(Integer, index=True)
+    agent_id: Mapped[int] = mapped_column(Integer, index=True)
+    action_key: Mapped[str] = mapped_column(String(64))
+    risk: Mapped[str] = mapped_column(String(8), default="low")
+    external: Mapped[int] = mapped_column(Integer, default=1)              # 1 = changes a connected system
+    connector_id: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(20), default="planned")
+    reason: Mapped[str] = mapped_column(String(500), default="")           # why it is waiting, blocked or failed
+    dollars: Mapped[float] = mapped_column(Float, default=0.0)             # the money the change touches (limits)
+    idempotency_key: Mapped[str] = mapped_column(String(128))
+    steps: Mapped[str] = mapped_column(Text, default="")                   # sealed
+    before: Mapped[str] = mapped_column(Text, default="")                  # sealed: what each step replaced
+    result: Mapped[str] = mapped_column(Text, default="")                  # sealed
+    simulated: Mapped[int] = mapped_column(Integer, default=0)
+    decided_by: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    executed_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+
+
+class OpsJob(Base):
+    """The engine's persistent queue (same shape as billing_jobs): survives restarts, leased while running, retried
+    with backoff, never run twice for one idempotency key."""
+    __tablename__ = "ops_jobs"
+    __table_args__ = (UniqueConstraint("org_key", "idempotency_key", name="uq_ops_job"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    payload: Mapped[str] = mapped_column(String(1024), default="{}")       # ids only
+    idempotency_key: Mapped[str] = mapped_column(String(191))
+    status: Mapped[str] = mapped_column(String(16), default="queued")      # queued | running | done | failed
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_run_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now, index=True)
+    lease_until: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+    last_error: Mapped[str] = mapped_column(String(500), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    finished_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+
+
+class OpsModel(Base):
+    """A specialized model version (opsintel/modeling.py), per org and task, reusable by any agent that needs the task.
+    status: candidate | production | rejected | retired. Only the promotion gate moves a candidate to production."""
+    __tablename__ = "ops_models"
+    __table_args__ = (UniqueConstraint("org_key", "task", "version", name="uq_ops_model"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    task: Mapped[str] = mapped_column(String(64))
+    industry: Mapped[str] = mapped_column(String(32))
+    version: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(24))                           # rules | logreg | ...
+    status: Mapped[str] = mapped_column(String(16), default="candidate")
+    metrics: Mapped[str] = mapped_column(Text, default="{}")               # holdout metrics, latency, cost (no data)
+    params: Mapped[str] = mapped_column(Text, default="")                  # sealed weights
+    dataset_hash: Mapped[str] = mapped_column(String(64), default="")
+    n_train: Mapped[int] = mapped_column(Integer, default=0)
+    n_test: Mapped[int] = mapped_column(Integer, default=0)
+    reason: Mapped[str] = mapped_column(String(500), default="")           # why it was promoted or not
+    synthetic: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+
+
 class OpsSchemaMigration(Base):
     __tablename__ = "ops_schema_migrations"
     version: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -153,7 +318,9 @@ class OpsSchemaMigration(Base):
     applied_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
 
 
-TENANT_TABLES = ("ops_connectors", "ops_sync_runs", "ops_entities", "ops_events", "ops_relations", "ops_findings")
+TENANT_TABLES = ("ops_connectors", "ops_sync_runs", "ops_entities", "ops_events", "ops_relations", "ops_findings",
+                 "ops_chat_messages", "ops_chat_reads", "ops_policies", "ops_agents", "ops_cases", "ops_lifecycle_events",
+                 "ops_actions", "ops_jobs", "ops_models")
 
 
 def enable_rls(conn) -> bool:

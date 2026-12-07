@@ -116,8 +116,88 @@ def test_signed_webhook(clinic):
 def test_page_in_the_app(clinic):
     _, biller, viewer, _ = clinic
     r = biller.get("/ops")
-    assert r.status_code == 200 and "Intelligence" in r.text and "Run discovery" in r.text
+    assert r.status_code == 200 and "Intelligence" in r.text and "/static/ops/workforce.js" in r.text and "Run discovery" not in r.text   # discovery runs continuously
     assert viewer.get("/ops").status_code == 403
     v4 = biller.get("/v4/intelligence", follow_redirects=False)
     assert v4.status_code == 200 and '"intelligence"' in v4.text            # in this person's allowed pages
     assert viewer.get("/v4/intelligence", follow_redirects=False).status_code == 302   # viewers are sent elsewhere
+
+
+def _ndjson(r):
+    return [json.loads(x) for x in r.text.splitlines() if x.strip()]
+
+
+def test_chat_agents_speak_from_the_records(clinic):
+    admin, biller, viewer, other = clinic
+    t = biller.get("/api/ops/chat").json()
+    keys = {x["key"]: x for x in t["threads"]}
+    assert t["pinned"][0] == "discovery" and "claim_precheck" in keys and keys["claim_precheck"]["state"] == "proposed"
+    assert keys["claim_precheck"]["unread"] >= 1                                   # it spoke first, about its finding
+
+    h = biller.get("/api/ops/chat/claim_precheck").json()
+    first = [x for x in h["messages"] if x["kind"] == "finding"]
+    assert first and all(x["role"] == "agent" and x["refs"] for x in first)
+    assert "Observe mode" in first[0]["text"]                                     # the default: investigate, change nothing
+    assert biller.get("/api/ops/chat").json()["threads"][[x["key"] for x in biller.get("/api/ops/chat").json()["threads"]].index("claim_precheck")]["unread"] == 0
+    again = biller.get("/api/ops/chat/claim_precheck").json()
+    assert len(again["messages"]) == len(h["messages"])                            # unprompted messages are posted once
+
+    fid = first[0]["finding"]
+    lines = _ndjson(biller.post("/api/ops/chat/claim_precheck", json={"text": f"What evidence supports #{fid}?"}))
+    assert lines[0]["type"] == "question" and lines[-1]["type"] == "done"
+    text = "".join(x["text"] for x in lines if x["type"] == "delta")
+    assert text == lines[-1]["message"]["text"] and f"#{fid}" in text and "Verified" in text
+
+    money = _ndjson(biller.post("/api/ops/chat/claim_precheck", json={"text": "How much money could this save?"}))[-1]["message"]["text"]
+    assert "Verified savings so far: **$0**" in money
+    acts = _ndjson(biller.post("/api/ops/chat/claim_precheck", json={"text": "What actions have you taken?"}))[-1]["message"]["text"]
+    assert "haven't changed anything" in acts
+    unknown = _ndjson(biller.post("/api/ops/chat/claim_precheck", json={"text": "What's the weather?"}))[-1]["message"]["text"]
+    assert "didn't recognise" in unknown
+
+    # a question and its answer are the asker's; another org sees nothing; viewers can't use chat
+    assert not any(x["role"] == "user" for x in admin.get("/api/ops/chat/claim_precheck").json()["messages"])
+    assert other.get("/api/ops/chat/claim_precheck").status_code == 404 or not other.get("/api/ops/chat/claim_precheck").json()["messages"]
+    assert viewer.get("/api/ops/chat").status_code == 403
+    assert biller.get("/api/ops/chat/not_an_agent").status_code == 404
+    assert biller.post("/api/ops/chat/claim_precheck", json={"text": "  "}).status_code == 400
+
+
+def test_chat_posts_decisions(clinic):
+    _, biller, *_ = clinic
+    h = biller.get("/api/ops/chat/claim_precheck").json()
+    fid = next(x["finding"] for x in h["messages"] if x["kind"] == "finding")
+    biller.post(f"/api/ops/findings/{fid}/dismiss")
+    msgs = biller.get("/api/ops/chat/claim_precheck").json()["messages"]
+    assert any(x["kind"] == "decision" and "dismissed" in x["text"] for x in msgs)
+    n = len(msgs)
+    assert len(biller.get("/api/ops/chat/claim_precheck").json()["messages"]) == n
+    biller.post(f"/api/ops/findings/{fid}/reopen")
+
+
+def test_autonomous_lifecycle_over_http(clinic):
+    from opsintel import jobs
+    admin, biller, viewer, other = clinic
+    assert biller.put("/api/ops/policy", json={"mode": "supervised"}).status_code == 403          # admins only
+    p = admin.put("/api/ops/policy", json={"mode": "supervised"}).json()
+    assert p["mode"] == "supervised" and any(a["key"] == "add_documented_line" and a["ceiling"] == "supervised" for a in p["actions"])
+    jobs.run_until_idle(200)
+    feed = biller.get("/api/ops/feed").json()
+    assert feed["engine"]["mode"] == "supervised" and feed["cases"]
+    assert {c["stage"] for c in feed["cases"]} <= set(feed["labels"])
+    waiting = [a for c in feed["cases"] for a in c["awaiting"]]
+    assert waiting, "claim changes wait for approval in supervised mode"
+    d = biller.get(f"/api/ops/cases/{feed['cases'][0]['id']}").json()
+    assert d["events"] and d["evidence"]
+    wf = biller.get("/api/ops/workforce").json()["agents"]
+    assert wf and all(a["stats"]["verified_savings"] == 0 for a in wf)                     # nothing claimed as saved
+    aid = wf[0]["id"]
+    assert biller.post(f"/api/ops/workforce/{aid}/pause").json()["agent"]["status"] == "paused"
+    assert biller.post(f"/api/ops/workforce/{aid}/resume").json()["agent"]["status"] == "active"
+    act = waiting[0]["id"]
+    assert biller.post(f"/api/ops/actions/{act}/rollback").status_code == 403               # rollback is admin-only
+    assert biller.post(f"/api/ops/actions/{act}/approve").json()["action"]["status"] == "approved"
+    jobs.run_until_idle(200)
+    assert other.get(f"/api/ops/cases/{feed['cases'][0]['id']}").status_code == 404        # another org sees nothing
+    assert viewer.get("/api/ops/feed").status_code == 403
+    assert biller.get("/api/ops/models").json()["gate"]["margin"] > 0

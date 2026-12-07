@@ -20,7 +20,7 @@ from collections import defaultdict
 from typing import Dict, List, Tuple
 
 from opsintel.graph import GraphView
-from opsintel.registry import Adapter, Stage
+from opsintel.registry import ActionType, Adapter, Stage
 from opsintel.types import AgentTemplate, Finding, ImpactEstimate, Record
 
 MIN_RECURRING = 3
@@ -150,6 +150,9 @@ class Aerospace(Adapter):
     def agent_templates(self) -> List[AgentTemplate]:
         return TEMPLATES
 
+    def actions(self) -> List[ActionType]:
+        return ACTIONS
+
 
 def _inspected_at(g, wo, w):
     ats = [(a or {}).get("at", "") for _, a in g.related("work_order", wo, "inspects", direction="in")]
@@ -244,6 +247,56 @@ def station_cycle_time_outlier(g: GraphView) -> List[Finding]:
             intervention="Study the station's queue and rework: where orders wait, and why. If confirmed, rebalance capacity or fix the rework source.",
             agent_template="flow_monitor_agent", difficulty="high", risk="low"))
     return out
+
+
+# ── interventions ───────────────────────────────────────────────────────────────────────────────────────────────
+
+def plan_reopen_for_inspection(b: dict, g: GraphView) -> List[dict]:
+    steps = []
+    for key in b.get("evidence", []):
+        et, _, wo = key.partition(":")
+        w = g.get("work_order", wo) if et == "work_order" else None
+        if w and w.get("status") == "closed":
+            steps.append({"table": "work_orders", "key_field": "wo_id", "key": wo, "set": {"status": "reopened"}, "evidence": [key], "dollars": 0.0,
+                          "summary": f"reopen work order {wo} until its required inspection is recorded"})
+    return steps
+
+
+def plan_incoming_inspection_rule(b: dict, g: GraphView) -> List[dict]:
+    title = b.get("title", "")
+    part, _, rest = title.partition(" from ")
+    sup, _, tail = rest.partition(": defect ")
+    defect = tail.split(" on ")[0] if tail else ""
+    if not (part and sup and defect):
+        return []
+    return [{"artifact": {"kind": "inspection_rule", "part": part, "supplier": sup, "defect": defect,
+                          "description": f"Check incoming {part} from {sup} for defect {defect} until the supplier's fix is verified; draft a corrective action request with the NCRs as evidence."},
+             "evidence": list(b.get("evidence", [])), "summary": f"add an incoming inspection check for {defect} on {part} and draft a corrective action request"}]
+
+
+def plan_flow_watch(b: dict, g: GraphView) -> List[dict]:
+    station = b.get("title", "").split(":")[0].strip()
+    if not station:
+        return []
+    return [{"artifact": {"kind": "flow_watch", "station": station, "inputs": (b.get("impact") or {}).get("inputs", {}),
+                          "description": f"Track {station}'s median cycle time daily against the other stations and report the orders that wait longest."},
+             "evidence": list(b.get("evidence", [])), "summary": f"start a daily cycle-time watch on {station}"}]
+
+
+ACTIONS = [
+    ActionType("reopen_for_inspection", "Reopen work orders closed without inspection", ("closed_without_inspection",),
+               "Sets each order back to reopened in the shop system until its required inspection is linked.",
+               "write:work_orders", external=True, risk="medium", reversible=True, ceiling="autonomous", outcome="immediate",
+               plan=plan_reopen_for_inspection, table="work_orders"),
+    ActionType("incoming_inspection_rule", "Add an incoming inspection check and draft a corrective action request", ("recurring_supplier_defect",),
+               "A check and a draft inside Althais. Nothing is sent to the supplier.",
+               "configure:agent_rules", external=False, risk="low", reversible=True, ceiling="autonomous", outcome="delayed",
+               plan=plan_incoming_inspection_rule),
+    ActionType("flow_watch", "Start a daily cycle-time watch on the station", ("station_cycle_time_outlier",),
+               "A daily report inside Althais. Changes no connected system.",
+               "create:reports", external=False, risk="low", reversible=True, ceiling="autonomous", outcome="delayed",
+               plan=plan_flow_watch),
+]
 
 
 TEMPLATES = [

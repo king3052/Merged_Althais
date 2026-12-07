@@ -168,13 +168,100 @@ tests/test_opsintel_*.py
 
 ---
 
-## 6. How to try it
+### Chat (`opsintel/chat.py`, `static/ops/chat.js`)
 
-1. Sign in as a biller or admin and open **Intelligence** in the v4 menu (or `/v4/intelligence`). Only admins can load demos and add or sync connectors.
-2. Systems › *Load synthetic healthcare demo* (or aerospace). This creates a CSV connector marked SYNTHETIC and syncs it.
-3. Discover › *Run discovery*. Each finding lists its evidence records, how the dollars were worked out, and the
-   recommended agent.
+One conversation per agent, under Discovery in the /ops sidebar. Discovery finds problems; Chat is where you talk to the
+agent that would fix each one.
+
+- **Who is listed:** Discovery itself, plus every registry agent for the org's connected industries. An agent is
+  *proposed* while an open finding recommends it. None is *active*, because nothing runs before Phase 2.
+- **Unprompted messages** are posted once each and timestamped when the event happened. They cover:
+  - an agent being recommended for a finding, with an Accept/Dismiss card
+  - Discovery handing a problem to an agent
+  - a failed or partial sync
+  - someone accepting or dismissing an agent's finding
+
+  Agents never say they completed a task, because none can run yet.
+- **Answers do not use a language model.** Each question is matched to what it asks (problems, evidence, money,
+  actions, needs, or "who are you"). The answer is then built from stored findings, their sealed evidence and the
+  adapter's record labels. A question it can't match gets the list of questions it can answer.
+- **Streaming:** the answer is worked out and stored first, then sent as NDJSON (`question`, `delta`…, `done`).
+- **Storage and access:**
+  - `ops_chat_messages`: sealed bodies, RLS. A person's questions and the answers to them are visible only to that
+    person; unprompted messages are visible to the whole org.
+  - `ops_chat_reads` tracks unread messages.
+  - Each question is audited (thread and intent, never its text).
+  - Biller and above only.
+
+## 7. Autonomous lifecycle (Discover → Investigate → Develop → Validate → Deploy → Execute → Learn)
+
+### Architecture audit (before this change)
+
+| Area | What existed | Used for the lifecycle |
+|---|---|---|
+| Background work | `main.py` startup loops; `billing_jobs` (persistent, leased, retried, idempotency keys); `agent_loop` task state machine with `move()` and transition tables | Same queue pattern → `ops_jobs`; same state-machine pattern → `engine.TRANSITIONS`; a new `_ops_engine` startup loop |
+| Audit | `agent_loop.audit`, hash-chained, no patient data | Every stage change and action is audited as `ops_<event>` |
+| Agent registry | `AgentTemplate` per adapter, "recommend only" | Templates become blueprints the engine develops into per-org `ops_agents` |
+| Discovery | Rules → findings with evidence and impact arithmetic | Every live finding opens a case |
+| Models | `agent_model.call` (the only door to an LLM: BAA, de-identification); `agent_eval` scorecards; **no ML runtime** (no numpy or sklearn) | No LLM is used. A pure-Python trainer and a promotion gate in `modeling.py` |
+| Writes to systems | Connectors are read-only by design (`ingest` refuses other access); `agent_loop` sends to a clearinghouse only after human approval, test accounts only | A separate write channel (`execution.py`). Healthcare claim changes keep "a person approves" as an adapter ceiling |
+
+### What runs
+
+```
+discover ─► investigate ─► develop ─► (train) ─► validate ─► deploy ─► execute ─► verify/learn
+   │            │ observe mode rests here      │ fail → Requires Attention   │ outside policy → approval
+   └ every 6 h per org (worker tick)           └ promotion gate             └ no write channel → blocked
+```
+
+| Module | Job |
+|---|---|
+| `jobs.py` | Persistent queue: one run per idempotency key, 5-minute lease, exponential backoff, `Defer` (paused), failure hook marks the case |
+| `engine.py` | Stage machine plus one handler per step; people's operations (approve, decline, rollback, pause, "not a problem"); `tick()` scheduling; display stage |
+| `development.py` | Generic agent spec: capabilities, systems read/written, reuse, approach (rules / ml / llm with reasons), validation criteria |
+| `modeling.py` | Dataset from the adapter, deterministic 80/20 split, trainers, benchmark versus baseline and incumbent, promotion gate, versioned registry |
+| `autonomy.py` | Org policy (mode, emergency stop, per-action grants and limits) and `decide()` |
+| `execution.py` | Write channels (today: the sandbox for simulated connectors), before-images, rollback, offline dry runs |
+| `workforce.py` | Read models for the feed, cases, agents and stats |
+
+**Adapters add:** `actions()` (an `ActionType` with plan, permission, risk, reversibility, ceiling and outcome timing) and `datasets()` (a `DatasetSpec` with a baseline). The core names no industry; the import-guard test covers every new module.
+
+### Boundaries agents can't cross
+
+- **Policy:** written only by `autonomy.set_policy`, which refuses the engine's actors (`engine`, `system`, `agent`, …). It is exposed only through the admin API, and every change is audited.
+- **Mode:** Observe = investigate only; Supervised = develop, validate and deploy, with external changes approved; Autonomous = run inside grants and limits.
+- **Adapter ceiling:** `ceiling="supervised"` means a person approves every one. Healthcare claim changes use it, matching agent_loop's no-auto-submit rule.
+- **Untested changes:** an external change that couldn't be dry-run on a copy of the records always needs approval.
+- **Re-authorization:** checked again at execution time, against limits per day and dollars per action.
+- **Emergency stop:** the org-level stop defers every execution. Per-agent pause is also available.
+- **Automatic suspension:** after 2 failed or rolled-back changes in the agent's last 5. Only an admin can resume it.
+- **Model promotion:** never without the gate (margin over the incumbent, no precision regression, at least 30 held-out records).
+
+### Honest limits of this increment
+
+- **The only write channel is the sandbox:** connectors marked `simulated` (the demo data). Real systems show "Blocked: no write integration" and the change is listed for a person to make. Each real write integration is a new connector class with its own credentials and tests. The engine doesn't change.
+- **No real money is verified yet:** "Verified savings" stays $0 until a real payment or cost record shows the difference. Sandbox fixes are counted separately as "fixes verified in the records (simulated)", and their dollar value stays an estimate.
+- **Trainers:** pure-Python logistic regression only. Open-weight fine-tuning is registered but unavailable until a GPU backend (`OPS_FINETUNE_BACKEND`) exists. On the synthetic data, the gate decides whether a candidate beats the rule; it may well not.
+- **Internal actions are stored, not yet applied:** pre-send rules, feedback reports and watches are kept in the agent's rule set. Wiring pre-send rules into `precheck.py` for live claims is the next step. Until then those cases say "Monitoring", with what they're waiting for.
+- **No cross-customer learning:** none. Everything is per org.
+
+### Next increments
+
+1. **Real write channels:** the clearinghouse corrected-claim path through `agent_loop` (approval kept), then REST write connectors.
+2. **Apply internal rules:** installed pre-send rules screen new claims in `precheck.py`; outcomes come from the next 835.
+3. **Outcome-based retraining:** with real labels, plus regression suites per model task.
+4. **Opt-in, de-identified cross-tenant priors.**
+
+## 8. How to try it
+
+1. Sign in as an admin and open `/ops`.
+2. Under **Integrations**, load the synthetic healthcare or aerospace demo. The worker discovers and investigates within 30 seconds (Observe mode is the default).
+3. Under **Agents › Configure Permissions**, choose Supervised. Agents are developed, validated and deployed by themselves. Claim changes wait for approval in **Discovery** or **Chat**.
+4. Approve one. It is applied to the simulated system, re-synced, verified and marked Resolved, with the full timeline under **View Activity**. An admin can roll it back.
+5. Autonomous mode: grant an action (e.g. *Reopen work orders closed without inspection*) with limits, and validated changes inside those limits run without approval.
 
 API: `GET /api/ops/overview`, `GET/POST /api/ops/connectors`, `POST /api/ops/connectors/{id}/sync`,
 `POST /api/ops/webhook/{id}` (HMAC), `POST /api/ops/discover`, `GET /api/ops/findings`, `GET /api/ops/graph`,
-`GET /api/ops/agents`, `POST /api/ops/demo/{industry}`.
+`GET /api/ops/agents`, `POST /api/ops/demo/{industry}`. Lifecycle: `GET /api/ops/feed`, `GET /api/ops/cases/{id}`,
+`GET /api/ops/workforce[/{id}]`, `POST /api/ops/workforce/{id}/{pause|resume}`, `POST /api/ops/actions/{id}/{approve|decline|rollback}`,
+`POST /api/ops/findings/{id}/incorrect`, `GET/PUT /api/ops/policy`, `GET /api/ops/models`, `POST /api/ops/engine/run`.

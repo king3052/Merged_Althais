@@ -36,7 +36,8 @@ def _view(industry, plant=True):
 
 # ── the core knows no industry ─────────────────────────────────────────────────────────────────────────────────
 
-CORE = ["types.py", "models.py", "migrations.py", "connectors.py", "ingest.py", "graph.py", "discovery.py", "roi.py", "registry.py", "api.py"]
+CORE = ["types.py", "models.py", "migrations.py", "connectors.py", "ingest.py", "graph.py", "discovery.py", "roi.py", "registry.py", "api.py",
+        "engine.py", "jobs.py", "autonomy.py", "development.py", "modeling.py", "execution.py", "chat.py", "views.py", "workforce.py"]
 
 
 @pytest.mark.parametrize("fname", CORE)
