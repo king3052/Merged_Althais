@@ -167,7 +167,25 @@ async def check(request: Request, authorization: str = Header(default=""), db: S
     if err:
         return JSONResponse({"error": err}, status_code=400, headers=NO_STORE)
     c = ec.run_checks([claim])[0]
-    return JSONResponse({**_result(c, _money(db, who, c)), "echo": {k: c[k] for k in ("cpt", "icd", "modifiers", "payer", "dos", "amount")}}, headers=NO_STORE)
+    return JSONResponse({**_result(c, _money(db, who, c)), "echo": {k: c[k] for k in ("cpt", "icd", "modifiers", "payer", "dos", "amount")},
+                         "teammates": _teammate_cards(db, who, claim, request)}, headers=NO_STORE)
+
+
+def _teammate_cards(db, who, claim: dict, request: Request) -> list:
+    """What the clinic's AI teammates know about this claim (teammates.claim_cards). Never blocks a check."""
+    try:
+        import billing_activation as ba
+        import teammates
+        from auth import User
+        u = db.get(User, who[2]) if len(who) > 2 and who[2] else None
+        if u is None:
+            return []
+        base = str(request.base_url).rstrip("/")
+        return teammates.claim_cards(db, ba.org_of(u), claim.get("claim_id") or "", claim.get("cpt") or [], claim.get("line_mods") or [],
+                                     claim.get("payer") or "", base)
+    except Exception as e:
+        print(f"[extension] teammate cards skipped: {type(e).__name__}", flush=True)
+        return []
 
 
 def _money(db, who, c):

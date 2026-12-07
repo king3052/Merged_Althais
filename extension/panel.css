@@ -186,3 +186,11 @@ footer svg{width:14px;height:14px;margin-top:1px}
 .moneybar{border-left:3px solid #0f6b5c;padding:10px 12px;margin-bottom:10px;font-size:13px;line-height:1.45}
 .moneybar b{color:#0f6b5c}.moneybar .sub{color:var(--muted,#5b6472);margin-top:3px}
 .iss .k .money{color:#0f6b5c;font-weight:700}
+/* teammate cards (teammates.claim_cards) */
+.tmc{padding:11px 13px;border-left:3px solid var(--brand)}
+.tmc.error{border-left-color:var(--red)}.tmc.warn{border-left-color:var(--amb)}.tmc.ok{border-left-color:#0f6b5c}
+.tmc .tmh{display:flex;flex-direction:column;gap:2px;margin-bottom:4px;font-size:13px}
+.tmc .who{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--brand)}
+.tmc.error .who{color:var(--red)}.tmc.warn .who{color:var(--amb)}
+.tmc .tmt{font-size:12.5px;color:var(--t2)}
+.tmc .link{display:inline-block;margin-top:6px;font-size:12px}

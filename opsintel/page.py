@@ -347,7 +347,19 @@ const oversight=`<a class=btn href="#agents">${ico('sliders',17)}Agent Oversight
 function synBanner(o){return o.systems.synthetic?`<div class=banner><span class=syn>SYNTHETIC</span>${o.systems.synthetic} connected system${o.systems.synthetic>1?'s hold':' holds'} made-up demo data. Findings and dollars from ${o.systems.synthetic>1?'them':'it'} are illustrative, not real.</div>`:''}
 
 // ── Overview ─────────────────────────────────────────────────────────────────────────────────────────────
-async function vOverview(){const [o,w,fd,act]=await Promise.all([j('/api/ops/overview'),j('/api/ops/workforce'),j('/api/ops/feed'),j('/api/ops/activity?limit=8')]);
+// The clinic's AI teammates (teammates.py): who's doing what, and everything waiting for a person.
+const TM_TONE={'Needs a yes':'orange','Working':'green','Idle':'gray','Paused':'red'};
+function teamPanel(tm,ny){if(!tm||!tm.team)return'';
+ const cards=tm.team.map(t=>{const bits=[t.found?`${t.found} found`:'',t.needs_yes?`${t.needs_yes} waiting for a yes`:'',t.sent_waiting?`${t.sent_waiting} sent`:'',
+  t.learned_checks?`${t.learned_checks} learned check${t.learned_checks>1?'s':''}`:'',t.claims_unanswered?`${t.claims_unanswered} unanswered claims`:'',
+  t.paid&&t.paid.verified?`${money(t.paid.verified)} paid`:'',t.paid&&t.paid.simulated?`${money(t.paid.simulated)} paid in test mode`:''].filter(Boolean).join(' · ');
+  return `<a class=item href="${e(t.where)}"><div class=tx><div class=t>${e(t.name)}</div><div class=sb>${e(bits||t.role)}</div></div><span class="pill ${TM_TONE[t.status]||'gray'}">${e(t.status)}</span></a>`}).join('');
+ const asks=(ny&&ny.items||[]).slice(0,6).map(x=>`<a class=item href="${e(x.where)}"><div class=tx><div class=t>${e(x.title)}${x.blocked?' <span class="pill red">needs an edit</span>':''}</div><div class=sb>${e(x.teammate)} · ${e(x.how)}</div></div>${x.dollars?`<span class=tm>${money(x.dollars)}</span>`:''}</a>`).join('');
+ return `<div class=grid2><div class=panel><div class=panel-h>Your teammates${tm.testMode?' <span class=syn>TEST MODE</span>':''}${tm.testMode&&ADMIN?'<button class="btn sm ghost" onclick="teamDemo(this)">Load teammates demo</button>':''}</div>${cards}</div>
+  <div class=panel><div class=panel-h>Needs a yes${ny&&ny.count?` <span class="pill orange">${ny.count}</span>`:''}</div>${asks||'<div class=empty>Nothing is waiting for you. Nothing goes to a payer without a person\'s yes.</div>'}</div></div>`}
+async function teamDemo(b){b.disabled=true;b.textContent='Loading…';try{await post('/api/team/demo');route()}catch(x){alert(x.message);b.disabled=false;b.textContent='Load teammates demo'}}
+async function vOverview(){const [o,w,fd,act,tm,ny]=await Promise.all([j('/api/ops/overview'),j('/api/ops/workforce'),j('/api/ops/feed'),j('/api/ops/activity?limit=8'),
+  j('/api/team').catch(()=>null),j('/api/team/needs-yes').catch(()=>null)]);
  const est=o.impact.estimated+o.impact.observed;const activeN=w.agents.filter(x=>x.status==='active'||x.status==='improving').length;
  const building=w.agents.filter(x=>['developing','training','validating','ready'].includes(x.status)).length;const waitN=fd.cases.reduce((t,c)=>t+c.awaiting.length,0);
  const items=act.items.map(it=>{const [ik,tone]=KIND_ICON[it.kind]||['check','gray'];return `<div class=item><div class="ic ${it.kind==='finding'&&it.tone==='blue'?'blue':tone}">${ico(ik,15)}</div><div class=tx><div class=t>${e(it.title)}</div><div class=sb>${e(it.sub)}</div></div><span class="pill ${e(it.tone)}">${e(it.pill)}</span><span class=tm>${ago(it.at)}</span></div>`}).join('');
@@ -357,6 +369,7 @@ async function vOverview(){const [o,w,fd,act]=await Promise.all([j('/api/ops/ove
   <div class=stat><div class=k>Active agents</div><div class=v>${activeN}</div><div class="s ${activeN?'up':''}">${w.mode==='observe'?'Observe mode: investigating only':[building?building+' in development':'',waitN?waitN+' change'+(waitN>1?'s':'')+' awaiting approval':''].filter(Boolean).join(' · ')||'working within your permissions'}</div></div>
   <div class=stat><div class=k>Inefficiencies found</div><div class=v>${o.findings.open}</div><div class=s>${o.findings.verified} verified · ${o.findings.hypothesis} hypothes${o.findings.hypothesis===1?'is':'es'}</div></div>
   <div class=stat><div class=k>Est. impact</div><div class=v>${money(est)}</div><div class=s>${o.systems.synthetic?'illustrative · ':''}${money(o.impact.observed)} observed, ${money(o.impact.estimated)} estimated</div></div></div>
+ ${teamPanel(tm,ny)}
  <div class=grid2>
   <div class=panel><div class=panel-h>Live activity<span class=live>Live</span></div>${items||`<div class=empty>Nothing yet. ${ADMIN?'Connect a system under Integrations.':'An admin connects systems under Integrations.'}</div>`}</div>
   <div class=panel><div class=panel-h>Autonomous workflows<a class="small muted" href="#workflows">View all</a></div>${flows||'<div class=empty>Workflows appear as Althais finds problems.</div>'}</div></div>
@@ -404,12 +417,14 @@ async function vIntegrations(){const r=await j('/api/ops/connectors');
  <td>${e(c.kind)}${c.push?' <span class=muted>(receives)</span>':''}</td><td><span class="pill gray">Read-only</span></td><td><span class="pill ${HEALTH[c.health]||'gray'}">${e(c.health)}</span>${c.last_error?`<div class="small err">${e(c.last_error.slice(0,140))}</div>`:''}</td>
  <td class=muted>${c.last_sync_at?ago(c.last_sync_at+'Z')+' ago':'never'}</td><td class="r small muted">${c.last_run?`+${c.last_run.created} · ${c.last_run.unchanged} same${c.last_run.rejected?' · '+c.last_run.rejected+' rejected':''}`:''}</td>
  <td class=r>${!c.push&&ADMIN?`<button class="btn sm ghost" onclick="syncC(${c.id},this)">Sync</button>`:''}</td></tr>`).join('');
- return header('Integrations','Systems Althais reads from. Read-only by default: nothing here writes back.',ADMIN?`<div class=row><button class="btn ghost" onclick="demo('healthcare',this)">Load healthcare demo</button><button class="btn ghost" onclick="demo('aerospace',this)">Load aerospace demo</button></div>`:'')+
+ return header('Integrations','Systems Althais reads from. Read-only by default: nothing here writes back.',ADMIN?`<div class=row>${r.connectors.some(c=>c.kind==='althais')?'':`<button class=btn onclick="althais(this)">Connect this clinic's claims and payments</button>`}<button class="btn ghost" onclick="demo('healthcare',this)">Load healthcare demo</button><button class="btn ghost" onclick="demo('aerospace',this)">Load aerospace demo</button></div>`:'')+
  (rows?`<div class=panel style="padding:0 8px"><table class=tbl><thead><tr><th>System</th><th>Kind</th><th>Access</th><th>Health</th><th>Last sync</th><th class=r>Last run</th><th></th></tr></thead><tbody>${rows}</tbody></table></div><p class=note>Syncs are incremental: records already seen change nothing. Demo connectors hold synthetic data with known problems planted.</p>`:'<div class=empty>No systems connected yet.</div>')+
  (ADMIN?`<h2>Add a system</h2><div class=panel style="padding:18px 20px"><div class=row><select id=nkind onchange="$('nform').innerHTML=FORMS[this.value]"><option value=csv>CSV files</option><option value=webhook>Webhook (signed)</option><option value=rest>REST API (GET only)</option><option value=database>Database (read-only)</option><option value=extension>Browser extension</option></select>
  <select id=nind>${Object.entries(r.industries).map(([k,v])=>`<option value=${e(k)}>${e(v)}</option>`).join('')}</select><input type=text id=nname placeholder="Name"></div>
  <div class=row id=nform style="margin:12px 0">${FORMS.csv}</div><div class=row><button class=btn onclick="addC()">Add system</button><span class=small id=nmsg></span></div></div>`:'')}
 async function syncC(id,b){b.disabled=true;try{await post(`/api/ops/connectors/${id}/sync`);route()}catch(x){alert(x.message);b.disabled=false}}
+async function althais(b){b.disabled=true;try{const r=await post('/api/ops/connectors',{kind:'althais',industry:'healthcare',name:'Claims and payments in Althais'});
+ await post(`/api/ops/connectors/${r.connector.id}/sync`);await post('/api/ops/discover');route()}catch(x){alert(x.message);b.disabled=false}}
 async function demo(ind,b){b.disabled=true;try{await post('/api/ops/demo/'+ind);await post('/api/ops/discover');route()}catch(x){alert(x.message);b.disabled=false}}
 async function addC(){const k=$('nkind').value;const b={kind:k,industry:$('nind').value,name:$('nname').value||k,config:{}};
  try{if(k==='csv'){const f=$('ffile').files[0];if(!f)throw new Error('Choose a CSV file.');b.config={tables:{[$('ftable').value||'records']:await f.text()}}}
@@ -435,5 +450,7 @@ const VIEWS={overview:vOverview,discovery:vDiscovery,chat:vChat,agents:vAgents,p
 async function route(){const [k,arg]=(location.hash.slice(1)||'overview').split('/');const key=VIEWS[k]?k:'overview';
  refreshChrome(key==='permissions'?'agents':key);$('view').classList.toggle('wide',key==='intelligence');$('view').classList.toggle('full',key==='chat');try{$('view').innerHTML=await VIEWS[key](arg);if(key==='intelligence'&&window.OpsIntel)OpsIntel.mount($('intel'));if(key==='chat'&&window.OpsChat)OpsChat.mount($('chat'),arg);if(arg){const el=$('f'+arg);el&&el.scrollIntoView({block:'center'})}}catch(x){$('view').innerHTML=header(NAV.find(n=>n[0]===key)[1],'','')+'<div class="empty err">'+e(x.message)+'</div>'}}
 window.addEventListener('hashchange',()=>{route();document.querySelector('.main').scrollTop=0});
-route();
+// The view scripts (workforce.js, chat.js, ...) are deferred: they run after this inline script, so a page opened at
+// #discovery or #workflows waits for them before drawing.
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',route);else route();
 </script></body></html>"""

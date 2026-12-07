@@ -28,6 +28,7 @@ def record_hash(r: Record) -> str:
 
 
 def connector_of(row: m.OpsConnector) -> cx.Connector:
+    registry.get(row.industry)                                # an adapter may bring its own connector kind (healthcare: "althais")
     return cx.build(row.kind, m.unseal(row.config))
 
 
@@ -142,6 +143,8 @@ def receive(db: Session, org: str, row: m.OpsConnector, rows: List[dict], actor:
 def create_connector(db: Session, org: str, *, name: str, kind: str, industry: str, config: dict, actor: str,
                      synthetic: bool = False, simulated: Optional[bool] = None) -> m.OpsConnector:
     registry.get(industry)                                    # unknown industry: KeyError before anything is stored
+    if kind == "althais" and str((config or {}).get("org") or "") != org:   # a clinic's own files, and only its own
+        raise PermissionError("An Althais connector reads only its own clinic's files.")
     conn = cx.build(kind, config)
     if config.get("access", "read") != "read":
         raise PermissionError("Connectors are read-only. Write access needs an approved agent (Phase 2).")

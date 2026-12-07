@@ -27,6 +27,21 @@ from opsintel import connectors as cx
 from opsintel import models as m
 
 
+# Write channels an industry adapter adds for a connector kind (healthcare: a claim change goes to the agents' review
+# queue, where a biller approves each claim before agent_loop sends it). A channel object has:
+#     name, label
+#     handles(connector_row, table) -> bool
+#     authorize(db, org, action_type, policy) -> ("execute" | "approval" | "block", why)
+#     execute(db, org, action_row, case, steps) -> {"applied": int, "where": str, "waiting": str, "result": dict}
+CHANNELS: List = []
+
+
+def channel_of(row: Optional[m.OpsConnector], table: str):
+    if row is None:
+        return None
+    return next((c for c in CHANNELS if c.handles(row, table)), None)
+
+
 def _tables(row: m.OpsConnector) -> Dict[str, str]:
     if row.kind != "csv":
         return {}
@@ -39,6 +54,9 @@ def channel_for(db: Session, org: str, industry: str, table: str) -> Tuple[Optio
     holders = [r for r in rows if table in _tables(r)] or rows
     for r in holders:
         if r.simulated and table in _tables(r):
+            return r, ""
+    for r in holders:
+        if channel_of(r, table) is not None:
             return r, ""
     if not holders:
         return None, f"No connected system holds {table}."

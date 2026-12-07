@@ -45,6 +45,26 @@ class Batch:
     notes: List[str] = field(default_factory=list)
 
 
+ENV_PREFIX = "OPS_"          # connectors may only read environment variables named OPS_*: never Althais's own secrets
+
+
+def _env(name: str, what: str) -> str:
+    """The value of a connector's environment variable. A clinic admin chooses the name, so it must be one set aside for
+    connectors: otherwise a REST connector pointed at their own server would be sent Althais's API keys."""
+    name = str(name or "").strip()
+    if not name.startswith(ENV_PREFIX) or not name.replace("_", "").isalnum():
+        raise ConnectorError(f"The {what} must be in an environment variable whose name starts with {ENV_PREFIX} (e.g. {ENV_PREFIX}ACME_TOKEN).")
+    return os.environ.get(name, "")
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):            # a redirect could carry the token to another host, or reach http:// inside Google Cloud
+        raise ConnectorError("The API answered with a redirect. Connect its final https:// address instead.")
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
 def _max_cursor(cur: str, val) -> str:
     v = "" if val is None else str(val)
     if not v:
@@ -136,14 +156,14 @@ class RestConnector(Connector):
         if not url.lower().startswith("https://"):
             raise ConnectorError("Only https:// APIs can be connected.")
         req = urllib.request.Request(url, headers=headers, method="GET")
-        with urllib.request.urlopen(req, timeout=20) as r:      # noqa: S310 (scheme checked above)
+        with _OPENER.open(req, timeout=20) as r:                # noqa: S310 (scheme checked above; no redirects)
             return json.loads(r.read(10 * 1024 * 1024).decode())
 
     def _headers(self) -> dict:
         h = {"Accept": "application/json", "User-Agent": "althais-opsintel"}
         env = self.config.get("token_env")
         if env:
-            tok = os.environ.get(env, "")
+            tok = _env(env, "API token")
             if not tok:
                 raise ConnectorError(f"The API token isn't set: add {env} to the server's environment.")
             h["Authorization"] = "Bearer " + tok
@@ -205,7 +225,7 @@ class DatabaseConnector(Connector):
         self._url = url
 
     def _resolve_url(self) -> str:
-        url = self._url or os.environ.get(self.config.get("url_env") or "", "")
+        url = self._url or (_env(self.config.get("url_env"), "connection string") if self.config.get("url_env") else "")
         if not url:
             raise ConnectorError(f"The connection string isn't set: add {self.config.get('url_env') or 'its variable'} to the environment.")
         own = os.environ.get("DATABASE_URL", "sqlite:///./althais.db")

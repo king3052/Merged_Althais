@@ -140,6 +140,8 @@ LIFE_MESSAGES = {
     "requires_attention": ("exception", "#{fid} needs a person: {detail}"),
     "agent_suspended": ("exception", "I've been suspended automatically: {detail}. An admin can review and resume me."),
     "job_failed": ("exception", "Something failed and I stopped retrying: {detail}"),
+    "outcome_update": ("progress", "Update on #{fid}: {detail}."),
+    "outcome_verified": ("done", "Checked the result for #{fid}: {detail}."),
 }
 
 

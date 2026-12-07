@@ -108,6 +108,8 @@ import agent_review   # the agents' review queue, ledger and audit log (agent_lo
 app.include_router(agent_review.router)
 from opsintel import api as opsintel_api   # operational intelligence: connectors, graph, discovery (docs/OPS_PLATFORM.md)
 app.include_router(opsintel_api.router)
+import teammates   # the AI teammates: roster, "Needs a yes", morning brief (teammates.py)
+app.include_router(teammates.router)
 import precheck       # check a batch of claims before it's sent (/precheck)
 app.include_router(precheck.router)
 import demo_tour      # the 60-second demo (/tour) and the shareable sample report (/sample-report)
@@ -266,7 +268,7 @@ async def _billing_jobs():
         return
 
     async def loop():
-        last_daily, polls, last_batch, last_sweep = None, 0, None, None
+        last_daily, polls, last_batch, last_sweep, last_brief = None, 0, None, None, None
         while True:
             try:
                 today = billing_activation._today()
@@ -297,6 +299,10 @@ async def _billing_jobs():
                     last_sweep = now.date()
                     import agent_loop
                     await asyncio.to_thread(agent_loop.sweep_all)
+                if now.hour == 13 and last_brief != now.date():   # the teammates' morning brief, 7-8 AM Central (teammates.py)
+                    last_brief = now.date()
+                    import teammates
+                    await asyncio.to_thread(teammates.send_all)
             except Exception as e:
                 print(f"[BILLING JOBS] {type(e).__name__}")      # no details: they could include clinic data
             await asyncio.sleep(60)
