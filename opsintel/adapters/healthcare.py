@@ -28,6 +28,7 @@ from opsintel.types import AgentTemplate, Finding, ImpactEstimate, Record
 
 PREVENTABLE = {"fix", "bundle", "coverage", "auth"}      # lost_money.CARC_KIND kinds a check before sending can catch
 MIN_RECURRING = 3                                       # a denial pattern seen at least this often is "recurring"
+FOLLOW_UP_DAYS = 30                                     # a claim with no payer answer this long after it went out needs chasing
 OUTLIER_MIN_LINES = 20
 OUTLIER_P = 0.01
 OUTLIER_MIN_GAP = 0.10
@@ -129,7 +130,8 @@ class Healthcare(Adapter):
 
     # ── process (computed from the records' timestamps) ───────────────────────────────────────────────────────
     process_anchor = "encounter"
-    finding_stage = {"missing_billable_service": "claim", "recurring_preventable_denial": "denied", "provider_denial_outlier": "denied"}
+    finding_stage = {"missing_billable_service": "claim", "recurring_preventable_denial": "denied", "provider_denial_outlier": "denied",
+                     "claims_without_response": "claim"}
 
     departments = {"visit": "Clinical", "claim": "Billing", "response": "Revenue cycle", "paid": "Revenue cycle", "denied": "Revenue cycle"}
 
@@ -154,7 +156,8 @@ class Healthcare(Adapter):
     def rules(self):
         return [("missing_billable_service", missing_billable_service),
                 ("recurring_preventable_denial", recurring_preventable_denial),
-                ("provider_denial_outlier", provider_denial_outlier)]
+                ("provider_denial_outlier", provider_denial_outlier),
+                ("claims_without_response", claims_without_response)]
 
     def agent_templates(self) -> List[AgentTemplate]:
         return TEMPLATES
@@ -348,6 +351,64 @@ def provider_denial_outlier(g: GraphView) -> List[Finding]:
     return findings
 
 
+def claims_without_response(g: GraphView) -> List[Finding]:
+    """Claims sent more than FOLLOW_UP_DAYS ago that no payer has answered: lost, rejected at the front door, or stuck.
+    Verified: the records show a sent claim and no remittance line for it. The dollars are what payers usually pay this
+    organization for the codes on those claims, an estimate (the claim may still be paid, or denied)."""
+    import datetime as dt
+    paid = _paid_by_code(g)
+    today = dt.date.today()
+    late: List[dict] = []
+    for cid, c in g.entities("claim"):
+        sent = str(c.get("submitted_at") or "")[:10]
+        try:
+            age = (today - dt.date.fromisoformat(sent)).days
+        except ValueError:
+            continue
+        if age < FOLLOW_UP_DAYS or g.events_of.get(("claim", cid)):
+            continue
+        late.append({"claim": cid, "payer": c.get("payer", ""), "days": age, "codes": [x["code"] for x in c.get("codes", [])],
+                     "charge": c.get("charge", 0)})
+    if not late:
+        return []
+    known, dollars = 0, 0.0
+    for x in late:
+        rates = [roi.typical(paid.get(code, [])) for code in x["codes"]]
+        if x["codes"] and all(r is not None for r in rates):
+            dollars += sum(rates)
+            known += 1
+    late.sort(key=lambda x: -x["days"])
+    by_payer: Dict[str, int] = defaultdict(int)
+    for x in late:
+        by_payer[x["payer"] or "unknown payer"] += 1
+    impact = ImpactEstimate(dollars=round(dollars, 2), basis="estimated",
+                            method="for each claim with no answer: the sum of this organization's median paid amount for its codes",
+                            inputs={"claims": len(late), "claims_with_typical_rates": known, "oldest_days": late[0]["days"],
+                                    "by_payer": dict(by_payer)},
+                            assumptions=["A claim with no answer would be paid at the usual rate once the payer processes it.",
+                                         "Claims whose codes have fewer than %d paid examples add no dollars." % roi.MIN_SAMPLES,
+                                         "The sent date is when the claim file reached Althais (or the export's submitted date)."])
+    return [Finding(
+        rule="claims_without_response", status="verified",
+        title=f"{len(late)} claim{'s' if len(late) != 1 else ''} sent {FOLLOW_UP_DAYS}+ days ago with no answer from the payer",
+        cause=f"No remittance line for {len(late)} sent claim{'s' if len(late) != 1 else ''} (oldest {late[0]['days']} days). Likely causes: "
+              "the payer never received it (rejected by the clearinghouse or the payer's front end), it's pended for information, "
+              "or the payment hasn't been posted.",
+        frequency=len(late), confidence=0.9, evidence=[f"claim:{x['claim']}" for x in late], impact=impact,
+        intervention="Check each claim's status with the payer (clearinghouse claim status or the payer portal), oldest first, "
+                     "and resend or correct the ones the payer doesn't have before the filing limit passes.",
+        agent_template="claim_follow_up", difficulty="low", risk="low", details=late[:200])]
+
+
+def plan_follow_up_list(b: dict, g: GraphView) -> List[dict]:
+    rows = [{"claim": d.get("claim"), "payer": d.get("payer"), "days": d.get("days")} for d in b.get("details", []) if d.get("claim")]
+    if not rows:
+        return []
+    return [{"artifact": {"kind": "follow_up_list", "claims": rows,
+                          "description": f"Follow-up worklist: {len(rows)} claims with no payer answer, oldest first, grouped by payer."},
+             "evidence": list(b.get("evidence", [])), "summary": f"prepare a follow-up worklist of {len(rows)} claims with no payer answer"}]
+
+
 # ── interventions ───────────────────────────────────────────────────────────────────────────────────────────────
 # Anything that changes a claim has ceiling "supervised": a clinic attests to what it bills, so a person approves every
 # claim change whatever autonomy the organization allows (the same rule as agent_loop: no auto-submit).
@@ -421,6 +482,10 @@ def plan_provider_feedback(b: dict, g: GraphView) -> List[dict]:
 
 
 ACTIONS = [
+    ActionType("follow_up_worklist", "Prepare a claim follow-up worklist", ("claims_without_response",),
+               "A worklist inside Althais of claims no payer has answered, oldest first. Contacts no one and changes no claim.",
+               "create:reports", external=False, risk="low", reversible=True, ceiling="autonomous", outcome="delayed",
+               plan=plan_follow_up_list),
     ActionType("add_documented_line", "Add the documented service as a corrected claim", ("missing_billable_service",),
                "Adds the service the visit note documents to the claim and marks it for a corrected claim.",
                "write:claims", external=True, risk="high", reversible=True, ceiling="supervised", outcome="immediate",
@@ -473,6 +538,18 @@ DATASETS = [DatasetSpec("claim_line_denial", "Will this claim line be denied?", 
 
 TEMPLATES = [
     AgentTemplate(
+        key="claim_follow_up", acts_at=["claim"], name="Claim follow-up", industry="healthcare",
+        purpose="Chase claims that went out and never got an answer, before the filing limit passes.",
+        instructions=["Every night, list claims sent more than 30 days ago with no remittance, oldest first, by payer.",
+                      "Check each one's status (clearinghouse claim status, or the payer portal) and say what the payer has.",
+                      "Resend or correct only after a person approves; never contact a payer without approval."],
+        tools=["read:claims", "read:remits", "clearinghouse.responses"],
+        permissions=["read:claims", "read:remits", "create:reports"],
+        triggers=["nightly sweep", "835 uploaded"],
+        validation=["Every listed claim has a sent date and no remittance line", "A person approves any resend"],
+        success_metrics=["claims older than 30 days with no answer", "dollars paid on chased claims"],
+        existing_module="lost_money.py (claim and payment matching), agent_loop.py (resend proposals)"),
+    AgentTemplate(
         key="documented_services_check", acts_at=["claim"], name="Documented services check", industry="healthcare",
         purpose="Catch services the note documents as done in the clinic that the claim leaves off.",
         instructions=["For each signed visit note, list services documented as done in the clinic (tests, X-rays, injections, procedures).",
@@ -517,3 +594,8 @@ TEMPLATES = [
 ]
 
 ADAPTER = Healthcare()
+
+# The clinic's own Althais files as a connector, and the write channel that sends claim changes to the agents' review
+# queue (agent_loop): imported here so they register whenever the healthcare adapter is in use.
+from opsintel.adapters import healthcare_althais as _althais          # noqa: E402,F401
+from opsintel.adapters import healthcare_claims as _claims            # noqa: E402,F401

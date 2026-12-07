@@ -442,6 +442,19 @@ $('foot').innerHTML=`<b>${e(ME.org||'')}</b>${e(ME.name)} · ${e(ME.role)}<br><a
 $('collapse').onclick=()=>$('app').classList.toggle('collapsed');
 async function refreshChrome(active){navHTML(active,0);try{const d=await j('/api/ops/discovery?ws='+encodeURIComponent(window.WS||''));
  const n=d.cases.filter(c=>c.life==='requires_attention'||c.awaiting.length).length;navHTML(active,n||'')}catch(x){}}
+// The clinic's AI teammates (teammates.py): who's doing what, and everything waiting for a person. Shown on the Command Center.
+const TM_TONE={'Needs a yes':'orange','Working':'green','Idle':'gray','Paused':'red'};
+function teamPanel(tm,ny){if(!tm||!tm.team)return'';
+ const cards=tm.team.map(t=>{const bits=[t.found?`${t.found} found`:'',t.needs_yes?`${t.needs_yes} waiting for a yes`:'',t.sent_waiting?`${t.sent_waiting} sent`:'',
+  t.learned_checks?`${t.learned_checks} learned check${t.learned_checks>1?'s':''}`:'',t.claims_unanswered?`${t.claims_unanswered} unanswered claims`:'',
+  t.paid&&t.paid.verified?`${money(t.paid.verified)} paid`:'',t.paid&&t.paid.simulated?`${money(t.paid.simulated)} paid in test mode`:''].filter(Boolean).join(' · ');
+  return `<a class=item href="${e(t.where)}"><div class=tx><div class=t>${e(t.name)}</div><div class=sb>${e(bits||t.role)}</div></div><span class="pill ${TM_TONE[t.status]||'gray'}">${e(t.status)}</span></a>`}).join('');
+ const asks=(ny&&ny.items||[]).slice(0,6).map(x=>`<a class=item href="${e(x.where)}"><div class=tx><div class=t>${e(x.title)}${x.blocked?' <span class="pill red">needs an edit</span>':''}</div><div class=sb>${e(x.teammate)} · ${e(x.how)}</div></div>${x.dollars?`<span class=tm>${money(x.dollars)}</span>`:''}</a>`).join('');
+ return `<div class=grid2><div class=panel><div class=panel-h>Your teammates${tm.testMode?' <span class=syn>TEST MODE</span>':''}${tm.testMode&&ADMIN?'<button class="btn sm ghost" onclick="teamDemo(this)">Load teammates demo</button>':''}</div>${cards}</div>
+  <div class=panel><div class=panel-h>Needs a yes${ny&&ny.count?` <span class="pill orange">${ny.count}</span>`:''}</div>${asks||'<div class=empty>Nothing is waiting for you. Nothing goes to a payer without a person\'s yes.</div>'}</div></div>`}
+async function teamDemo(b){b.disabled=true;b.textContent='Loading…';try{await post('/api/team/demo');route()}catch(x){alert(x.message);b.disabled=false;b.textContent='Load teammates demo'}}
+async function althais(b){b.disabled=true;try{const r=await post('/api/ops/connectors',{kind:'althais',industry:'healthcare',name:'Claims and payments in Althais'});
+ await post(`/api/ops/connectors/${r.connector.id}/sync`);await post('/api/ops/discover');route()}catch(x){alert(x.message);b.disabled=false}}
 function header(title,lead,btn){return `<div class=head><div><h1>${title}</h1><p class=lead>${lead}</p></div>${btn||''}</div>`}
 async function vIntelligence(){return header('Intelligence','How the organization operates, built from its connected records: the knowledge graph, system map, business process, entities, where value is lost, and which agents and models act where.','')+'<div class=iw id=intel></div>'}
 async function vAsk(){return '<div class=cb id=chat></div>'}

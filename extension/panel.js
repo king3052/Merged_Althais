@@ -333,7 +333,19 @@ function render() {
   }
   if (group === "Procedures") h += modsLine();
   if (!j.rows.length && !loose.length) h += '<section class="card allclear"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/></svg><div>No errors or warnings<span>This is a pre-submission check, not a guarantee of payment.</span></div></section>';
-  $("result").innerHTML = h;
+  $("result").innerHTML = teamHtml(j) + h;
+}
+// What the clinic's Althais teammates know about this claim (teammates.claim_cards on the server): a fix waiting for a
+// yes, a check learned from the clinic's own denials, a claim no payer has answered. Links open Althais only.
+function teamHtml(j) {
+  const cs = Array.isArray(j.teammates) ? j.teammates : [];
+  if (!cs.length) return "";
+  const mine = (u) => typeof u === "string" && u.startsWith(base() + "/");
+  return '<div class="grp-t">Your Althais teammates</div>' + cs.map((c) => '<section class="card tmc ' + esc(c.tone || "info") + '">' +
+    '<div class="tmh"><span class="who">' + esc(c.teammate) + "</span><b>" + esc(c.title) + "</b></div>" +
+    '<div class="tmt">' + esc(c.text) + "</div>" + (c.fix ? '<div class="fixhint"><b>Fix:</b> ' + esc(c.fix) + "</div>" : "") +
+    (mine(c.link) ? '<a class="link" target="_blank" rel="noopener" href="' + esc(c.link) + '">' + esc(c.action || "Open in Althais") + " ↗</a>" : "") +
+    "</section>").join("");
 }
 function modsLine() {
   const mods = list($("form").modifiers.value);

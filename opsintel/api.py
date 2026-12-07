@@ -70,7 +70,7 @@ async def _body(request: Request) -> dict:
 def _connector_view(c: m.OpsConnector, last: Optional[m.OpsSyncRun] = None) -> dict:
     return {"id": c.id, "name": c.name, "kind": c.kind, "industry": c.industry, "access": c.access, "health": c.health,
             "synthetic": bool(c.synthetic), "simulated": bool(c.simulated), "last_sync_at": c.last_sync_at.isoformat() if c.last_sync_at else None,
-            "last_error": c.last_error, "push": cx.KINDS[c.kind].push,
+            "last_error": c.last_error, "push": bool(getattr(cx.KINDS.get(c.kind), "push", False)),
             "last_run": None if not last else {"id": last.id, "status": last.status, "received": last.received, "created": last.created,
                                                "updated": last.updated, "unchanged": last.unchanged, "rejected": last.rejected, "error": last.error}}
 
@@ -137,6 +137,8 @@ async def add_connector(request: Request, db=Depends(_db)):
     if not isinstance(config, dict):
         return JSONResponse({"error": "config must be an object."}, status_code=400)
     once = {}
+    if kind == "althais":                              # the clinic's own files in Althais: always this clinic's, never another's
+        config, industry = {"org": org}, "healthcare"
     if kind == "excel":                               # each sheet becomes a CSV table; the connector is then a plain CSV one
         try:
             config = {"tables": _excel_tables(config.get("workbook_b64", "")), "cursor_fields": config.get("cursor_fields") or {}}
@@ -147,7 +149,7 @@ async def add_connector(request: Request, db=Depends(_db)):
         config["secret"] = secrets.token_hex(32)       # made here, shown once, sealed at rest
         once["secret"] = config["secret"]
     if kind == "database" and config.get("url"):
-        return JSONResponse({"error": "Put the connection string in an environment variable and give its name as url_env."}, status_code=400)
+        return JSONResponse({"error": "Put the connection string in an environment variable and give its name (starting with OPS_) as url_env."}, status_code=400)
     try:
         row = ingest.create_connector(db, org, name=str(b.get("name", ""))[:128], kind=kind, industry=industry, config=config, actor=u.email)
     except (cx.ConnectorError, KeyError) as e:
@@ -379,6 +381,15 @@ def agents(request: Request, db=Depends(_db)):
             "note": "Phase 1 recommends agents. Testing, approval and activation arrive with the Agent engine (docs/OPS_PLATFORM.md, Phase 2)."}
 
 
+def _impact(db, org: str, rows: list) -> dict:
+    """roi.totals, with verified savings from what payers actually paid after an approved change (workforce.paid_outcomes)."""
+    from opsintel import workforce as wf
+    t = roi.totals(rows)
+    paid = wf.paid_outcomes(db.scalars(select(m.OpsAction).where(m.OpsAction.org_key == org, m.OpsAction.status == "done")).all())
+    t["verified_savings"], t["simulated_paid"] = paid["verified"], paid["simulated"]
+    return t
+
+
 @router.get("/api/ops/overview")
 def overview(request: Request, db=Depends(_db)):
     u, org, bad = _who(request, db)
@@ -395,7 +406,7 @@ def overview(request: Request, db=Depends(_db)):
                         "simulated": sum(1 for c in cons if c.simulated)},
             "records": ents, "findings": {"open": len(live), "verified": sum(1 for r in live if r["status"] == "verified"),
                                           "hypothesis": sum(1 for r in live if r["status"] == "hypothesis")},
-            "impact": roi.totals(rows), "agents": {"proposed": sum(1 for a in _agents(db, org) if a["state"] == "proposed"), "active": 0},
+            "impact": _impact(db, org, rows), "agents": {"proposed": sum(1 for a in _agents(db, org) if a["state"] == "proposed"), "active": 0},
             "top": sorted(live, key=lambda r: -r["score"])[:5], "role": u.role}
 
 

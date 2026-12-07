@@ -120,6 +120,20 @@ def case_detail(db: Session, org: str, cid: int) -> Optional[dict]:
             "actions": [_action_view(a, labels) for a in acts], "agent_id": c.agent_id}
 
 
+def paid_outcomes(acts) -> dict:
+    """What payers actually paid after an agent's changes, from the outcomes a write channel recorded (basis "paid ...").
+    A test-mode (simulated) payer answer is reported apart and never counted as savings."""
+    real = sim = 0.0
+    for a in acts:
+        o = (m.unseal(a.result, {}) if a.result else {}).get("outcome") or {}
+        if str(o.get("basis", "")).startswith("paid"):
+            if o.get("simulated"):
+                sim += float(o.get("paid") or 0)
+            else:
+                real += float(o.get("paid") or 0)
+    return {"verified": round(real, 2), "simulated": round(sim, 2)}
+
+
 def _stats(db: Session, org: str, agent: m.OpsAgent) -> dict:
     acts = db.scalars(select(m.OpsAction).where(m.OpsAction.org_key == org, m.OpsAction.agent_id == agent.id)).all()
     outs = engine.agent_outcomes(db, org, agent.id)
@@ -132,7 +146,8 @@ def _stats(db: Session, org: str, agent: m.OpsAgent) -> dict:
     return {"actions_done": sum(1 for a in acts if a.status == "done"), "awaiting": sum(1 for a in acts if a.status == "awaiting_approval"),
             "blocked": sum(1 for a in acts if a.status == "blocked"), "failed": sum(1 for o in outs if not o["ok"]) + sum(1 for a in acts if a.status == "failed"),
             "verified_ok": sum(1 for o in outs if o["ok"]), "corrections": corrections, "cases": len(cases), "resolved": len(resolved),
-            "resolved_value_estimated": round(value, 2), "verified_savings": 0.0, "compute_ms": round(ms, 1),
+            "resolved_value_estimated": round(value, 2), "verified_savings": paid_outcomes(acts)["verified"],
+            "simulated_paid": paid_outcomes(acts)["simulated"], "compute_ms": round(ms, 1),
             "simulated": all(c.simulated for c in cases) if cases else False}
 
 

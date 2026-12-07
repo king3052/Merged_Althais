@@ -74,6 +74,7 @@ def _version_of(files) -> str:
 
 
 RULES_VERSION = _version_of(RULE_FILES)
+HOOKS: List = []             # fn(db, org, event, proposal): told when a person decides or a payer answers (opsintel's claims channel)
 MODEL_CLIENT = None          # tests put a fake model client here; in the app, agent_model makes the real one when it's on
 
 
@@ -364,6 +365,7 @@ TRANSITIONS: Dict[str, Dict[str, Tuple[str, ...]]] = {
     },
     "analyze_upload": {"queued": ("running",), "running": ("done", "failed"), "failed": ("queued",), "done": ()},
     "nightly_sweep": {"queued": ("running",), "running": ("done", "failed"), "failed": ("queued",), "done": ()},
+    "payment_check": {"queued": ("running",), "running": ("done", "failed"), "failed": ("queued",), "done": ()},
 }
 FINAL = ("rejected", "reconciled", "done")
 
@@ -393,6 +395,15 @@ def move(db: Session, task: AgentTask, new: str, actor: str = "system", detail: 
         task.error = (detail or task.error or "")[:2000]
     audit(db, task.org_key, actor, f"task_{new}", task_id=task.id, inputs=inputs, detail=f"{task.type}: {old} -> {new}" + (f". {detail}" if detail else ""))
     return task
+
+
+def _notify(db: Session, org: str, event: str, proposal) -> None:
+    """Tell HOOKS. A listener's failure never breaks the agents' own work: it's logged, without patient data."""
+    for fn in list(HOOKS):
+        try:
+            fn(db, org, event, proposal)
+        except Exception as e:                        # noqa: BLE001
+            print(f"[agent_loop] hook {getattr(fn, '__name__', fn)} failed on {event}: {type(e).__name__}", flush=True)
 
 
 def new_task(db: Session, org: str, type_: str, payload: dict, actor: str = "system") -> AgentTask:
@@ -628,7 +639,7 @@ def run_task(db: Session, task: AgentTask, actor: str = "system") -> AgentTask:
     move(db, task, "running", actor)
     db.commit()
     try:
-        if task.type in ("analyze_upload", "nightly_sweep"):
+        if task.type in ("analyze_upload", "nightly_sweep", "payment_check"):
             _run_analysis(db, task, actor)
             move(db, task, "done", actor)
         else:
@@ -750,6 +761,25 @@ def _orgs_with_agent_rows() -> List[str]:
     return out
 
 
+def payments_arrived(orgs: List[str]) -> int:
+    """New payment files (ERAs Claim.MD delivered, monitor.route_era) for these clinics: read them now, so sent fixes are
+    matched to the payer's answer within the hour instead of at the nightly sweep. Clinics without agents are skipped."""
+    n = 0
+    for o in sorted(set(orgs or [])):
+        try:
+            with tenant(o) as db:
+                scope(db, o)
+                if not current_profile(db, o)[0]:
+                    continue
+                t = new_task(db, o, "payment_check", {"at": _now().isoformat(timespec="minutes")})
+                db.commit()
+                run_task(db, t)
+                n += 1
+        except Exception as e:                       # noqa: BLE001  one clinic's problem doesn't stop the others
+            print(f"[agent_loop] payment check skipped: {type(e).__name__}", flush=True)
+    return n
+
+
 def sweep_all(now: Optional[dt.datetime] = None) -> int:
     """Nightly: every clinic with a profile gets an analysis of its kept files (new READY cases become proposals, sent
     fixes get reconciled), and tasks stuck queued are resumed."""
@@ -839,6 +869,7 @@ def decide(db: Session, org: str, pid: int, who: str, decision: str, reason: str
     audit(db, org, who, f"proposal_{p.status}", task_id=task.id, proposal_id=p.id, inputs={"edits": edits, "reason": reason},
           model=p.model, detail=(f"reason given" if reason else ""))
     learn_playbooks(db, org)
+    _notify(db, org, "decided", p)
     db.commit()
     return p
 
@@ -944,6 +975,7 @@ def submit(db: Session, org: str, pid: int, who: str) -> dict:
     recovery._log(case, f"Sent by the Althais agents after {who} approved it ({s.environment}" + (f", reference {s.reference}" if s.reference else "") + ")", who)
     move(db, task, "submitted", who, inputs={"submission": s.id})
     audit(db, org, who, "submission_sent", task_id=task.id, proposal_id=p.id, inputs={"reference": s.reference}, detail=f"submission {s.id}, {s.environment}")
+    _notify(db, org, "sent", p)
     db.commit()
     return {"ok": True, "status": "sent", "submission": s.id, "reference": s.reference, "environment": s.environment, "message": s.message}
 
@@ -1151,6 +1183,7 @@ def reconcile(db: Session, org: str, remits: List["lm.Remit"], actor: str = "sys
                 move(db, task, "failed", actor, f"Denied again (reason {e.carc}).", inputs={"ledger": e.id})
         audit(db, org, actor, "ledger_reconciled", task_id=task.id if task else 0, proposal_id=e.proposal_id,
               inputs={"ledger": e.id, "paid": e.paid, "status": e.status}, detail=f"{e.status}: ${e.paid:,.2f} of ${e.expected:,.2f}")
+        _notify(db, org, "reconciled", p)
         out["reconciled"] += 1
     out["paid"] = round(out["paid"], 2)
     return out

@@ -40,7 +40,7 @@
 
   // ══ Command Center ═══════════════════════════════════════════════════════════════════════════════════════
   async function command() {
-    var r = await Promise.all([j(Q('/api/ops/command')), j(Q('/api/ops/discovery'))]), c = r[0], d = r[1];
+    var r = await Promise.all([j(Q('/api/ops/command')), j(Q('/api/ops/discovery')), j('/api/team').catch(function () { return null; }), j('/api/team/needs-yes').catch(function () { return null; })]), c = r[0], d = r[1];
     var caseOf = {}; d.cases.forEach(function (x) { caseOf[x.finding.id] = x.id; });
     window.PF_CASEOF = caseOf;
     var h = c.health, en = h.engine, modes = Object.keys(h.modes).map(function (k) { return '<b>' + e(h.modes[k].mode) + '</b>' + (h.modes[k].paused ? ' · <span class=err>stopped</span>' : ''); }).join(' ');
@@ -61,6 +61,7 @@
       return '<a class=pf-att href="' + href + '"><span class="pd ' + (a.kind === 'approval' ? 'warn' : a.kind === 'data' ? 'muted' : 'bad') + '"></span>' + e(a.text) + '</a>';
     }).join('') : '<div class="muted small">Nothing needs a person right now.</div>';
     return '<div class=pf-cc>' + header('Command Center', e(wsName()) + ' · ' + (c.synthetic ? 'every connected system holds SYNTHETIC demo data' : 'live organizational data'), '') + strip + nums +
+      (window.WS !== 'aerospace' && window.teamPanel ? teamPanel(r[2], r[3]) : '') +
       '<div class=pf-grid2><div class=panel><div class=pf-ph><b>How the organization connects</b><span class="small muted">systems → processes → discoveries → models and rules → agents · solid = verified, dashed = inferred or recommended</span></div><div id=pfmap class=pf-map>' + mapSVG(c.map) + '</div></div>' +
       '<div class="panel pf-feed"><div class=pf-ph><b>Live intelligence</b><span class="small muted">from the lifecycle log</span></div>' + feedList(c.feed) + '</div></div>' +
       '<div class=pf-grid3><div class=panel><div class=pf-ph><b>Requires attention</b></div>' + att + '</div>' +
@@ -370,7 +371,7 @@
     var form = ME.role === 'admin' ? sec('Connect a system', '<div class=panel style="padding:16px"><div class=row><select id=nkind onchange="PF.form()">' + r.catalog.filter(function (c) { return c.status === 'available'; }).map(function (c) { return '<option value="' + c.kind + '">' + e(c.name) + '</option>'; }).join('') +
       '</select><select id=nind>' + Object.keys(r.industries).map(function (k) { return '<option value="' + e(k) + '"' + (k === window.WS ? ' selected' : '') + '>' + e(r.industries[k]) + '</option>'; }).join('') + '</select><input id=nname placeholder="Name"></div><div class=row id=nform style="margin:12px 0"></div>' +
       '<div class=row><button class=btn onclick="PF.add(this)">Connect read-only</button><span class=small id=nmsg></span></div><p class="small muted">Every connection starts read-only. Writing back needs a write integration and an execution policy that allows it.</p></div>' +
-      '<div class=row style="margin-top:10px"><button class="btn sm ghost" onclick="PF.demo(\'healthcare\',this)">Load SYNTHETIC healthcare demo</button><button class="btn sm ghost" onclick="PF.demo(\'aerospace\',this)">Load SYNTHETIC aerospace demo</button></div>') : '';
+      '<div class=row style="margin-top:10px">' + (r.connectors.some(function (c) { return c.kind === 'althais'; }) || (window.WS && window.WS !== 'healthcare') ? '' : '<button class="btn sm" onclick="althais(this)">Connect this clinic\'s claims and payments</button>') + '<button class="btn sm ghost" onclick="PF.demo(\'healthcare\',this)">Load SYNTHETIC healthcare demo</button><button class="btn sm ghost" onclick="PF.demo(\'aerospace\',this)">Load SYNTHETIC aerospace demo</button></div>') : '';
     setTimeout(function () { if ($('nkind')) PF.form(); }, 0);
     return header('Integrations', 'The systems Althais reads, what it found in each schema, and how it syncs. Only connectors that are implemented are listed as supported.', '') +
       sec('Connected', conns || empty('Nothing connected yet.')) + form + sec('Catalog', '<div class=pf-cats>' + cat + '</div>');

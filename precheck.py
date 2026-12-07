@@ -58,6 +58,53 @@ def _payload(c: "lm.Claim") -> dict:
     return {"cpt": codes, "line_mods": line_mods, "payer": c.payer, "dos": c.dos, "amount": c.charge}
 
 
+def learned_rules(db, org: Optional[str]) -> List[dict]:
+    """Checks the clinic's pre-send agent installed after it saw a denial keep coming back (opsintel's claim_precheck
+    agent, action install_presend_rule): [{"code", "carc", "at"}]. None while that agent is paused or suspended."""
+    if not org or db is None:
+        return []
+    try:
+        from sqlalchemy import select
+        from opsintel import models as om
+        ag = db.scalar(select(om.OpsAgent).where(om.OpsAgent.org_key == org, om.OpsAgent.template_key == "claim_precheck"))
+        if ag is None or ag.status in ("paused", "suspended"):
+            return []
+        arts = (om.unseal(ag.spec, {}) or {}).get("artifacts") or []
+    except Exception:
+        return []
+    out, seen = [], set()
+    for a in arts:
+        k = (str(a.get("code") or ""), str(a.get("carc") or ""))
+        if a.get("kind") == "presend_rule" and all(k) and k not in seen:
+            seen.add(k)
+            out.append({"code": k[0], "carc": k[1], "at": a.get("at", "")})
+    return out
+
+
+def _apply_learned(rules: List[dict], c: "lm.Claim", flags: List[dict]) -> None:
+    """A learned check on one claim: a pattern this clinic's payers actually denied outranks the general warning."""
+    codes = {ln.code: ln for ln in c.lines}
+    for r in rules:
+        ln = codes.get(r["code"])
+        if ln is None:
+            continue
+        kind = lm.CARC_KIND.get(r["carc"], "")
+        why = f"This clinic's payers denied {r['code']} for reason {r['carc']} ({lm.CARC.get(r['carc'], 'unlisted')}) again and again; Althais's pre-send agent added this check."
+        if kind == "bundle":
+            proc = any(lm._proc_needs_25(x.code) for x in c.lines if x.code != ln.code)
+            if not (ln.code in lm.EM_ALL and proc and "25" not in ln.mods):
+                continue
+            hit = next((f for f in flags if f["code"] == "money_mod25" and f["message"].startswith(ln.code)), None)
+            if hit is not None:
+                hit["severity"], hit["message"] = "error", hit["message"] + " " + why
+                hit["fix"] = hit.get("fix") or "Add modifier 25"
+            else:
+                flags.append(_flag("error", "learned_rule", f"{ln.code} is billed with a same-day procedure and no modifier 25. {why} "
+                                   "Add 25 if the note shows a separate, significant visit.", fix="Add modifier 25"))
+        elif kind in lm.PLAYBOOK:
+            flags.append(_flag("warn", "learned_rule", f"{why} Before sending: {lm.PLAYBOOK[kind][0].rstrip('.')}."))
+
+
 def check_claims(db, org: Optional[str], claims: List["lm.Claim"], terms: Optional["lm.ClinicTerms"] = None,
                  today: Optional[dt.date] = None) -> List[dict]:
     """One result per claim: {claim_id, payer, dos, codes, charge, flags, expected, at_stake, worst}."""
@@ -67,6 +114,7 @@ def check_claims(db, org: Optional[str], claims: List["lm.Claim"], terms: Option
     terms = terms or lm.ClinicTerms()
     seen: Dict[Tuple[str, str, str, Tuple[str, ...]], str] = {}
     out = []
+    learned = learned_rules(db, org)
     for c in claims:
         flags: List[dict] = []
         p = _payload(c)
@@ -121,6 +169,9 @@ def check_claims(db, org: Optional[str], claims: List["lm.Claim"], terms: Option
                                        "Payers deny the second one as a duplicate (reason 18)."))
                 else:
                     seen[key] = c.claim_id
+        # checks the clinic's own pre-send agent learned from its denials
+        if learned:
+            _apply_learned(learned, c, flags)
         # charges set below what this payer pays the clinic
         if org and db is not None:
             try:
