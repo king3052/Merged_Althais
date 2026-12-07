@@ -106,6 +106,8 @@ import demo_api
 app.include_router(demo_api.router)
 import agent_review   # the agents' review queue, ledger and audit log (agent_loop.py)
 app.include_router(agent_review.router)
+from opsintel import api as opsintel_api   # operational intelligence: connectors, graph, discovery (docs/OPS_PLATFORM.md)
+app.include_router(opsintel_api.router)
 import precheck       # check a batch of claims before it's sent (/precheck)
 app.include_router(precheck.router)
 import demo_tour      # the 60-second demo (/tour) and the shareable sample report (/sample-report)
@@ -166,7 +168,7 @@ app.middleware("http")(cpt_notice.middleware)
 # Invited staff whose clinic only gives them the Staff Portal (users.portal_only, set from their organization
 # membership in staff_onboarding.py) can reach the portal and their own account, nothing else: every other page
 # sends them to /portal and every other API answers 403. Enforced here, on the server, for every request.
-_APP_PAGE_PREFIXES = ("/overview", "/emr", "/revenue", "/staff", "/scribe", "/coding", "/settings", "/manager", "/onboarding", "/lost-money", "/recovery", "/clinic-setup")
+_APP_PAGE_PREFIXES = ("/overview", "/emr", "/revenue", "/staff", "/scribe", "/coding", "/settings", "/manager", "/onboarding", "/lost-money", "/recovery", "/clinic-setup", "/ops")
 _PORTAL_APIS = ("/api/portal/", "/api/memberships", "/api/invitations/", "/api/me", "/api/change-password")
 
 

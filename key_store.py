@@ -195,7 +195,7 @@ def rewrap() -> int:
 
 
 PURPOSES = ["patient", "training", "payfile", "recovery", "clinic-record", "records-intake", "records-intake-file", "claim-attachment", "phi",
-            "clearinghouse", "tebra", "mfa", "opendental", "dental-phi", "agent"]
+            "clearinghouse", "tebra", "mfa", "opendental", "dental-phi", "agent", "ops"]   # ops: opsintel/models.py
 
 
 def ensure_keys() -> int:

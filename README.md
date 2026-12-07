@@ -20,6 +20,7 @@ Live app: [althais.com](https://althais.com)
 | Staff portal | Onboarding, credentials, training, document review, offboarding | `staff_*.py`, `althais_training.py`, `training_content.py`, `practice_pages.py` |
 | Althea | Voice and chat assistant across the app | `staff_assistant.py`, `policy_knowledge.py`, `static/` |
 | Accounts | Sign-in, roles, teams, admin console | `auth.py`, `templates/admin_*.html` |
+| Intelligence | Connect any system read-only, map its records into a graph, find costly problems with evidence and the arithmetic behind each dollar, and recommend the agent that fixes them. Healthcare and (synthetic) aerospace adapters. Phase 1 of the platform plan | `opsintel/`, [plan and status](docs/OPS_PLATFORM.md) |
 | Access log | HIPAA audit trail: who opened or changed patient and billing data, sign-ins, exports; Settings › Access Log for clinic admins | `audit.py`, `static/v4/app9.js` |
 
 ## Tech stack

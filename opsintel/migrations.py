@@ -1,0 +1,69 @@
+"""Versioned migrations for the ops_* tables only.
+
+The rest of the app changes its schema with create_all plus ALTER TABLE in try/except at import (auth.py). That works,
+but it can't say which changes a database has had. This runner records each applied step in ops_schema_migrations, runs
+each step once in order, and is safe to call at every startup. To change an ops table, append a step; never edit or
+reorder one that has shipped.
+
+    python -m opsintel.migrations          apply pending steps and print the applied versions
+"""
+from __future__ import annotations
+
+from typing import Callable, List, Tuple
+
+from sqlalchemy import inspect, text
+
+from auth import Base, engine
+from opsintel import models as m
+
+Step = Tuple[int, str, Callable]
+
+
+def _create_tables(conn) -> None:
+    tables = [Base.metadata.tables[t] for t in m.TENANT_TABLES]
+    Base.metadata.create_all(conn, tables=tables)
+
+
+def _rls(conn) -> None:
+    m.enable_rls(conn)            # no-op on SQLite
+
+
+def _finding_score_index(conn) -> None:
+    cols = {c["name"] for c in inspect(conn).get_columns("ops_findings")}
+    if "score" in cols:
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_ops_findings_org_score ON ops_findings (org_key, score)"))
+
+
+STEPS: List[Step] = [
+    (1, "create ops tables", _create_tables),
+    (2, "row-level security on ops tables", _rls),
+    (3, "index findings by org and score", _finding_score_index),
+]
+
+
+def applied(conn) -> List[int]:
+    Base.metadata.create_all(conn, tables=[Base.metadata.tables["ops_schema_migrations"]])
+    return [r[0] for r in conn.execute(text("SELECT version FROM ops_schema_migrations ORDER BY version"))]
+
+
+def migrate(bind=None) -> List[int]:
+    """Apply every step not yet recorded. Each step and its record commit together. Returns the versions applied now."""
+    bind = bind or engine
+    done: List[int] = []
+    with bind.begin() as conn:
+        have = set(applied(conn))
+    for version, name, fn in STEPS:
+        if version in have:
+            continue
+        with bind.begin() as conn:
+            fn(conn)
+            conn.execute(text("INSERT INTO ops_schema_migrations (version, name, applied_at) VALUES (:v, :n, CURRENT_TIMESTAMP)"),
+                         {"v": version, "n": name})
+        done.append(version)
+    return done
+
+
+if __name__ == "__main__":
+    print("applied now:", migrate())
+    with engine.begin() as c:
+        print("all applied:", applied(c))

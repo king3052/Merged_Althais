@@ -27,4 +27,5 @@
   V.pages.clinicsetup = framed('clinicsetup', '/clinic-setup');
   V.pages.precheck = framed('precheck', '/precheck');
   V.pages.agentreview = framed('agentreview', '/agent-review');
+  V.pages.intelligence = function () { location.replace('/ops'); };   // its own product with its own shell (opsintel/api.py)
 })();
