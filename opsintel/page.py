@@ -26,7 +26,7 @@ a{color:inherit;text-decoration:none}button{font:inherit;cursor:pointer}
 .side{width:252px;flex:none;padding:22px 14px 16px;display:flex;flex-direction:column;gap:4px;transition:width .15s}
 .brand{display:flex;align-items:center;justify-content:space-between;padding:0 8px 18px}
 .logo{display:flex;align-items:center;gap:12px;font-size:14px;letter-spacing:.32em;font-weight:500}
-.logo i{font-style:normal;display:grid;place-items:center;width:26px;height:26px;border:1.5px solid var(--ink);border-radius:3px;font:500 18px/1 Georgia,serif;letter-spacing:0}
+.logo i{flex:none;width:26px;height:26px;background:var(--ink);-webkit-mask:url(/static/landing/img/althais-mark-ink.png) center/contain no-repeat;mask:url(/static/landing/img/althais-mark-ink.png) center/contain no-repeat}
 .icon-btn{background:none;border:0;color:var(--ink2);padding:4px;border-radius:6px;display:grid;place-items:center}.icon-btn:hover{background:var(--hover)}
 .nav a{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:8px;color:var(--ink);font-size:15px}
 .nav a:hover{background:var(--hover)}.nav a.on{background:var(--active)}.nav a svg{flex:none;color:var(--ink2)}
@@ -299,6 +299,18 @@ body.wf-open .wf-scrim{opacity:1;pointer-events:auto}body.wf-open .wf-drawer{tra
 .wsm button span{display:block;font-size:12px;color:var(--muted)}.wsm a{display:block;padding:7px 9px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line2);margin-top:4px}
 .nav .ng .sec{margin:14px 10px 4px;font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}.nav .ng:first-child .sec{margin-top:0}.nav a{font-size:14px;padding:6px 10px}
 .app.collapsed .wsw,.app.collapsed .nav .sec{display:none}
+.app.collapsed .side{width:68px;padding:18px 10px 14px;align-items:center}
+.app.collapsed .brand{flex-direction:column;gap:14px;padding:0 0 14px;margin-bottom:6px;border-bottom:1px solid var(--line);width:100%}
+.app.collapsed .logo{gap:0}.app.collapsed .logo i{width:28px;height:28px}
+.app.collapsed .icon-btn{padding:7px}.app.collapsed #collapse svg{transform:scaleX(-1)}
+.app.collapsed .nav{width:100%;overflow-y:auto}
+.app.collapsed .nav a{position:relative;justify-content:center;width:44px;height:38px;padding:0;margin:2px auto;gap:0}
+.app.collapsed .nav a svg{width:19px;height:19px}
+.app.collapsed .nav .ng+.ng{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.app.collapsed .nav .badge{display:block;position:absolute;top:1px;right:-2px;min-width:16px;height:16px;padding:0 4px;line-height:14px;font-size:10px;border-radius:8px;text-align:center}
+.side .mini{display:none}.app.collapsed .side .mini{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:auto;padding-top:10px;border-top:1px solid var(--line);width:100%}
+.mini a,.mini button{display:grid;place-items:center;width:40px;height:36px;border-radius:8px;color:var(--ink2);border:0;background:none}.mini a:hover,.mini button:hover{background:var(--hover);color:var(--ink)}
+.mini .av{width:30px;height:30px;border-radius:50%;background:var(--active);color:var(--ink);font-size:12px;font-weight:500;display:grid;place-items:center}
 .tag{display:inline-block;font-size:11.5px;line-height:18px;padding:0 6px;border-radius:5px;background:var(--gray-bg);color:var(--ink2);white-space:nowrap}
 .tag.t-green{background:var(--green-bg);color:var(--green)}.tag.t-orange{background:var(--orange-bg);color:var(--orange)}.tag.t-red{background:var(--red-bg);color:var(--red)}.tag.t-blue{background:var(--blue-bg);color:var(--blue)}.tag.t-purple{background:var(--purple-bg);color:var(--purple)}.tag.t-gray{background:var(--gray-bg);color:var(--muted)}
 .lp{display:inline-flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap;color:var(--ink2)}.lp i{width:7px;height:7px;border-radius:50%;background:var(--muted)}
@@ -385,11 +397,12 @@ svg.focus .pf-mn:not(.on){opacity:.28}svg.focus .pf-me:not(.on){opacity:.08}svg.
 </style><script src="/static/ops/graph.js" defer></script><script src="/static/ops/intelligence.js" defer></script><script src="/static/ops/chat.js" defer></script><script src="/static/ops/workforce.js" defer></script><script src="/static/ops/platform.js" defer></script></head><body>
 <div class=app id=app>
 <aside class=side>
-  <div class=brand><a class=logo href="#overview"><i>α</i><span>ALTHAIS</span></a><button class=icon-btn id=collapse title="Collapse sidebar" aria-label="Collapse sidebar">
+  <div class=brand><a class=logo href="#command" aria-label="Althais"><i aria-hidden=true></i><span>ALTHAIS</span></a><button class=icon-btn id=collapse title="Collapse sidebar" aria-label="Collapse sidebar">
   <svg width=18 height=18 viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7><rect x=3.5 y=4.5 width=17 height=15 rx=2 /><path d="M9.5 4.5v15"/></svg></button></div>
   <div class=wsw><button id=wsbtn onclick="toggleWS()" aria-haspopup=listbox><span class=o id=wsorg></span><span class=w id=wsname>All workspaces</span><svg width=14 height=14 viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2><path d="m7 10 5 5 5-5"/></svg></button><div class=wsm id=wsmenu hidden></div></div>
   <nav class=nav id=nav></nav>
   <div class=foot id=foot></div>
+  <div class=mini id=mini></div>
 </aside>
 <main class=main><div class=view id=view></div></main>
 </div>
@@ -402,7 +415,7 @@ const ago=iso=>{if(!iso)return'';const s=(Date.now()-new Date(iso))/1000;return 
 async function j(u,o){const r=await fetch(u,Object.assign({credentials:'same-origin',headers:{'Content-Type':'application/json'}},o||{}));const b=await r.json().catch(()=>({}));if(!r.ok)throw new Error(b.error||b.detail||('HTTP '+r.status));return b}
 const post=(u,b)=>j(u,{method:'POST',body:JSON.stringify(b||{})});
 const ADMIN=ME.role==='admin';
-const I={
+const I={signout:'<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l4-4-4-4M14 12H4"/>',
  overview:'<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>',
  discovery:'<circle cx=11 cy=11 r=6.5 /><path d="m20 20-4.2-4.2"/>',
  chat:'<path d="M5 18.5V7a2.5 2.5 0 0 1 2.5-2.5h9A2.5 2.5 0 0 1 19 7v6.5a2.5 2.5 0 0 1-2.5 2.5H9z"/><path d="M9 9.5h6M9 12.5h3.5"/>',
@@ -431,15 +444,21 @@ function drawWS(org){if(org)$('wsorg').textContent=org;const w=window.WSLIST.fin
 function toggleWS(on){const m=$('wsmenu');m.hidden=on===false?true:!m.hidden}
 function setWS(k){window.WS=k;try{localStorage.setItem('althais-ws',k)}catch(x){}toggleWS(false);drawWS();route()}
 document.addEventListener('click',ev=>{if(!ev.target.closest('.wsw'))toggleWS(false)});
-function navHTML(active,badge){$('nav').innerHTML=NAV.map(([g,items])=>`<div class=ng><div class=sec>${g}</div>${items.map(([k,l])=>`<a href="#${k}" class="${k===active?'on':''}">${ico(k,17)}<span class=lbl>${l}</span>${k==='discovery'&&badge?`<span class=badge>${badge}</span>`:''}</a>`).join('')}</div>`).join('')}
+function navHTML(active,badge){$('nav').innerHTML=NAV.map(([g,items])=>`<div class=ng><div class=sec>${g}</div>${items.map(([k,l])=>`<a href="#${k}" class="${k===active?'on':''}" title="${l}">${ico(k,17)}<span class=lbl>${l}</span>${k==='discovery'&&badge?`<span class=badge>${badge}</span>`:''}</a>`).join('')}</div>`).join('')}
 const THEMES=[['light','sun','Light'],['dark','moon','Dark'],['system','monitor','System']];
 function theme(){try{return localStorage.getItem('althais-ops-theme')||'system'}catch(x){return 'system'}}
 function setTheme(t){try{localStorage.setItem('althais-ops-theme',t)}catch(x){}
- if(t==='system')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t);drawTheme()}
+ if(t==='system')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t);drawTheme();if($('mini'))drawMini()}
 function drawTheme(){const cur=theme();$('theme').innerHTML=THEMES.map(([k,i,l])=>`<button class="${k===cur?'on':''}" onclick="setTheme('${k}')" title="${l} mode" aria-pressed="${k===cur}">${ico(i,14)}${l}</button>`).join('')}
 $('foot').insertAdjacentHTML('beforebegin','<div class=theme id=theme role=group aria-label="Color theme"></div>');drawTheme();
 $('foot').innerHTML=`<b>${e(ME.org||'')}</b>${e(ME.name)} · ${e(ME.role)}<br><a href="/v4/overview">Open EMR</a> · <a href="/logout">Sign out</a>`;
-$('collapse').onclick=()=>$('app').classList.toggle('collapsed');
+function setCollapsed(on){$('app').classList.toggle('collapsed',on);if(on&&window.drawMini)drawMini();const b=$('collapse');b.title=b.ariaLabel=on?'Expand sidebar':'Collapse sidebar';try{localStorage.setItem('althais-ops-side',on?'1':'')}catch(x){}}
+$('collapse').onclick=()=>setCollapsed(!$('app').classList.contains('collapsed'));
+try{if(localStorage.getItem('althais-ops-side'))setCollapsed(true)}catch(x){}
+function nextTheme(){const o=['light','dark','system'];setTheme(o[(o.indexOf(theme())+1)%3])}
+function drawMini(){const t=theme(),ic=t==='dark'?'moon':t==='light'?'sun':'monitor';
+ $('mini').innerHTML=`<button onclick="nextTheme()" title="Theme: ${t} (click to change)">${ico(ic,17)}</button><a href="/logout" title="Sign out">${ico('signout',17)}</a><span class=av title="${e(ME.name)} · ${e(ME.role)}">${e((ME.name||'?').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase())}</span>`}
+drawMini();
 async function refreshChrome(active){navHTML(active,0);try{const d=await j('/api/ops/discovery?ws='+encodeURIComponent(window.WS||''));
  const n=d.cases.filter(c=>c.life==='requires_attention'||c.awaiting.length).length;navHTML(active,n||'')}catch(x){}}
 // The clinic's AI teammates (teammates.py): who's doing what, and everything waiting for a person. Shown on the Command Center.
