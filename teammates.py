@@ -19,6 +19,7 @@ an admin picked (only users of that clinic can be picked), once a day, and the s
     GET  /api/team/brief          today's brief (preview)
     PUT  /api/team/brief          admin: {"to": [emails of this clinic's users]} (empty list: off)
     POST /api/team/brief/send     admin: send today's brief now (once per day; again only with {"force": true})
+    POST /api/team/demo           admin, test-mode clinics only: reset and load the teammates demo
 """
 from __future__ import annotations
 
@@ -60,9 +61,14 @@ def _ops(db: Session, org: str):
 
 
 def _paid(m, acts) -> Dict[str, float]:
+    """Paid outcomes of these agents' own changes. Claims handed to the review queue are counted once, under Denials
+    (its ledger), not again under the agent that prepared them."""
     real = sim = 0.0
     for a in acts:
-        o = (m.unseal(a.result, {}) if a.result else {}).get("outcome") or {}
+        res = m.unseal(a.result, {}) if a.result else {}
+        if res.get("channel") == "review_queue":
+            continue
+        o = res.get("outcome") or {}
         if str(o.get("basis", "")).startswith("paid"):
             sim += float(o.get("paid") or 0) if o.get("simulated") else 0.0
             real += 0.0 if o.get("simulated") else float(o.get("paid") or 0)
@@ -345,6 +351,57 @@ def _edit_text(e: dict) -> str:
     return str(op or "change").replace("_", " ")
 
 
+# ── the teammates demo (test-mode clinics only) ──────────────────────────────────────────────────────────────
+
+def demo_files() -> list:
+    """agent_loop's demo claims, plus made-up claims that give each teammate something real to do: three more 99214s
+    denied as bundled (a recurring pattern the Pre-send teammate learns), 99214s paid normally (so there's a typical
+    rate), and two claims no payer has answered (Follow-up)."""
+    import lost_money as lm
+    t = dt.date.today()
+    d = lambda n: (t - dt.timedelta(days=n)).isoformat()   # noqa: E731
+    bundled = [f"DEMO20{i}" for i in range(1, 4)]
+    claims = [{"id": c, "payer": "AETNA", "ind": "CI", "dos": d(30 + i), "lines": [("99214", [], 210.0, 1), ("12002", [], 160.0, 1)]}
+              for i, c in enumerate(bundled)]
+    claims += [{"id": f"DEMO21{i}", "payer": "AETNA", "ind": "CI", "dos": d(31 + i), "lines": [("99214", ["25"], 210.0, 1), ("10060", [], 180.0, 1)]}
+               for i in range(1, 4)]
+    claims += [{"id": f"DEMO30{i}", "payer": "CIGNA", "ind": "CI", "dos": d(45 + i), "lines": [("99213", [], 145.0, 1)]} for i in range(1, 3)]
+    paid = [{"id": c, "charge": 370.0, "paid": 160.0, "dos": d(30 + i),
+             "lines": [("99214", [], 210.0, 0.0, 131.0, [("CO", "97", 210.0)], 1), ("12002", [], 160.0, 160.0, 160.0, [], 1)]} for i, c in enumerate(bundled)]
+    paid += [{"id": f"DEMO21{i}", "charge": 390.0, "paid": 301.0, "dos": d(31 + i),
+              "lines": [("99214", ["25"], 210.0, 131.0, 131.0, [("CO", "45", 79.0)], 1), ("10060", [], 180.0, 170.0, 170.0, [("CO", "45", 10.0)], 1)]}
+             for i in range(1, 4)]
+    return al.demo_files() + [("demo-teammates.837", lm.build_837(claims).encode()),
+                              ("demo-teammates.835", lm.build_835("AETNA", d(12), paid, "CI").encode())]
+
+
+def reset_demo(db: Session, org: str, who: str) -> dict:
+    """Test-mode clinics only: clear the agents' and the ops engine's work, load the demo files, connect them, let the
+    engine run in supervised mode, and say what each teammate now has. Labelled TEST MODE everywhere it shows."""
+    from opsintel import autonomy, engine, jobs
+    from opsintel import models as m
+    from opsintel.adapters import healthcare_althais as src
+    if not al.is_sandbox(org):
+        raise PermissionError("Only a clinic in test mode can load the teammates demo.")
+    al.scope(db, org)
+    for model in (m.OpsAction, m.OpsCase, m.OpsAgent, m.OpsLifecycleEvent, m.OpsChatMessage, m.OpsChatRead, m.OpsJob, m.OpsModel,
+                  m.OpsFinding, m.OpsEvent, m.OpsRelation, m.OpsEntity, m.OpsSyncRun, m.OpsConnector):
+        db.execute(model.__table__.delete().where(model.org_key == org))
+    db.commit()
+    al.reset_demo(db, org, who)                               # agent_loop's own reset: its rows, Recovery cases, kept files
+    al.scope(db, org)
+    al.on_upload(db, org, who, demo_files()[len(al.demo_files()):])
+    al.scope(db, org)
+    autonomy.set_policy(db, org, who, mode="supervised")      # a person (the admin who pressed the button) sets it
+    src.connect(db, org, who)
+    engine.tick(db, org)
+    al.audit(db, org, who, "teammates_demo", detail="test-mode clinic loaded with the teammates demo")
+    db.commit()
+    jobs.run_until_idle(200)
+    al.scope(db, org)
+    return {"team": roster(db, org), "needs_yes": len(needs_yes(db, org))}
+
+
 # ── HTTP ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def _db():
@@ -378,6 +435,17 @@ def api_team(request: Request, db=Depends(_db)):
     if bad:
         return bad
     return {"team": roster(db, org), "testMode": al.is_sandbox(org)}
+
+
+@router.post("/api/team/demo")
+def api_demo(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db, "admin")
+    if bad:
+        return bad
+    try:
+        return reset_demo(db, org, u.email)
+    except PermissionError as e:
+        return JSONResponse({"error": str(e)}, status_code=403)
 
 
 @router.get("/api/team/needs-yes")

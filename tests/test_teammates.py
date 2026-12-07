@@ -122,3 +122,19 @@ def test_extension_check_carries_teammate_cards(clinic):
                                                                     "line_mods": [{"code": "99214", "mod": "25"}], "icd": ["S51.812A"]}}).json()
     assert not [x for x in r2["teammates"] if x["teammate"] == "Pre-send"]
     assert "TESTPATIENT" not in repr(r).upper()
+
+
+def test_demo_gives_every_teammate_work_and_only_in_test_mode(monkeypatch):
+    tag = uuid.uuid4().hex[:6]
+    admin = f"demo-{tag}@example.test"
+    org = _user(admin, f"Demo Clinic {tag}")
+    c = _client(admin)
+    assert c.post("/api/team/demo").status_code == 403          # a real clinic can't be reset
+    monkeypatch.setenv("BILLING_SANDBOX_ORGS", org)
+    r = c.post("/api/team/demo").json()
+    team = {t["key"]: t for t in r["team"]}
+    assert team["denials"]["status"] == "Needs a yes" and team["denials"]["needs_yes"] >= 4
+    assert team["presend"]["learned_checks"] >= 1
+    assert team["followup"]["claims_unanswered"] == 2
+    r2 = c.post("/api/team/demo").json()                         # repeatable: the same state again
+    assert {t["key"]: t["needs_yes"] for t in r2["team"]} == {t["key"]: t["needs_yes"] for t in r["team"]}

@@ -355,8 +355,9 @@ function teamPanel(tm,ny){if(!tm||!tm.team)return'';
   t.paid&&t.paid.verified?`${money(t.paid.verified)} paid`:'',t.paid&&t.paid.simulated?`${money(t.paid.simulated)} paid in test mode`:''].filter(Boolean).join(' · ');
   return `<a class=item href="${e(t.where)}"><div class=tx><div class=t>${e(t.name)}</div><div class=sb>${e(bits||t.role)}</div></div><span class="pill ${TM_TONE[t.status]||'gray'}">${e(t.status)}</span></a>`}).join('');
  const asks=(ny&&ny.items||[]).slice(0,6).map(x=>`<a class=item href="${e(x.where)}"><div class=tx><div class=t>${e(x.title)}${x.blocked?' <span class="pill red">needs an edit</span>':''}</div><div class=sb>${e(x.teammate)} · ${e(x.how)}</div></div>${x.dollars?`<span class=tm>${money(x.dollars)}</span>`:''}</a>`).join('');
- return `<div class=grid2><div class=panel><div class=panel-h>Your teammates${tm.testMode?' <span class=syn>TEST MODE</span>':''}</div>${cards}</div>
+ return `<div class=grid2><div class=panel><div class=panel-h>Your teammates${tm.testMode?' <span class=syn>TEST MODE</span>':''}${tm.testMode&&ADMIN?'<button class="btn sm ghost" onclick="teamDemo(this)">Load teammates demo</button>':''}</div>${cards}</div>
   <div class=panel><div class=panel-h>Needs a yes${ny&&ny.count?` <span class="pill orange">${ny.count}</span>`:''}</div>${asks||'<div class=empty>Nothing is waiting for you. Nothing goes to a payer without a person\'s yes.</div>'}</div></div>`}
+async function teamDemo(b){b.disabled=true;b.textContent='Loading…';try{await post('/api/team/demo');route()}catch(x){alert(x.message);b.disabled=false;b.textContent='Load teammates demo'}}
 async function vOverview(){const [o,w,fd,act,tm,ny]=await Promise.all([j('/api/ops/overview'),j('/api/ops/workforce'),j('/api/ops/feed'),j('/api/ops/activity?limit=8'),
   j('/api/team').catch(()=>null),j('/api/team/needs-yes').catch(()=>null)]);
  const est=o.impact.estimated+o.impact.observed;const activeN=w.agents.filter(x=>x.status==='active'||x.status==='improving').length;
@@ -449,5 +450,7 @@ const VIEWS={overview:vOverview,discovery:vDiscovery,chat:vChat,agents:vAgents,p
 async function route(){const [k,arg]=(location.hash.slice(1)||'overview').split('/');const key=VIEWS[k]?k:'overview';
  refreshChrome(key==='permissions'?'agents':key);$('view').classList.toggle('wide',key==='intelligence');$('view').classList.toggle('full',key==='chat');try{$('view').innerHTML=await VIEWS[key](arg);if(key==='intelligence'&&window.OpsIntel)OpsIntel.mount($('intel'));if(key==='chat'&&window.OpsChat)OpsChat.mount($('chat'),arg);if(arg){const el=$('f'+arg);el&&el.scrollIntoView({block:'center'})}}catch(x){$('view').innerHTML=header(NAV.find(n=>n[0]===key)[1],'','')+'<div class="empty err">'+e(x.message)+'</div>'}}
 window.addEventListener('hashchange',()=>{route();document.querySelector('.main').scrollTop=0});
-route();
+// The view scripts (workforce.js, chat.js, ...) are deferred: they run after this inline script, so a page opened at
+// #discovery or #workflows waits for them before drawing.
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',route);else route();
 </script></body></html>"""

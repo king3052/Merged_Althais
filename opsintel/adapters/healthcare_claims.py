@@ -149,8 +149,11 @@ def refresh(db: Session, org: str, act: m.OpsAction) -> Optional[dict]:
         return outcome
     label = " (test-mode payer answer: SIMULATED, not counted as savings)" if simulated else ""
     if not done:
-        engine.event(db, org, "outcome_update", case=case, action_id=act.id, simulated=int(simulated),
-                     detail=f"{_tally(states)}{label}")
+        answered = sum(1 for v in states.values() if v["state"] in ("paid", "partial", "denied"))
+        before = sum(1 for v in (prev.get("states") or {}).values() if v in ("paid", "partial", "denied"))
+        if answered != before:                          # say something when a payer answers, not on every click
+            engine.event(db, org, "outcome_update", case=case, action_id=act.id, simulated=int(simulated),
+                         detail=f"{_tally(states)}{label}")
         return outcome
     f = db.scalar(select(m.OpsFinding).where(m.OpsFinding.org_key == org, m.OpsFinding.id == case.finding_id))
     engine.event(db, org, "outcome_verified", case=case, agent_id=act.agent_id, action_id=act.id, simulated=int(simulated),
