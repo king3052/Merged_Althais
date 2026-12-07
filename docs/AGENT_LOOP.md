@@ -51,7 +51,7 @@ Phase 1 makes the revenue loop measurable: a clinic's files come in, the agents 
 - **Off unless switched on:** it refuses unless `AGENT_MODEL=on` and `AI_PROVIDER=vertex` (BAA-covered).
 - **Payload guard:** it refuses a payload with names, dates, phone numbers or long ID-like numbers, and any identifier the caller passes in `forbid` (claim number, payer claim number, patient, member ID, date of service).
 - **Fixed answer shape:** it asks for JSON and validates it with pydantic, retries once, then gives up.
-- **Versioning:** every answer comes back tagged with the model name and the prompt version (`PROMPTS`, e.g. `appeal-v1`).
+- **Versioning:** every answer comes back tagged with the model name and the prompt version (`PROMPTS`, e.g. `appeal-v1.1`).
 
 **Appeal agent: `agent_letters.py`.** It is opt-in per clinic: add `appeal` and `reconsideration` to the profile's `enabledPlaybooks`.
 - **Who writes what:** code fills the letter's header from the case (recovery.draft_letter). The model writes only the argument, from codes, reason codes, the payer's name, dollars and policy references.
@@ -78,7 +78,7 @@ Phase 1 makes the revenue loop measurable: a clinic's files come in, the agents 
 
 **Visit notes.** A letter can be argued from the chart.
 - **Where the note comes from:** either one attached in Agent review (paste it, or upload a .txt or .pdf; it's stored encrypted with the Recovery case), or the note of the claim built in Althais with the same claim number.
-- **What the model sees:** the note with the patient's identity removed (`agent_letters.clean_note_for_model`: deid.py plus every part of the patient's name). Prompt `appeal-v2-chart` asks for the argument plus `chart_quotes`, words copied from the note.
+- **What the model sees:** the note with the patient's identity removed (`agent_letters.clean_note_for_model`: deid.py plus every part of the patient's name). Prompt `appeal-v2.1-chart` asks for the argument plus `chart_quotes`, words copied from the note.
 - **The quote check:** a quote that isn't in the note word for word blocks the letter. The quotes appear under the letter as "From the chart".
 - **Redrafting:** attaching a note retires the current draft (status `superseded`) and drafts again.
 - **Test clinic:** "Use the made-up test chart" fills in data/demo_chart.txt for claim DEMO1007.

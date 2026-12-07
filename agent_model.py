@@ -51,7 +51,7 @@ class Meta:
 
 
 PROMPTS = {
-    "appeal_argument": ("appeal-v1", """You write the argument section of an insurance appeal letter for a medical clinic's biller.
+    "appeal_argument": ("appeal-v1.1", """You write the argument section of an insurance appeal letter for a medical clinic's biller.
 
 Facts you have (and the only facts you may state):
 {facts}
@@ -65,11 +65,15 @@ Rules:
   authorization numbers, dates, plan provisions) goes in square brackets as an instruction, e.g.
   [From the visit note: the findings that made the test necessary]. Never invent clinical facts, numbers or dates.
 - No patient names, member IDs, claim numbers or dates of service: the letter's header adds those.
+- No dollar amounts: the payer pays its own fee schedule.
+- Don't state what a payer's policy or contract says unless the references above say it; otherwise put it in brackets
+  for the biller to cite.
+- Don't describe the enclosures (the letter lists them after your paragraphs) and don't say what is attached.
 - Plain, professional language. No markdown.
 
 Answer with JSON only, in exactly this shape:
 {{"paragraphs": ["...", "..."], "needs_from_biller": ["...", "..."], "citations": ["reference id", "..."]}}"""),
-    "appeal_argument_chart": ("appeal-v2-chart", """You write the argument section of an insurance appeal letter for a medical clinic's biller.
+    "appeal_argument_chart": ("appeal-v2.1-chart", """You write the argument section of an insurance appeal letter for a medical clinic's biller.
 
 Facts about the claim (state only these):
 {facts}
@@ -91,6 +95,10 @@ Rules:
 - What the note doesn't answer and the biller must supply goes in square brackets as an instruction. Never invent
   clinical facts, numbers or dates.
 - No patient names, member IDs, claim numbers or dates of service: the letter's header adds those.
+- No dollar amounts: the payer pays its own fee schedule.
+- Don't state what a payer's policy or contract says unless the references above say it; otherwise put it in brackets
+  for the biller to cite.
+- Don't describe the enclosures (the letter lists them after your paragraphs) and don't say what is attached.
 - Plain, professional language. No markdown.
 
 Answer with JSON only, in exactly this shape:

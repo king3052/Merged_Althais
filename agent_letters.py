@@ -35,8 +35,7 @@ def appeal_facts(case) -> str:
     lines = [f"Payer: {case.payer or 'the payer'}",
              f"Service (procedure code): {case.code or 'not given'}",
              f"Denial reason code: CARC {carc} ({lm.CARC.get(carc, 'meaning not on file')})" if carc else "Denial reason code: none on the remittance",
-             f"Kind of denial: {kind}",
-             f"Amount the clinic expects if overturned: ${case.expected or 0:,.2f}"]
+             f"Kind of denial: {kind}"]                     # no dollar amount: ours is an estimate, and the payer pays its own fee schedule
     if (case.payer or "").lower().startswith("medicare") and "advantage" not in (case.payer or "").lower():
         lines.append("This is Original Medicare: the appeal is a redetermination (form CMS-20027).")
     return "\n".join(lines)

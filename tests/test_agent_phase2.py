@@ -75,7 +75,7 @@ def test_the_appeal_agent_writes_the_argument_without_seeing_who_the_patient_is(
     props = _up(c, appeal_files()).json()["proposals"]
     assert len(props) == 1
     p = props[0]
-    assert p["kind"] == "appeal" and p["model"] == "fake-gemini" and p["promptVersion"] == "appeal-v1"
+    assert p["kind"] == "appeal" and p["model"] == "fake-gemini" and p["promptVersion"] == "appeal-v1.1"
     assert "medically necessary" in p["letter"] and "Doe" in p["letter"].title()             # the header has the patient; the code put it there
     sent = fake.prompts[0]
     for secret in ("AP500", "DOE", "PAT", D(40), "MAP500"):                                   # claim number, patient, date of service, member ID
@@ -216,7 +216,7 @@ def test_attaching_the_chart_redrafts_the_letter_from_it_without_the_model_seein
     assert "TESTPATIENT" in chart
     new = c.post(f"/api/agent/proposals/{letter['id']}/note", json={"text": chart}).json()
     assert new["id"] != letter["id"] and new["noteSource"] == "attached in Agent review"
-    assert new["promptVersion"] == "appeal-v2-chart" and new["chartQuotes"]
+    assert new["promptVersion"] == "appeal-v2.1-chart" and new["chartQuotes"]
     assert any("POSITIVE" in q or "exudate" in q for q in new["chartQuotes"])
     sent = stand_in.prompts[-1]
     for secret in ("TESTPATIENT", "MARIA", "TST900000001", "TEST-000142", "03/14/1991", "432-555-0142", "123 Test St", "DEMO1007", "11/24/2026"):
@@ -259,7 +259,7 @@ def test_the_note_of_a_claim_built_in_althais_is_found_by_claim_number(clinic):
                              note="Exam: exudate and fever. Rapid strep positive. Assessment: pharyngitis, managed separately."))
         db.commit()
     p = _up(c, appeal_files()).json()["proposals"][0]
-    assert p["noteSource"] == "the claim built in Althais" and p["promptVersion"] == "appeal-v2-chart"
+    assert p["noteSource"] == "the claim built in Althais" and p["promptVersion"] == "appeal-v2.1-chart"
 
 
 def test_the_model_can_be_on_for_one_clinic_only(monkeypatch):

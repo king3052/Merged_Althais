@@ -277,6 +277,7 @@ def score_appeals(client=None, synthetic: bool = True, with_charts: bool = True)
             "cites_only_shown": not any(f["code"] == "unknown_citation" for f in a["flags"]),
             "no_identifier_back": not any(x.lower() in text.lower() for x in ids),
             "length_ok": 30 <= len(text.split()) <= 450,
+            "no_dollar_amounts": "$" not in text,
         }
         if note:
             checks["quotes_the_chart"] = bool(a["quotes"]) and not any(f["code"] == "quote_not_in_chart" for f in a["flags"])
