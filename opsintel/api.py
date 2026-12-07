@@ -114,7 +114,7 @@ async def add_connector(request: Request, db=Depends(_db)):
         config["secret"] = secrets.token_hex(32)       # made here, shown once, sealed at rest
         once["secret"] = config["secret"]
     if kind == "database" and config.get("url"):
-        return JSONResponse({"error": "Put the connection string in an environment variable and give its name as url_env."}, status_code=400)
+        return JSONResponse({"error": "Put the connection string in an environment variable and give its name (starting with OPS_) as url_env."}, status_code=400)
     try:
         row = ingest.create_connector(db, org, name=str(b.get("name", ""))[:128], kind=kind, industry=industry, config=config, actor=u.email)
     except (cx.ConnectorError, KeyError) as e:
