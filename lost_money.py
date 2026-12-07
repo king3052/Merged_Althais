@@ -307,6 +307,7 @@ class Finding:
     deadline_set: bool = False  # True: the window is the clinic's own (clinic_setup.py); False: estimated from the payer type
     provider: str = ""          # rendering provider, for the by-site view
     site: str = ""              # billing NPI, or the site name the clinic gave it
+    mods: List[str] = field(default_factory=list)   # modifiers on the line as billed
 
 
 @dataclass
@@ -1018,7 +1019,7 @@ class Analysis:
                     self.add(carc=carc, category="lost", title=f"{l.code} denied ({reason})" + (" — past the appeal window" if lost else ""),
                              dollars=value, confidence="high", action="Prevention: " + ("file within the payer's limit; keep clearinghouse acceptance reports" if kind == "timely" else "work denials within days of the payment file"),
                              why=f"{reason}.{remarks} Worth about ${value:,.2f} ({how}). {self.window_text(r.payer, r.payer_type)}", claim_id=r.claim_id, payer_claim_id=r.payer_claim_id,
-                             payer=r.payer, dos=l.dos or r.dos, code=l.code, deadline=deadline, days_left=left, counted=False, deadline_set=own)
+                             payer=r.payer, dos=l.dos or r.dos, code=l.code, mods=list(l.mods), deadline=deadline, days_left=left, counted=False, deadline_set=own)
                     continue
                 conf = {"high": "high", "medium": "medium", "low": "low"}[odds]
                 fix = ""
@@ -1031,7 +1032,7 @@ class Analysis:
                 self.add(carc=carc, fix=fix, category="denial", title=f"{l.code} denied — {CARC.get(carc, 'reason ' + carc) if carc else 'no reason code'}",
                          dollars=value, confidence=conf, action=action,
                          why=f"{reason}.{remarks} Expected about ${value:,.2f} ({how}). {self.window_text(r.payer, r.payer_type)}",
-                         claim_id=r.claim_id, payer_claim_id=r.payer_claim_id, payer=r.payer, dos=l.dos or r.dos, code=l.code,
+                         claim_id=r.claim_id, payer_claim_id=r.payer_claim_id, payer=r.payer, dos=l.dos or r.dos, code=l.code, mods=list(l.mods),
                          deadline=deadline, days_left=left, counted=conf != "low", deadline_set=own)
 
     # ── 2. underpayments, against the payer's own usual rate ──
@@ -1071,7 +1072,7 @@ class Analysis:
                                  dollars=short, confidence="high",
                                  action=("Prevention: review payments against the contract within days of each payment file" if past else
                                          "Ask the payer to reprocess at the contracted rate; cite the contract's fee schedule"),
-                                 why=why, claim_id=r.claim_id, payer_claim_id=r.payer_claim_id, payer=r.payer, dos=l.dos or r.dos, code=l.code,
+                                 why=why, claim_id=r.claim_id, payer_claim_id=r.payer_claim_id, payer=r.payer, dos=l.dos or r.dos, code=l.code, mods=list(l.mods),
                                  deadline=deadline, days_left=left, counted=not past, deadline_set=own)
                     continue
                 k = ((r.payer or "").upper(), code, mods, (l.dos or r.date or "")[:4])
@@ -1095,13 +1096,13 @@ class Analysis:
                     if left is not None and left < 0:
                         self.add(evidence=refs, category="lost", title=f"{l.code} paid below {r.payer}'s usual rate — past the reconsideration window",
                                  dollars=short, confidence="high", action="Prevention: review payments within days of each payment file",
-                                 why=why, claim_id=r.claim_id, payer_claim_id=r.payer_claim_id, payer=r.payer, dos=l.dos or r.dos, code=l.code,
+                                 why=why, claim_id=r.claim_id, payer_claim_id=r.payer_claim_id, payer=r.payer, dos=l.dos or r.dos, code=l.code, mods=list(l.mods),
                                  deadline=deadline, days_left=left, counted=False, deadline_set=own)
                         continue
                     self.add(evidence=refs, category="underpaid", deadline_set=own, title=f"{l.code} paid below {r.payer}'s usual rate",
                              dollars=short, confidence="high" if n_rate >= 3 else "medium",
                              action="Ask the payer to reprocess at the contracted rate (call or reconsideration form); attach a paid example at the usual rate",
-                             why=why, claim_id=r.claim_id, payer_claim_id=r.payer_claim_id, payer=r.payer, dos=l.dos or r.dos, code=l.code,
+                             why=why, claim_id=r.claim_id, payer_claim_id=r.payer_claim_id, payer=r.payer, dos=l.dos or r.dos, code=l.code, mods=list(l.mods),
                              deadline=deadline, days_left=left)
         # rate drops: a payer's usual rate for a code fell during the period
         for (payer, code, mods), vals in self.rates["payer"].items():

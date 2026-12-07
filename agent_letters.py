@@ -34,6 +34,7 @@ def appeal_facts(case) -> str:
     kind = lm.CARC_KIND.get(carc, "review")
     lines = [f"Payer: {case.payer or 'the payer'}",
              f"Service (procedure code): {case.code or 'not given'}",
+             f"Modifiers billed on that line: {', '.join(getattr(case, 'mods', None) or []) or 'none'}",
              f"Denial reason code: CARC {carc} ({lm.CARC.get(carc, 'meaning not on file')})" if carc else "Denial reason code: none on the remittance",
              f"Kind of denial: {kind}"]                     # no dollar amount: ours is an estimate, and the payer pays its own fee schedule
     if (case.payer or "").lower().startswith("medicare") and "advantage" not in (case.payer or "").lower():

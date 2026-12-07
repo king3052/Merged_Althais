@@ -210,7 +210,7 @@ def chart_cases() -> List[SimpleNamespace]:
         member = {"N01": "TST900000001", "N02": "W55500123", "N03": "U77700456"}[cid]
         out.append(SimpleNamespace(id=cid, kind="appeal", payer=payer, code=code, carc=carc, expected=round(120 + 10 * i, 2),
                                    claim_id=f"CLM{8100 + i}", payer_claim_id=f"ICN{99100 + i}", dos=_d(12 + i),
-                                   patient=patient, member_id=member, note=note))
+                                   patient=patient, member_id=member, note=note, mods=["25"] if cid == "N01" else []))
     return out
 
 
@@ -294,7 +294,9 @@ def score_appeals(client=None, synthetic: bool = True, with_charts: bool = True)
     else:
         rows = [one(x) for x in cases]
     good = sum(1 for r in rows if r["ok"])
-    return {"cases": len(rows), "passed": good, "rows": rows}
+    return {"cases": len(rows), "passed": good, "total": len(rows), "rows": rows,
+            "failedCases": [{"case": r["case"], "failedChecks": [k for k, v in (r.get("checks") or {}).items() if not v],
+                             "why": r.get("why"), "argument": r.get("argument")} for r in rows if not r.get("ok")]}
 
 
 if __name__ == "__main__":
