@@ -126,3 +126,27 @@ def test_public_sample_is_the_summary():
     import main
     r = TestClient(main.app).get("/sample-assessment")
     assert r.status_code == 200 and "Made-up data" in r.text and "Example claims" not in r.text
+
+
+def test_denial_causes_group_by_reason_and_rank_by_dollars(doc):
+    D = doc["denial_causes"]
+    assert D["denied_claims"] == doc["section_b"]["counts"]["denied_claims"]
+    titles = [c["title"] for c in D["causes"]]
+    assert titles[0] == "Modifiers and bundling" and "Prior authorization" in titles
+    assert [c["dollars"] for c in D["causes"]] == sorted((c["dollars"] for c in D["causes"]), reverse=True)
+    assert abs(sum(c["share"] for c in D["causes"]) - 1) < 0.01
+    assert all(c["fix"] and c["clusters"] and c["clusters"][0]["prevent"] for c in D["causes"])
+    # a diagnosis, not money found
+    assert doc["section_a"]["recoverable_now"] == pytest.approx(sum(o["dollars_now"] for o in doc["section_a"]["opportunities"]))
+
+
+def test_cause_mapping():
+    assert A._cause_of("197") == "auth" and A._cause_of("31") == "eligibility" and A._cause_of("22") == "cob"
+    assert A._cause_of("4") == "bundle" and A._cause_of("97") == "bundle" and A._cause_of("29") == "timely"
+    assert A._cause_of("ZZ9") == "other"
+
+
+def test_denial_patterns_with_codes_only_in_the_full_view(doc):
+    full, shared = A.render(doc, "full", 1), A.render(doc, "shared")
+    assert "Why your claims get denied" in full and "Why your claims get denied" in shared
+    assert "Biggest patterns" in full and "Biggest patterns" not in shared

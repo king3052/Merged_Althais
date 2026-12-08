@@ -87,6 +87,69 @@ def _sha(b: bytes) -> str:
 #  Building an assessment from the Lost Money Report's analysis
 # ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
+# Denial root causes: the payer's reason code (CARC) decides the cause. The fix comes from the Lost Money Report's playbook.
+CAUSES = {
+    "auth": ("Prior authorization", "Get the authorization number before the visit, and on the claim; ask for a retro-authorization for these"),
+    "eligibility": ("Eligibility and coverage", "Check coverage electronically on the day of the visit and confirm the member ID and the primary payer"),
+    "cob": ("Coordination of benefits", "Ask the patient about other insurance at check-in, and bill the primary payer first"),
+    "bundle": ("Modifiers and bundling", "Fix the charge template: modifier 25 on a visit billed with a procedure, 59/XU on a separate procedure"),
+    "records": ("Documentation and medical necessity", "Send the note with the appeal; make sure the diagnosis on the claim supports the service"),
+    "fix": ("Claim data errors", "Catch these before the claim goes out: Althais checks every claim against the payer's rules"),
+    "noncovered": ("Not covered by the plan", "Check benefits before the service, and have the patient sign a waiver when it isn't covered"),
+    "duplicate": ("Duplicates", "Check status before resending; use modifier 76/77/59 when it was a separate service"),
+    "timely": ("Filed too late", "Send claims within days of the visit and keep the clearinghouse acceptance reports"),
+    "other": ("Other reasons", "Read the payer's remark on each one"),
+}
+
+
+def _cause_of(carc: str) -> str:
+    if carc in ("4", "182"):
+        return "bundle"
+    if carc in ("22", "23"):
+        return "cob"
+    kind = lm.CARC_KIND.get(carc, "")
+    return {"coverage": "eligibility"}.get(kind, kind) if kind in CAUSES or kind == "coverage" else "other"
+
+
+def denial_causes(a: lm.Analysis, top: int = 5) -> dict:
+    """Why this clinic's claims get denied, grouped by cause, ranked by dollars at stake. A diagnosis, not money found:
+    the denials still worth fixing are already in Section A."""
+    groups: Dict[str, dict] = {}
+    seen_claims: Dict[str, set] = {}
+    for r in a.remits:
+        for l in r.lines:
+            if not lm._denied(l):
+                continue
+            carc = lm._denial_carc(l.adjustments) or ""
+            cause = _cause_of(carc)
+            value = a.expected(r.payer, l)[0] or l.charge
+            g = groups.setdefault(cause, {"cause": cause, "title": CAUSES[cause][0], "fix": CAUSES[cause][1], "lines": 0,
+                                          "dollars": 0.0, "payers": Counter(), "clusters": {}})
+            seen_claims.setdefault(cause, set()).add((r.claim_id, (r.payer or "").upper()))
+            g["lines"] += 1
+            g["dollars"] += value
+            g["payers"][r.payer or "unknown"] += 1
+            mods = ",".join(l.mods)
+            k = (r.payer or "", l.code, carc, mods)
+            c = g["clusters"].setdefault(k, {"payer": r.payer or "", "code": l.code, "carc": carc, "mods": mods, "count": 0, "dollars": 0.0})
+            c["count"] += 1
+            c["dollars"] += value
+    total = sum(g["dollars"] for g in groups.values()) or 1
+    out = []
+    for cause, g in groups.items():
+        clusters = sorted(g["clusters"].values(), key=lambda c: (-c["dollars"], -c["count"]))[:3]
+        for c in clusters:
+            c["dollars"] = round(c["dollars"], 2)
+            c["prevent"] = lm._rule_text(c["payer"], c["code"], c["carc"], c["mods"])
+            c["reason"] = lm.CARC.get(c["carc"], "")
+        out.append({"cause": cause, "title": g["title"], "fix": g["fix"], "claims": len(seen_claims[cause]), "lines": g["lines"],
+                    "dollars": round(g["dollars"], 2), "share": round(g["dollars"] / total, 3),
+                    "payers": [{"payer": p, "count": n} for p, n in g["payers"].most_common(3)], "clusters": clusters})
+    out.sort(key=lambda x: (-x["dollars"], -x["claims"]))
+    return {"total_dollars": round(sum(x["dollars"] for x in out), 2), "denied_claims": sum(x["claims"] for x in out),
+            "causes": out[:top], "more": max(0, len(out) - top)}
+
+
 def _counts(a: lm.Analysis) -> dict:
     """What Section B is driven by: visits, and claims the payers denied (by reason group)."""
     denied: Dict[Tuple[str, str], str] = {}
@@ -186,6 +249,7 @@ def build(a: lm.Analysis, clinic: str = "", data_basis: str = "synthetic", assum
             "soonest": min(soon_all, key=lambda x: x["days_left"]) if soon_all else None,
             "opportunities": opps,
         },
+        "denial_causes": denial_causes(a),
         "chart_review": {
             "share_level3": round(lv.get("share3"), 3) if lv.get("share3") is not None else None,
             "benchmark_level3": lm.LEVEL3_BENCHMARK, "visits_coded": lv.get("total", 0),
@@ -465,6 +529,27 @@ def render(doc: dict, view: str = "full", aid: Optional[int] = None) -> str:
         out.append("</div>")
     if not A["opportunities"]:
         out.append("<div class=box>No verified opportunities in these files.</div>")
+
+    # why claims get denied: a diagnosis, never added to Section A
+    D = doc.get("denial_causes") or {}
+    if D.get("causes"):
+        out.append("<h2>Why your claims get denied <span class=tag>Diagnosis · not counted</span></h2>"
+                   f"<p class=lede>{D['denied_claims']} denied claims, {_m(D['total_dollars'])} at your payers' usual rates, grouped by the "
+                   "payer's reason code. The ones still worth fixing are already in Section A; this is what stops the next ones.</p>")
+        topd = max(c["dollars"] for c in D["causes"]) or 1
+        for i, c in enumerate(D["causes"], 1):
+            payers = ", ".join(f"{p['payer']} ({p['count']})" for p in c["payers"])
+            out.append(f"<div class=row><div class=h><span class=t>{i}. {e(c['title'])}</span><span class=d>{_m(c['dollars'])}</span></div>"
+                       f"<div class='bar e'><i style='width:{max(2, round(c['dollars'] / topd * 100))}%'></i></div>"
+                       f"<div class=meta>{c['claims']} claims · {c['share']:.0%} of denied dollars · {e(payers)}</div>"
+                       f"<div class=act><b>Fix:</b> {e(c['fix'])}</div>")
+            if full and c["clusters"]:
+                out.append("<details><summary>Biggest patterns</summary><table><tr><th>Payer</th><th>Code</th><th>Reason</th>"
+                           "<th class=n>Lines</th><th class=n>$</th><th>Check before the next claim</th></tr>" + "".join(
+                               f"<tr><td>{e(x['payer'])}</td><td>{e(x['code'])}{(' -' + e(x['mods'])) if x['mods'] else ''}</td>"
+                               f"<td>CARC {e(x['carc'])}: {e(x['reason'])}</td><td class=n>{x['count']}</td><td class=n>{_m(x['dollars'])}</td>"
+                               f"<td>{e(x['prevent'])}</td></tr>" for x in c["clusters"]) + "</table></details>")
+            out.append("</div>")
 
     # chart review: undercoding is a pattern, not a verified number
     if R["clinic_wide"] or (full and R["providers"]):
