@@ -8,7 +8,7 @@ ASSESSMENT: Streptococcal pharyngitis.
 PLAN: Amoxicillin 500 mg twice daily for 10 days. Return if worse."""
 STREP_FACTS = {
     "problems": [{"text": "strep pharyngitis", "type": "acute_uncomplicated", "addressed": True, "quote": "ASSESSMENT: Streptococcal pharyngitis."}],
-    "tests": [{"name": "rapid strep", "action": "ordered", "quote": "Rapid strep antigen performed in clinic: positive"}],
+    "tests": [{"name": "rapid strep", "action": "ordered", "read_billed_here": False, "quote": "Rapid strep antigen performed in clinic: positive"}],
     "external_notes": [], "independent_historian": None, "independent_interpretation": [], "discussion_with_external": None,
     "risk": [{"type": "rx_drug_management", "detail": "amoxicillin", "quote": "Amoxicillin 500 mg twice daily for 10 days"}],
     "total_minutes": None, "procedures": [{"type": "poc_test", "what": "rapid strep", "quote": "Rapid strep antigen performed in clinic"}],
@@ -20,8 +20,8 @@ BP 128/78. Plan: continue lisinopril 20 mg daily and metformin 1000 mg twice dai
 CHRONIC_FACTS = {
     "problems": [{"text": "hypertension", "type": "stable_chronic", "addressed": True, "quote": "follow-up of hypertension"},
                  {"text": "type 2 diabetes", "type": "stable_chronic", "addressed": True, "quote": "type 2 diabetes. Both stable on current meds"}],
-    "tests": [{"name": "A1c", "action": "reviewed", "quote": "Reviewed A1c from last week: 6.9"},
-              {"name": "BMP", "action": "reviewed", "quote": "Reviewed BMP: creatinine 1.0, K 4.2"}],
+    "tests": [{"name": "A1c", "action": "reviewed", "read_billed_here": False, "quote": "Reviewed A1c from last week: 6.9"},
+              {"name": "BMP", "action": "reviewed", "read_billed_here": False, "quote": "Reviewed BMP: creatinine 1.0, K 4.2"}],
     "external_notes": [], "independent_historian": None, "independent_interpretation": [], "discussion_with_external": None,
     "risk": [{"type": "rx_drug_management", "detail": "lisinopril, metformin refills", "quote": "continue lisinopril 20 mg daily and metformin 1000 mg twice daily; refills sent"}],
     "total_minutes": None, "procedures": [],
@@ -38,7 +38,7 @@ CHEST = """61M with crushing substernal chest pain for 1 hour, diaphoretic. ECG 
 Discussed with Dr. Ramos, ED attending at Mercy, who accepts transfer. Aspirin 324 mg given. Called EMS for transport to the ED for admission."""
 CHEST_FACTS = {
     "problems": [{"text": "possible STEMI", "type": "threat_to_life_or_function", "addressed": True, "quote": "crushing substernal chest pain for 1 hour, diaphoretic"}],
-    "tests": [{"name": "ECG", "action": "reviewed", "quote": "ECG obtained and reviewed"}],
+    "tests": [{"name": "ECG", "action": "reviewed", "read_billed_here": False, "quote": "ECG obtained and reviewed"}],
     "external_notes": [], "independent_historian": None,
     "independent_interpretation": [{"test": "ECG", "billed_by_this_clinic": False, "quote": "ST elevation in II, III, aVF"}],
     "discussion_with_external": {"with": "ED attending", "quote": "Discussed with Dr. Ramos, ED attending at Mercy"},
@@ -91,7 +91,7 @@ def test_time_can_set_a_higher_level_than_mdm():
 
 
 def test_a_fact_the_note_doesnt_say_is_dropped_and_the_level_falls():
-    invented = dict(CHRONIC_FACTS, tests=CHRONIC_FACTS["tests"] + [{"name": "lipid panel", "action": "ordered", "quote": "Ordered fasting lipid panel"}],
+    invented = dict(CHRONIC_FACTS, tests=CHRONIC_FACTS["tests"] + [{"name": "lipid panel", "action": "ordered", "read_billed_here": False, "quote": "Ordered fasting lipid panel"}],
                     risk=[{"type": "hospitalization_decision", "detail": "x", "quote": "admit to the hospital"}])
     r = em.compare(invented, "99213", CHRONIC)
     assert r.dropped == 2 and r.mdm["risk"]["level"] == "straightforward" and r.mdm["data"]["level"] == "low"
@@ -151,3 +151,20 @@ def test_schema_has_no_level_or_code_field():
     s = json.dumps(em.FACTS_SCHEMA)
     for banned in ('"level"', '"code"', '"cpt"', '"em_level"'):
         assert banned not in s
+
+
+def test_own_xray_doesnt_count_toward_data():
+    base = {"tests": [], "external_notes": [], "independent_historian": None, "independent_interpretation": [], "discussion_with_external": None}
+    two = [{"name": "ankle xray", "action": "ordered", "read_billed_here": True, "quote": "q"},
+           {"name": "cbc", "action": "ordered", "read_billed_here": False, "quote": "q"}]
+    assert em.data_level(dict(base, tests=two))[0] == "straightforward"
+    two[0]["read_billed_here"] = False
+    assert em.data_level(dict(base, tests=two))[0] == "low"
+
+
+def test_em_billed_with_a_minor_procedure_is_flagged():
+    lac = {"problems": [{"text": "forearm laceration", "type": "acute_uncomplicated", "addressed": True, "quote": "q"}]}
+    assert "modifier 25" in em.em_with_procedure(lac, ["99213", "12002"])
+    two = {"problems": lac["problems"] + [{"text": "otitis", "type": "acute_uncomplicated", "addressed": True, "quote": "q"}]}
+    assert em.em_with_procedure(two, ["99213", "12002"]) is None
+    assert em.em_with_procedure(lac, ["99213"]) is None

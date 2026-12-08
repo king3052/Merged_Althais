@@ -81,8 +81,9 @@ FACTS_SCHEMA = {
                                     "addressed": {"type": "boolean", "description": "Evaluated or treated at this visit, not just listed"},
                                     "quote": _QUOTE}}},
         "tests": {"type": "array", "description": "Each unique test ordered or whose result was reviewed (count a test once even if both)",
-                  "items": {"type": "object", "additionalProperties": False, "required": ["name", "action", "quote"],
+                  "items": {"type": "object", "additionalProperties": False, "required": ["name", "action", "read_billed_here", "quote"],
                             "properties": {"name": {"type": "string"}, "action": {"type": "string", "enum": ["ordered", "reviewed"]},
+                                           "read_billed_here": {"type": "boolean", "description": "True only for imaging or an ECG done in this clinic, whose reading this clinic bills"},
                                            "quote": _QUOTE}}},
         "external_notes": {"type": "array", "description": "Prior notes reviewed, one per unique outside source",
                            "items": {"type": "object", "additionalProperties": False, "required": ["source", "quote"],
@@ -179,7 +180,9 @@ def data_level(facts: dict) -> Tuple[str, str]:
     """AMA data categories. Category 1: each unique test (ordered or reviewed, counted once), each unique external note,
     and (for moderate and high) an independent historian. Category 2: independent interpretation of a test not billed
     by this clinic. Category 3: discussion of management with an external physician or appropriate source."""
-    tests = {_norm(t.get("name", "")) for t in facts.get("tests") or [] if t.get("name")}
+    # a test whose reading this clinic bills separately (its own X-ray, ECG) doesn't count: CPT says ordering and reading it
+    # are paid by that code, not by the visit
+    tests = {_norm(t.get("name", "")) for t in facts.get("tests") or [] if t.get("name") and not t.get("read_billed_here")}
     notes = {_norm(n.get("source", "")) for n in facts.get("external_notes") or [] if n.get("source")}
     historian = bool(facts.get("independent_historian"))
     interp = [i for i in facts.get("independent_interpretation") or [] if not i.get("billed_by_this_clinic")]
@@ -345,13 +348,28 @@ def missed_procedures(facts: dict, billed_codes: List[str]) -> List[dict]:
     return out
 
 
+# Minor procedures whose decision is included in the procedure code: an E/M the same day needs a separate problem (and
+# modifier 25). Laceration repair, I&D, foreign body and cerumen removal, nail and wart procedures.
+MINOR_PROCEDURE = re.compile(r"^(120\d\d|1201\d|10060|10061|10120|69209|69210|11730|11740|11750|17110|17250|65205|65210|30300)$")
+
+
+def em_with_procedure(facts: dict, billed_codes: List[str]) -> Optional[str]:
+    procs = [c for c in billed_codes if MINOR_PROCEDURE.match(c)]
+    em = [c for c in billed_codes if c in LEVEL_OF]
+    addressed = [p for p in facts.get("problems") or [] if p.get("addressed")]
+    if procs and em and len(addressed) <= 1:
+        return (f"{em[0]} is billed with {procs[0]}, but the note addresses only one problem. The decision to do a minor procedure "
+                "is included in it: bill the E/M (with modifier 25) only when a separate problem was evaluated. Coder to review.")
+    return None
+
+
 def review(facts: dict, note: str, billed_codes: List[str]) -> dict:
     """Everything for one visit: the E/M comparison and documented-but-not-billed services. A suggestion for a coder."""
     clean, dropped = check_quotes(facts, note)
     em = [c for c in billed_codes if c in LEVEL_OF]
     res = compare(clean, em[0], note="") if em else None
     out = {"table": TABLE_VERSION, "em": res.to_dict() if res else None, "missed": missed_procedures(clean, billed_codes),
-           "dropped": dropped}
+           "procedure_warning": em_with_procedure(clean, billed_codes), "dropped": dropped}
     if res:
         out["em"]["dropped"] = len(dropped)
     return out

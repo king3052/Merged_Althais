@@ -33,7 +33,9 @@ _DATE_PATTERNS = [
 _LABELED_ID = re.compile(r"(?i)\b(MRN|medical record (?:number|no\.?|#)|member(?: id| #| number)?|subscriber(?: id)?|policy(?: number| #| no\.?)?|"
                          r"group(?: number| #| no\.?)?|account(?: number| #| no\.?)?|acct\.?(?: #)?|insured id|patient id|chart(?: #| number)?|"
                          r"claim(?: id| #| number))(\s*[:#]\s*|\s+)((?=[A-Z\-]*\d)[A-Z0-9][A-Z0-9\-]{2,})")
-_NAME_FIELD = re.compile(r"(?im)^\s*(?:patient(?: name)?|name|pt|guarantor|subscriber name|insured name|emergency contact)\s*[:\-]\s*([A-Za-z][A-Za-z ,.'\-]{1,60}?)\s*(?:$|[·|;(]|\bDOB\b)")
+# a labeled name: at the start of a line or after a separator ("SYNTHETIC — Patient: ..."), ending at the line's end, a
+# separator, DOB, or an age right after it ("Jane Doe, 45F", "Abe Fiction 31M")
+_NAME_FIELD = re.compile(r"(?im)(?:^|[—|·]\s*)\s*(?:patient(?: name)?|name|pt|guarantor|subscriber name|insured name|emergency contact)\s*[:\-]\s*([A-Za-z][A-Za-z ,.'\-]{1,60}?)\s*(?:$|[·|;(]|\bDOB\b|(?=[,\s]+\d))")
 _HEADER_NAME = re.compile(r"(?i)\bpatient\s+([A-Za-z][A-Za-z ,.'\-]{1,60}?)\s*,\s*DOB\b")
 _DOB = re.compile(r"(?i)\b(?:DOB|D\.O\.B\.|date of birth|birth ?date|born)\s*[:\-]?\s*(" + "|".join(p.replace(r"\b", "") for p in _DATE_PATTERNS[:4]) + r")")
 _DOS = re.compile(r"(?i)\b(?:date of service|DOS|visit date|service date)\s*[:\-]?\s*(" + "|".join(p.replace(r"\b", "") for p in _DATE_PATTERNS[:4]) + r")")
@@ -104,8 +106,12 @@ class Scrubber:
                     self.values["[PATIENT]"] = raw if "," not in raw else " ".join(p.strip().title() for p in reversed(raw.split(",", 1)))
                 for tok in re.split(r"[\s,]+", raw):
                     tok = tok.strip(".'")
-                    if len(tok) >= 2 and tok.isalpha() and tok.lower() not in _NOT_NAMES and tok not in self.names:
-                        self.names.append(tok)
+                    # O'Brien, Smith-Jones: the whole name, and each part of a hyphenated one (it may appear alone)
+                    if len(tok) < 2 or not re.fullmatch(r"[A-Za-z]+(?:['\-][A-Za-z]+)*", tok):
+                        continue
+                    for part in [tok] + (tok.split("-") if "-" in tok else []):
+                        if len(part) >= 2 and part.lower() not in _NOT_NAMES and part not in self.names:
+                            self.names.append(part)
             for m in _TITLE_NAME.finditer(t or ""):
                 if m.group(2) not in self.names and m.group(2).lower() not in _NOT_NAMES:
                     self.names.append(m.group(2))
