@@ -1,4 +1,4 @@
-# Althais Workflow Observer (week 1: capture, in-browser filters, leak tests)
+# Althais Workflow Observer
 
 A separate Chrome extension, not part of Claim Check. With a clinic's consent it records **which screen** a billing
 person is on and **which button, link or field** they use, with the time, on the clinic's own billing sites only. The
@@ -57,8 +57,37 @@ Try it by hand: `python -m observer.testsite.server` (port 8770), build with
 `http://althais.test:8770`), and start Chrome for Testing with `--host-resolver-rules="MAP *.test 127.0.0.1"
 --load-extension=/tmp/observer`. Branded Chrome 137+ ignores `--load-extension`; load it from chrome://extensions instead.
 
-## Next (week 2, before the pause)
+## On the server (`observe.py`, `observe_mining.py`, `/observe`)
 
-`/api/observe/ingest` (per-device token, strict schema, a second check on the server, `raw_events` with forced row-level
-security, 30-day purge) and the admin settings (sites, staff with recorded consent, dates, stop, delete everything).
-Real clinic data only after a BAA with the clinic, written staff consent and a security review.
+1. **Set-up (clinic admin, /observe):** list the clinic's sites (one host each), set the observation dates, record each
+   staff member's written consent (name + date signed), and download the clinic's own build of the extension.
+2. **Pairing:** the admin makes a one-time code for a person (24 hours, works once); they type it into the popup. The
+   browser gets a device token; revoking the person revokes it and deletes everything they recorded.
+3. **Ingest:** `POST /api/observe/ingest` checks every event again (`check_event`, the same word lists as the extension,
+   read from `sanitize.js`) and refuses the whole batch if one fails. Nothing refused is stored or echoed. The clinic can
+   switch observation off at any time; browsers learn it within 5 minutes (`GET /api/observe/policy`) or on their next send.
+4. **Maps (`observe_mining`):** sessions split at 10 idle minutes; a screen map (what follows what, median seconds);
+   repeated workflows (paths followed 3+ times, grouped with their variations) with runs a week, median minutes,
+   **hours a week** (runs / days observed x 5 x median minutes), fields typed into two systems (re-keying) and waits.
+5. **Dollars:** staff cost (hours x the clinic's hourly cost) and, for denial follow-up, the denial dollars it handles
+   from the clinic's own payment files: counts and averages, never a claim joined to a recording.
+6. **Confirm, then hand off:** someone who does the work confirms the map ("Matches how I work"); then an admin hands it
+   to a teammate (Denials, Follow-up). That records the baseline hours and runs the teammate, whose fixes land in Agent
+   review, where a person approves each. Hours are measured again from the steps recorded afterwards.
+7. **Retention:** steps older than the clinic's retention (30 days; 7 to 90) are deleted daily; "Delete every recorded
+   step" deletes them all now. Every admin action is in the hash-chained audit log.
+
+Tables are per clinic under the agent tables' row-level security, except `observe_devices` (ids, hashes and times only),
+which is read by token hash before the clinic is known.
+
+`tests/test_observe.py` covers the server; `tests/test_observer.py::test_done_for_this_phase` is the whole phase end to
+end: the real extension, downloaded from the app and paired with a code, records 10 denial follow-ups into the live app,
+which finds the workflow with its hours and the re-keyed member ID; it's confirmed and handed to the Denials teammate,
+whose fixes land in Agent review; and no fake identifier is anywhere in what was stored.
+
+Test-mode clinics can load a made-up recording (3 billers, 5 days) from /observe to see the dashboard.
+
+## Before a real clinic
+
+A BAA with the clinic, written consent from each person observed, a security review, and the clinic's own vocabulary
+(their EHR's screen and button names) so its screens are readable on the map.

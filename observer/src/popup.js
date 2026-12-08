@@ -12,10 +12,18 @@ function draw(st) {
   $("why").textContent = !st.active ? (st.windowEnd ? "Outside your clinic's observation dates (" + (st.windowStart || "…") + " to " + st.windowEnd + ")." : "Your clinic has paused observation.") : "";
   $("sites").innerHTML = "";
   for (const s of st.sites || []) { const li = document.createElement("li"); li.textContent = s.host + " (" + s.app.replace(/_/g, " ") + ")"; $("sites").appendChild(li); }
-  $("counts").textContent = st.paired ? (st.sent ? st.sent + " steps sent this session" : "") : "Not paired with Althais yet: steps stay in this browser's memory and are cleared when it closes.";
+  $("pairbox").hidden = !!st.paired;
+  $("counts").textContent = st.paired ? (st.sent ? st.sent + " steps sent this session" : "Paired with Althais.") : "Not paired yet: steps stay in this browser's memory and are cleared when it closes.";
 }
 
 $("agree").onchange = () => { $("ok").disabled = !$("agree").checked; };
 $("ok").onclick = async () => draw(await ask({ t: "consent" }));
 $("rec").onchange = async () => draw(await ask({ t: "recording", on: $("rec").checked }));
+$("pair").onclick = async () => {
+  $("pair").disabled = true;
+  const st = await ask({ t: "pair", code: $("code").value });
+  $("perr").textContent = st.error || "";
+  $("pair").disabled = false;
+  draw(st);
+};
 ask({ t: "status" }).then(draw);

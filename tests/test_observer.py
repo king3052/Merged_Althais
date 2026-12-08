@@ -309,3 +309,105 @@ def test_leak_suite_ten_denial_follow_ups(pw, web, tmp_path):
     clicks = {ev["element"]["label"] for ev in events if ev["type"] == "click"}
     assert {"copy member id", "search", "resubmit", "mark as worked", "add note"} <= clicks
     assert sum(1 for ev in events if ev["type"] == "click" and ev["element"]["label"] == "mark as worked") == 10
+
+
+# ── done for this phase: the real extension, paired with the real app ──────────────────────────────────────────
+
+@pytest.fixture
+def live_app():
+    """The Althais app on a local port (same process and test database), answering as althais.test."""
+    import socket
+    import threading
+    import time
+    import uvicorn
+    import main
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    srv = uvicorn.Server(uvicorn.Config(main.app, host="127.0.0.1", port=port, log_level="warning", lifespan="off"))
+    t = threading.Thread(target=srv.run, daemon=True)
+    t.start()
+    for _ in range(100):
+        if srv.started:
+            break
+        time.sleep(0.05)
+    yield port
+    srv.should_exit = True
+    t.join(timeout=5)
+
+
+def test_done_for_this_phase(pw, web, live_app, tmp_path, monkeypatch):
+    """Turn recording on, follow up 10 denials, see the workflow with hours/week, confirm it, hand it to a teammate whose
+    fixes land in the review queue; and not one fake patient identifier anywhere in what was stored."""
+    import io
+    import uuid
+    import zipfile
+    import requests
+    from sqlalchemy import select
+    import agent_loop as al
+    import auth
+    import billing_activation as ba
+    import observe
+
+    email = f"done-{uuid.uuid4().hex[:6]}@example.test"
+    with auth.SessionLocal() as s:
+        s.add(auth.User(email=email, password_hash=auth.hash_password("violet maple harbor 42"), full_name="Done Admin",
+                        organization=f"Done Clinic {email}", role="admin", claims_submitted=0, onboarding_complete=1, active=1, email_verified=1))
+        s.commit()
+        org = ba.org_of(s.scalar(select(auth.User).where(auth.User.email == email)))
+    monkeypatch.setenv("BILLING_SANDBOX_ORGS", org)
+    base = f"http://127.0.0.1:{live_app}"
+    http = requests.Session()
+    http.headers["Host"] = f"althais.test:{live_app}"
+    assert http.post(base + "/login", data={"email": email, "password": "violet maple harbor 42"}, allow_redirects=False).status_code in (200, 303)
+    assert http.put(base + "/api/observe/settings", json={"domains": observe.DEMO_SITES, "enabled": True}).status_code == 200
+    sid = http.post(base + "/api/observe/staff", json={"name": "Pat Biller", "consentDate": "2026-12-08"}).json()["id"]
+    code = http.post(base + f"/api/observe/staff/{sid}/pair").json()["code"]
+    z = http.get(base + "/api/observe/extension.zip")
+    assert z.status_code == 200
+    ext = tmp_path / "ext"
+    zipfile.ZipFile(io.BytesIO(z.content)).extractall(ext)
+    assert json.loads((ext / "policy.json").read_text())["server"] == f"http://althais.test:{live_app}"
+
+    ctx, d = _browser(pw, str(ext))
+    try:
+        sw = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker", timeout=15000)
+        pop = ctx.new_page()
+        pop.goto(f"chrome-extension://{sw.url.split('/')[2]}/popup.html")
+        pop.wait_for_selector("#consent", state="visible")
+        pop.check("#agree")
+        pop.click("#ok")
+        pop.wait_for_selector("#pairbox", state="visible")
+        pop.fill("#code", code)                                                  # the person pairs with the admin's code
+        pop.click("#pair")
+        pop.wait_for_selector("#pairbox", state="hidden")
+        pop.click(".switch")
+        pop.wait_for_function("() => document.getElementById('reclabel').textContent === 'Recording'")
+        pg = ctx.new_page()
+        for p in site.PATIENTS:
+            _workflow(pg, web, p)
+        for _ in range(10):
+            st = pop.evaluate("() => new Promise(r => chrome.runtime.sendMessage({t: 'flush'}, r))")
+            if not st["queued"]:
+                break
+    finally:
+        ctx.close()
+        shutil.rmtree(d, ignore_errors=True)
+
+    ov = http.get(base + "/api/observe/map").json()
+    w = ov["workflows"][0]
+    assert w["kind"] == "denial_follow_up" and w["runs"] >= 9 and w["hoursPerWeek"] > 0 and "h/week" in w["arithmetic"]
+    assert {"fieldType": "member_id", "share": 1.0} in w["rekeyed"]
+    assert len(ov["map"]["nodes"]) >= 6
+    assert http.post(base + f"/api/observe/workflows/{w['key']}/validate", json={"verdict": "yes"}).json() == {"ok": True}
+    with al.tenant(org) as db:
+        al.reset_demo(db, org, email)                            # the clinic's payment files, so the teammate has denials to fix
+    r = http.post(base + f"/api/observe/workflows/{w['key']}/handoff", json={"teammate": "denials"}).json()
+    assert r["ok"] and r["openProposals"] >= 1
+    assert http.get(base + "/observe").status_code == 200
+
+    with al.tenant(org) as db:
+        rows = db.scalars(select(observe.ObsEvent).where(observe.ObsEvent.org_key == org)).all()
+        dump = json.dumps([[x.screen_sig, x.label, x.field_type, x.pos, x.role, x.app, x.user_hash, x.session_id] for x in rows])
+    assert len(rows) > 100 and _leaks(dump) == []

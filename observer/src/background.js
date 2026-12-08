@@ -35,8 +35,31 @@ async function policy() {
     p.domains = (baked.domains || []).filter((d) => keep.has(d.host));
   }
   if (managed.recording_disabled === true) p.recording_disabled = true;
+  // What Althais says now (GET /api/observe/policy, fetched every 5 minutes): the clinic can switch observation off, end
+  // it, or drop sites. Like managed storage, it only narrows.
+  const { server: live = null } = await sess(["server"]);
+  if (live) {
+    if (live.recording_allowed === false) p.recording_disabled = true;
+    if (Array.isArray(live.domains)) { const keep = new Set(live.domains); p.domains = (p.domains || []).filter((d) => keep.has(d.host)); }
+    if (live.window_start) p.window_start = live.window_start;
+    if (live.window_end) p.window_end = live.window_end;
+  }
   policyCache = p;
   return p;
+}
+
+async function refreshPolicy() {
+  const { token = "" } = await local(["token"]);
+  policyCache = null;
+  const base = await policy();
+  if (!token || !base.server) return;
+  try {
+    const r = await fetch(String(base.server).replace(/\/$/, "") + "/api/observe/policy", { headers: { Authorization: "Bearer " + token }, credentials: "omit", cache: "no-store" });
+    if (r.status === 401) { await setLocal({ token: "", recording: false }); await setSess({ server: null }); }
+    else if (r.ok) await setSess({ server: await r.json() });
+  } catch (e) {}
+  policyCache = null;
+  await broadcast();
 }
 chrome.storage.onChanged.addListener((_c, area) => { if (area === "managed") policyCache = null; });
 
@@ -138,16 +161,28 @@ async function send() {
     const r = await fetch(String(p.server).replace(/\/$/, "") + "/api/observe/ingest", {
       method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       body: JSON.stringify({ events: clean }), credentials: "omit", cache: "no-store" });
+    const left = (await sess(["queue"])).queue || [];
     if (r.ok) {
-      const left = (await sess(["queue"])).queue || [];
       const { sent = 0 } = await sess(["sent"]);
       await setSess({ queue: left.slice(batch.length), sent: sent + clean.length, lastSend: new Date().toISOString() });
+    } else if (r.status === 401) {                                                 // this browser was revoked
+      await setLocal({ token: "", recording: false });
+      await setSess({ queue: [] });
+      await broadcast();
+    } else if (r.status === 403) {                                                 // the clinic switched observation off
+      await setSess({ queue: [], server: { recording_allowed: false } });
+      policyCache = null;
+      await broadcast();
+    } else if (r.status === 422 || r.status === 413 || r.status === 400) {         // refused: it never will pass, drop it
+      const { dropped = 0 } = await sess(["dropped"]);
+      await setSess({ queue: left.slice(batch.length), dropped: dropped + batch.length });
     }
   } catch (e) {}
 }
 
 chrome.alarms.create("flush", { periodInMinutes: 0.5 });
-chrome.alarms.onAlarm.addListener((a) => { if (a.name === "flush") flush(); });
+chrome.alarms.create("policy", { periodInMinutes: 5 });
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === "flush") flush(); if (a.name === "policy") refreshPolicy(); });
 
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (!m || !m.t) return;
@@ -171,11 +206,25 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
     })();
     return true;
   }
-  if (m.t === "pair") {                                                           // week 2: tokens come from Althais pairing
-    setLocal({ token: String(m.token || "").slice(0, 200) }).then(status).then(reply);
+  if (m.t === "pair") {                                                           // a one-time code from the clinic's admin
+    (async () => {
+      const p = await policy();
+      let error = "";
+      if (m.code) {
+        try {
+          const r = await fetch(String(p.server).replace(/\/$/, "") + "/api/observe/pair", { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ code: String(m.code).trim().slice(0, 40) }), credentials: "omit", cache: "no-store" });
+          const j = await r.json().catch(() => ({}));
+          if (r.ok && j.token) await setLocal({ token: j.token }); else error = j.error || "That code didn't work.";
+        } catch (e) { error = "Couldn't reach Althais."; }
+      } else if (m.token) await setLocal({ token: String(m.token).slice(0, 200) });  // tests only: a token handed in directly
+      await refreshPolicy();
+      reply(Object.assign(await status(), { error }));
+    })();
     return true;
   }
   if (m.t === "flush") { flush().then(status).then(reply); return true; }
 });
 
-chrome.runtime.onInstalled.addListener(() => { userHash(); });
+chrome.runtime.onInstalled.addListener(() => { userHash(); refreshPolicy(); });
+chrome.runtime.onStartup.addListener(refreshPolicy);

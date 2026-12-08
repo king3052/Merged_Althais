@@ -6,3 +6,4 @@ p{margin:0 0 8px}.muted{color:#5b6478}.small{font-size:12px}ul{margin:0;padding-
 .switch{display:flex;align-items:center;gap:10px;font-weight:600;cursor:pointer}.switch input{display:none}
 .track{width:40px;height:22px;border-radius:11px;background:#cfd3db;position:relative;transition:.2s}.knob{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}
 .switch input:checked+.track{background:#c62828}.switch input:checked+.track .knob{left:21px}.switch input:disabled+.track{opacity:.4}
+.pairrow{display:flex;gap:6px}.pairrow input{flex:1;font:inherit;padding:6px 8px;border:1px solid #d7d3ca;border-radius:8px;text-transform:uppercase}.err{color:#b42318}

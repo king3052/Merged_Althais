@@ -23,6 +23,12 @@
     <h3>Records only on</h3>
     <ul id="sites"></ul>
     <p class="muted small">Never recorded: what you type, field contents, patient names or numbers, page titles, full addresses, screenshots, copied text.</p>
+    <div id="pairbox" hidden>
+      <h3>Pair with Althais</h3>
+      <p class="muted small">Your clinic's admin gives you a one-time code.</p>
+      <div class="pairrow"><input id="code" placeholder="e.g. 4F2A-91C0-7B3E" autocomplete="off" spellcheck="false"><button id="pair">Pair</button></div>
+      <p class="small err" id="perr"></p>
+    </div>
     <p class="muted small" id="counts"></p>
   </section>
   <script src="popup.js"></script>
