@@ -1,0 +1,35 @@
+# Every pull request and every push to main runs the whole test suite, including the Workflow Observer's PHI-leak tests
+# (tests/test_observer.py: the real extension in Chromium against synthetic pages full of fake patients).
+# To block merging on a red run: GitHub → Settings → Branches → add a rule for main → "Require status checks to pass"
+# → pick "tests". (Deploys still come from the Cloud Build trigger on main; this only checks.)
+name: tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install
+        run: |
+          pip install -r requirements.txt pytest playwright
+          python -m playwright install --with-deps chromium
+      - name: JavaScript syntax
+        run: for f in extension/*.js observer/src/*.js static/ops/*.js; do node --check "$f" || exit 1; done
+      - name: Workflow Observer (PHI-leak suite)
+        run: python -m pytest -q -p no:warnings tests/test_observer.py
+      - name: Everything else
+        run: python -m pytest -q -p no:warnings --ignore=tests/test_observer.py
