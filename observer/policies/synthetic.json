@@ -1,0 +1,13 @@
+{
+  "clinic_id": "synthetic-clinic",
+  "clinic_name": "Synthetic Urgent Care (test)",
+  "server": "http://althais.test",
+  "domains": [
+    {"host": "ehr.test", "app": "ehr"},
+    {"host": "clearinghouse.test", "app": "clearinghouse"},
+    {"host": "payer.test", "app": "payer_portal"}
+  ],
+  "route_words": [],
+  "screens": [],
+  "labels": []
+}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Althais Workflow Observer</title><link rel="stylesheet" href="popup.css"></head>
+<body>
+  <header><b>Althais</b> Workflow Observer <span id="clinic"></span></header>
+
+  <section id="consent" hidden>
+    <h2>Before you turn this on</h2>
+    <p>Your clinic is measuring where billing time goes, so Althais can take over the repetitive parts.</p>
+    <p><b>What it records</b>, only on your clinic's billing sites and only while recording is on: which screen you're on, and which
+      button, link or field you use, with the time.</p>
+    <p><b>What it never records:</b> what you type, what's in any field, patient names or numbers, page titles, full web
+      addresses, screenshots, or anything you copy.</p>
+    <p>You can turn it off at any time. Your clinic can stop it and delete everything recorded.</p>
+    <label class="agree"><input type="checkbox" id="agree"> I've read this and agree</label>
+    <button id="ok" disabled>Continue</button>
+  </section>
+
+  <section id="main" hidden>
+    <label class="switch"><input type="checkbox" id="rec"><span class="track"><span class="knob"></span></span>
+      <span id="reclabel">Recording is off</span></label>
+    <p id="why" class="muted"></p>
+    <h3>Records only on</h3>
+    <ul id="sites"></ul>
+    <p class="muted small">Never recorded: what you type, field contents, patient names or numbers, page titles, full addresses, screenshots, copied text.</p>
+    <div id="pairbox" hidden>
+      <h3>Pair with Althais</h3>
+      <p class="muted small">Your clinic's admin gives you a one-time code.</p>
+      <div class="pairrow"><input id="code" placeholder="e.g. 4F2A-91C0-7B3E" autocomplete="off" spellcheck="false"><button id="pair">Pair</button></div>
+      <p class="small err" id="perr"></p>
+    </div>
+    <p class="muted small" id="counts"></p>
+  </section>
+  <script src="popup.js"></script>
+</body>
+</html>
