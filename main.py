@@ -142,6 +142,8 @@ dental_pages._templates = templates
 app.include_router(dental_pages.router)
 import lost_money   # Lost Money Report: 835/837/CSV files in, dollars the clinic is owed out (lost_money.py)
 app.include_router(lost_money.router)
+import assessment   # Clinic Revenue Assessment: verified dollars + estimated staff time, shareable (assessment.py)
+app.include_router(assessment.router)
 import recovery   # Fix it: corrected claims, appeal letters, tracking each Lost Money item until it's paid (recovery.py)
 app.include_router(recovery.router)
 import payment_sources   # a clinic connects its own Claim.MD account; Althais pulls its payment files (payment_sources.py)
