@@ -87,7 +87,7 @@ async function tabState(url) {
   const st = await status();
   const host = hostOf(url);
   const site = (p.domains || []).find((d) => d.host === host);
-  return { t: "state", recording: st.recording, allowed: !!site, policy: { route_words: p.route_words, screens: p.screens, labels: p.labels } };
+  return { t: "state", recording: st.recording, allowed: !!site, policy: { route_words: p.route_words, screens: p.screens, labels: p.labels, screen_frame: p.screen_frame || "top" } };
 }
 
 // Tabs this worker has heard from, so a switch change reaches them and their badge.

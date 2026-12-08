@@ -29,6 +29,8 @@ Endpoints (clinic admins configure; billers and admins see the map and opportuni
     GET  /api/observe/map                   the screen map and the repeated workflows, with hours, re-keying, dollars
     POST /api/observe/workflows/{key}/validate   {"verdict": "yes"|"no", "note"}: does this match how you work?
     POST /api/observe/workflows/{key}/handoff    admin: hand the workflow to a teammate (Denials, Follow-up…)
+    POST /api/observe/leak-check            admin, test-mode clinics only: {"terms": [...]} a test system's fake identifiers,
+                                            searched for in every stored step (counts only; the terms aren't kept)
     POST /api/observe/demo                  admin, test-mode clinics only: a made-up recording to see the dashboard
 """
 from __future__ import annotations
@@ -258,7 +260,7 @@ def save_settings(db: Session, org: str, body: dict, who: str, server: str) -> d
     from observer import build as ob
     cur = settings(db, org)
     doc = dict(cur)
-    for k in ("clinic_name", "domains", "route_words", "screens", "labels", "window_start", "window_end", "enabled", "retention_days", "hourly_cost"):
+    for k in ("clinic_name", "domains", "route_words", "screens", "labels", "window_start", "window_end", "enabled", "retention_days", "hourly_cost", "screen_frame"):
         if k in body:
             doc[k] = body[k]
     doc["retention_days"] = int(min(max(int(doc.get("retention_days") or RETENTION_DEFAULT), RETENTION_RANGE[0]), RETENTION_RANGE[1]))
@@ -266,7 +268,7 @@ def save_settings(db: Session, org: str, body: dict, who: str, server: str) -> d
     doc["enabled"] = bool(doc.get("enabled"))
     if doc["domains"]:
         p = ob.check(dict(doc, server=server), dev=al.is_sandbox(org))       # the same rules as a build: one bad site, no save
-        doc.update({k: p[k] for k in ("domains", "route_words", "screens", "labels", "clinic_name")})
+        doc.update({k: p[k] for k in ("domains", "route_words", "screens", "labels", "clinic_name", "screen_frame")})
     row = db.get(ObsSettings, org)
     if row is None:
         row = ObsSettings(org_key=org)
@@ -491,7 +493,12 @@ def overview(db: Session, org: str) -> dict:
             now = om.hours_since(ev, w, int(h.at.replace(tzinfo=dt.timezone.utc).timestamp() * 1000))
             w["handoff"] = {"teammate": h.teammate, "at": h.at.isoformat() + "Z", "by": h.by, "baselineHours": base.get("hoursPerWeek"),
                             "since": now}
-    return {"settings": doc, "allowed": recording_allowed(doc), "steps": len(ev), "sessions": len(sess),
+    scr = [e for e in ev if e["type"] == "screen"]
+    act = [e for e in ev if e["type"] == "click"]
+    coverage = {"screensNamed": round(sum(1 for e in scr if " | " in e["screen_sig"]) / len(scr), 2) if scr else None,
+                "clicksLabelled": round(sum(1 for e in act if e["element"]["label"]) / len(act), 2) if act else None,
+                "unnamedScreens": [k for k, _ in om.Counter(e["screen_sig"] for e in scr if " | " not in e["screen_sig"]).most_common(8)]}
+    return {"settings": doc, "allowed": recording_allowed(doc), "steps": len(ev), "sessions": len(sess), "coverage": coverage,
             "people": len({e["user_hash"] for e in ev}), "map": om.screen_map(sess) if sess else {"nodes": [], "edges": []}, "workflows": flows,
             "testMode": al.is_sandbox(org)}
 
@@ -529,6 +536,24 @@ def handoff(db: Session, org: str, key: str, teammate: str, who: str) -> dict:
     db.commit()
     open_n = db.scalar(select(func.count()).select_from(al.AgentProposal).where(al.AgentProposal.org_key == org, al.AgentProposal.status == "open")) or 0
     return {"ok": True, "teammate": teammate, "baselineHours": w["hoursPerWeek"], "openProposals": open_n, "where": "/agent-review"}
+
+
+def leak_check(db: Session, org: str, terms: List[str]) -> dict:
+    """Test-mode clinics: search every stored step for identifiers from a test system (a sandbox's made-up patients).
+    The terms are only compared, never stored or logged; the answer is counts per term."""
+    terms = [re.sub(r"\s+", " ", str(t)).strip() for t in terms if str(t).strip()][:500]
+    rows = db.scalars(select(ObsEvent).where(ObsEvent.org_key == org)).all()
+    blob = "\n".join(" ".join([r.screen_sig, r.label, r.field_type, r.pos, r.role, r.app, r.user_hash, r.session_id]) for r in rows).lower()
+    hits = {}
+    for t in terms:
+        w = t.lower()
+        pat = r"(?<![a-z0-9])" + re.escape(w) + r"(?![a-z0-9])" if len(w) <= 4 else re.escape(w)
+        n = len(re.findall(pat, blob))
+        if n:
+            hits[t] = n
+    al.audit(db, org, "admin", "observe_leak_check", detail=f"{len(terms)} terms, {len(rows)} steps, {len(hits)} found")
+    db.commit()
+    return {"steps": len(rows), "terms": len(terms), "found": hits}
 
 
 # ── the made-up recording for test-mode clinics ────────────────────────────────────────────────────────────────
@@ -851,6 +876,19 @@ async def api_handoff(key: str, request: Request, db=Depends(_db)):
         return handoff(db, org, key, str((await _json(request)).get("teammate") or ""), u.email)
     except ValueError as e:
         return JSONResponse({"error": str(e)}, status_code=400)
+
+
+@router.post("/api/observe/leak-check")
+async def api_leak_check(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db, "admin")
+    if bad:
+        return bad
+    if not al.is_sandbox(org):
+        return JSONResponse({"error": "Only in a test-mode clinic: never paste real patients' details here."}, status_code=403)
+    terms = (await _json(request)).get("terms")
+    if not isinstance(terms, list):
+        return JSONResponse({"error": 'Send {"terms": ["Jane Roe", "MRN004512", ...]}.'}, status_code=400)
+    return leak_check(db, org, terms)
 
 
 @router.post("/api/observe/demo")

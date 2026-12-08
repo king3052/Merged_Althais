@@ -29,9 +29,11 @@
   }
 
   // Only the top frame says which screen is open; a frame's clicks still carry the frame's own screen.
+  // An EHR built from frames (the screen people work in sits inside a shell page) needs screen_frame "any" in its policy.
   const TOP = window === window.top;
+  let anyFrame = false;
   function screen() {
-    if (!on || !TOP) return;
+    if (!on || !(TOP || anyFrame)) return;
     const s = sig();
     if (s !== lastSig) { lastSig = s; emit("screen", null); }
   }
@@ -40,6 +42,7 @@
     const was = on;
     on = !!(st && st.recording && st.allowed);
     v = S.vocab((st && st.policy) || {});
+    anyFrame = !!(st && st.policy && st.policy.screen_frame === "any");
     if (on && !was) { lastSig = ""; screen(); }
   }
 

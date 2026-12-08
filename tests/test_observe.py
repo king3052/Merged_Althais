@@ -209,3 +209,12 @@ def test_delete_everything_and_retention(app, clinic):
 def test_the_demo_is_test_mode_only(app):
     email, org = _admin()
     assert _client(app, email).post("/api/observe/demo").status_code == 403
+
+
+def test_leak_check_is_test_mode_only_and_counts_only(app, clinic):
+    c, email, org, doc = clinic
+    c.post("/api/observe/demo")
+    r = c.post("/api/observe/leak-check", json={"terms": ["Jane Roe", "W123456789", "denial worklist", "mrn"]}).json()
+    assert r["found"] == {"denial worklist": r["found"]["denial worklist"]} and r["steps"] > 1000   # a screen name, not an identifier
+    other_email, other = _admin()
+    assert _client(app, other_email).post("/api/observe/leak-check", json={"terms": ["x"]}).status_code == 403

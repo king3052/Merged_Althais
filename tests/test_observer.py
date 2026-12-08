@@ -36,6 +36,13 @@ def test_policy_only_accepts_single_https_hosts():
         ob.check(dict(ok, server="http://app.althais.com"))
 
 
+def test_frames_setting():
+    ok = dict(POLICY, server="https://app.althais.com", domains=[{"host": "ehr.example.com", "app": "ehr"}])
+    assert ob.check(ok)["screen_frame"] == "top" and ob.check(dict(ok, screen_frame="any"))["screen_frame"] == "any"
+    with pytest.raises(ob.PolicyError):
+        ob.check(dict(ok, screen_frame="all-tabs"))
+
+
 def test_policy_vocabulary_cannot_carry_identifiers():
     ok = dict(POLICY, server="https://app.althais.com", domains=[{"host": "ehr.example.com", "app": "ehr"}])
     assert ob.check(dict(ok, labels=["Post payment"]))["labels"] == ["post payment"]

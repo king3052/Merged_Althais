@@ -14,6 +14,7 @@ Policy (JSON):
     domains        [{"host": "ehr.example.com", "app": "ehr" | "clearinghouse" | "payer_portal" | "other"}]
     route_words, screens, labels               extra vocabulary for this clinic's systems (sanitize.js)
     window_start, window_end                   YYYY-MM-DD observation dates (optional)
+    screen_frame   "top" | "any"               which frames say which screen is open: "any" for EHRs built from frames
 
 --dev allows http and *.test / localhost hosts, for the synthetic test sites only.
 """
@@ -78,6 +79,9 @@ def check(policy: dict, dev: bool = False) -> dict:
     for k in ("window_start", "window_end"):
         if p.get(k) and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(p[k])):
             raise PolicyError(f"{k}: YYYY-MM-DD")
+    if p.get("screen_frame", "top") not in ("top", "any"):
+        raise PolicyError('screen_frame: "top" (default) or "any" (for EHRs built from frames)')
+    p["screen_frame"] = p.get("screen_frame", "top")
     p["domains"] = clean
     p["server"] = server.rstrip("/")
     p["clinic_name"] = str(p.get("clinic_name") or cid)[:60]

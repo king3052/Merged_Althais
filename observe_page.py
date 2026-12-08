@@ -142,6 +142,11 @@ async function load() {
   const hrs = m.workflows.reduce((a, w) => a + w.hoursPerWeek, 0);
   $("stats").innerHTML = [["Steps recorded (30 days)", m.steps.toLocaleString()], ["People", m.people], ["Repeated workflows", m.workflows.length], ["Hours a week in them", hrs.toFixed(1)]]
     .map(([k, v]) => '<div class="stat"><div class="k">' + k + '</div><div class="v">' + v + "</div></div>").join("");
+  const cv = m.coverage || {};
+  if (cv.screensNamed != null && (cv.screensNamed < 0.6 || (cv.clicksLabelled != null && cv.clicksLabelled < 0.5)))
+    $("stats").insertAdjacentHTML("afterend", '<div class="flag" style="margin-top:12px">Only ' + Math.round(cv.screensNamed * 100) + "% of screens and " + Math.round((cv.clicksLabelled || 0) * 100) +
+      "% of clicks could be named. " + (ADMIN ? "Add your system's screen names and button labels under Set-up → Your systems' own words, then download the extension again." : "Ask your admin to add your system's own words.") +
+      (cv.unnamedScreens.length ? '<div class="note" style="margin-top:4px">Unnamed: ' + cv.unnamedScreens.slice(0, 5).map(esc).join(" · ") + "</div>" : "") + "</div>");
   $("flows").innerHTML = "<h2>Repeated work, most hours first</h2>" + (m.workflows.length ? m.workflows.map(flowCard).join("") :
     '<div class="card empty">No repeated workflows yet: they show up once the same path has been followed at least 3 times.' +
     (ADMIN && st.testMode ? '<div class="acts" style="justify-content:center"><button class="pri" onclick="demo(this)">Load a made-up recording</button></div>' : "") + "</div>");
@@ -174,23 +179,40 @@ function admin(st) {
     "<table><tr><th>Host</th><th>System</th></tr>" + sites + '<tr><td><input id="nh" placeholder="ehr.example.com" style="width:100%"></td><td><select id="na">' + Object.keys(APPS).map((a) => '<option value="' + a + '">' + APPS[a] + "</option>").join("") + "</select></td></tr></table>" +
     '<div class="acts"><label><input type="checkbox" id="en"' + (s.enabled ? " checked" : "") + '> Recording allowed</label> From <input type="date" id="ws" value="' + esc(s.window_start || "") + '"> to <input type="date" id="we" value="' + esc(s.window_end || "") + '"></div>' +
     '<div class="acts">Keep steps <input type="number" id="rd" min="7" max="90" value="' + s.retention_days + '" style="width:64px"> days · Staff cost $<input type="number" id="hc" value="' + s.hourly_cost + '" style="width:70px">/hour</div>' +
+    '<details style="margin-top:10px"><summary>Your systems\' own words</summary><p class="note">Screen names, button labels and URL path words your EHR uses, one per line. Only listed words are ever kept; anything else is dropped in the browser. No patient names or numbers.</p>' +
+    '<div class="grid2"><label class="note">Screen names<textarea id="wsc" rows="4" style="width:100%">' + esc((s.screens || []).join("\n")) + '</textarea></label>' +
+    '<label class="note">Button and field labels<textarea id="wlb" rows="4" style="width:100%">' + esc((s.labels || []).join("\n")) + '</textarea></label></div>' +
+    '<label class="note">URL path words<textarea id="wrt" rows="2" style="width:100%">' + esc((s.route_words || []).join("\n")) + '</textarea></label>' +
+    '<label class="note"><input type="checkbox" id="sf"' + (s.screen_frame === "any" ? " checked" : "") + '> This system is built from frames (the screen people work in sits inside another page)</label>' +
+    '<p class="note">After changing these, download the extension again: each browser needs the new build.</p></details>' +
     '<div class="acts"><button class="pri" onclick="saveS(this)">Save</button><a href="/api/observe/extension.zip">Download this clinic\'s extension</a><span class="msg" id="smsg"></span></div></div>' +
     '<div class="card"><b>People who agreed to be observed</b><p class="note">Record the date they signed your written consent. Each person pairs their own browser with a one-time code.</p><table><tr><th>Name</th><th>Signed</th><th></th><th></th></tr>' + staff + "</table>" +
     '<div class="acts"><input id="pn" placeholder="Name"> <input type="date" id="pd"> <button onclick="addP(this)">Add</button></div>' +
     (devs ? '<p class="note" style="margin-top:14px">Paired browsers</p><table>' + devs + "</table>" : "") +
+    (st.testMode ? '<div style="margin-top:16px"><b>Leak check</b> <span class="note">test mode only</span><p class="note">Paste a test system\'s made-up patient names, MRNs, member IDs and dates, one per line. Every stored step is searched for them; nothing you paste is kept.</p>' +
+      '<textarea id="lk" rows="4" style="width:100%"></textarea><div class="acts"><button onclick="leak(this)">Search stored steps</button><span class="msg" id="lkm"></span></div></div>' : "") +
     '<div class="acts" style="margin-top:16px"><button class="danger" onclick="wipe()">Delete every recorded step</button><span class="note">' + st.steps + " steps stored · older than " + s.retention_days + " days are deleted daily</span></div></div></div>";
 }
+const words = (id) => $(id).value.split(/\n|,/).map((w) => w.trim().toLowerCase()).filter(Boolean);
 async function saveS(b) {
   const doms = [...document.querySelectorAll("[data-host]")].map((el) => ({ host: el.value.trim(), app: document.querySelector('[data-app="' + el.dataset.host + '"]').value })).filter((d) => d.host);
   if ($("nh").value.trim()) doms.push({ host: $("nh").value.trim(), app: $("na").value });
   b.disabled = true;
   try { await api("/api/observe/settings", { method: "PUT", body: JSON.stringify({ domains: doms, enabled: $("en").checked, window_start: $("ws").value, window_end: $("we").value,
-      retention_days: +$("rd").value, hourly_cost: +$("hc").value }) }); $("smsg").textContent = "Saved."; load(); } catch (x) { $("smsg").textContent = x.message; } b.disabled = false;
+      retention_days: +$("rd").value, hourly_cost: +$("hc").value, screen_frame: $("sf").checked ? "any" : "top",
+      screens: words("wsc"), labels: words("wlb"), route_words: words("wrt") }) }); $("smsg").textContent = "Saved."; load(); } catch (x) { $("smsg").textContent = x.message; } b.disabled = false;
 }
 async function addP(b) { b.disabled = true; try { await api("/api/observe/staff", { method: "POST", body: JSON.stringify({ name: $("pn").value, consentDate: $("pd").value }) }); load(); } catch (x) { alert(x.message); } b.disabled = false; }
 async function code(id, b) { try { const r = await api("/api/observe/staff/" + id + "/pair", { method: "POST" }); $("c-" + id).innerHTML = '<span class="code">' + esc(r.code) + '</span> <span class="note">works once, for ' + r.expiresInHours + " hours</span>"; } catch (x) { alert(x.message); } }
 async function revoke(id) { if (!confirm("Withdraw this person: their browsers stop recording and every step they recorded is deleted. Continue?")) return; await api("/api/observe/staff/" + id, { method: "DELETE" }); load(); }
 async function revDev(id) { await api("/api/observe/devices/" + id, { method: "DELETE" }); load(); }
+async function leak(b) {
+  b.disabled = true;
+  try { const r = await api("/api/observe/leak-check", { method: "POST", body: JSON.stringify({ terms: $("lk").value.split("\n") }) });
+    const f = Object.keys(r.found);
+    $("lkm").innerHTML = f.length ? '<b style="color:#b42318">Found ' + f.length + " of " + r.terms + " in " + r.steps + " steps: " + f.map(esc).join(", ") + "</b>" : '<span class="done">None of ' + r.terms + " found in " + r.steps + " stored steps.</span>";
+  } catch (x) { $("lkm").textContent = x.message; } b.disabled = false;
+}
 async function wipe() { if (prompt('This deletes every recorded step for your clinic. Type DELETE to confirm.') !== "DELETE") return; await api("/api/observe/data", { method: "DELETE", body: JSON.stringify({ confirm: "DELETE" }) }); load(); }
 load().catch((x) => { $("flows").innerHTML = '<div class="card empty">' + esc(x.message) + "</div>"; });
 </script></body></html>"""
