@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "properties": {
+    "server": { "type": "string", "description": "Althais server, e.g. https://app.althais.com" },
+    "domains": { "type": "array", "items": { "type": "string" }, "description": "Narrow the sites this build records on (hosts). Cannot add sites." },
+    "window_start": { "type": "string", "description": "First day of observation, YYYY-MM-DD" },
+    "window_end": { "type": "string", "description": "Last day of observation, YYYY-MM-DD" },
+    "recording_disabled": { "type": "boolean", "description": "Stop all recording on this browser" }
+  }
+}
