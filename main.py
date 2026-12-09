@@ -115,6 +115,8 @@ from opsintel import team_api   # the operations team: Command Center, onboardin
 app.include_router(team_api.router)
 import teammates   # the AI teammates: roster, "Needs a yes", morning brief (teammates.py)
 app.include_router(teammates.router)
+import observe   # workflow observation: the Observer extension's ingest, maps, opportunities, handoff (observe.py)
+app.include_router(observe.router)
 import precheck       # check a batch of claims before it's sent (/precheck)
 app.include_router(precheck.router)
 import demo_tour      # the 60-second demo (/tour) and the shareable sample report (/sample-report)
@@ -145,6 +147,8 @@ dental_pages._templates = templates
 app.include_router(dental_pages.router)
 import lost_money   # Lost Money Report: 835/837/CSV files in, dollars the clinic is owed out (lost_money.py)
 app.include_router(lost_money.router)
+import assessment   # Clinic Revenue Assessment: verified dollars + estimated staff time, shareable (assessment.py)
+app.include_router(assessment.router)
 import recovery   # Fix it: corrected claims, appeal letters, tracking each Lost Money item until it's paid (recovery.py)
 app.include_router(recovery.router)
 import payment_sources   # a clinic connects its own Claim.MD account; Althais pulls its payment files (payment_sources.py)
@@ -273,7 +277,7 @@ async def _billing_jobs():
         return
 
     async def loop():
-        last_daily, polls, last_batch, last_sweep, last_brief = None, 0, None, None, None
+        last_daily, polls, last_batch, last_sweep, last_brief, last_purge = None, 0, None, None, None, None
         while True:
             try:
                 today = billing_activation._today()
@@ -304,6 +308,10 @@ async def _billing_jobs():
                     last_sweep = now.date()
                     import agent_loop
                     await asyncio.to_thread(agent_loop.sweep_all)
+                if now.hour == 9 and last_purge != now.date():    # observed steps past each clinic's retention (observe.py)
+                    last_purge = now.date()
+                    import observe
+                    await asyncio.to_thread(observe.purge_all)
                 if now.hour == 13 and last_brief != now.date():   # the teammates' morning brief, 7-8 AM Central (teammates.py)
                     last_brief = now.date()
                     import teammates

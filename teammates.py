@@ -268,8 +268,8 @@ def send_all(now: Optional[dt.datetime] = None) -> int:
     from opsintel import models as m
     now = now or dt.datetime.utcnow()
     from auth import SessionLocal
-    with SessionLocal() as db:
-        orgs = sorted(set(db.scalars(select(m.OpsConnector.org_key))) | set(db.scalars(select(al.AgentProposal.org_key))))
+    import observe                     # the ops and agent tables are under row-level security: they can't list clinics
+    orgs = observe.all_orgs()
     n = 0
     for org in orgs:
         try:
