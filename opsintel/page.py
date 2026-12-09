@@ -8,6 +8,9 @@ hasn't been approved and run is "Proposed", never "Active" or "Executing"; an es
 
 PAGE = r"""<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Althais · Operational Intelligence</title><link rel=icon href="/static/favicon/favicon.ico">
+<link rel=manifest href="/manifest.webmanifest"><meta name=theme-color content="#1b1b1a"><meta name=mobile-web-app-capable content=yes>
+<meta name=apple-mobile-web-app-capable content=yes><meta name=apple-mobile-web-app-status-bar-style content=default><meta name=apple-mobile-web-app-title content=Althais>
+<link rel=apple-touch-icon href="/static/favicon/apple-touch-icon.png">
 <link rel=preconnect href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel=stylesheet>
 <script>try{var t=localStorage.getItem('althais-ops-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <style>
@@ -453,8 +456,46 @@ svg.focus .pf-mn:not(.on){opacity:.28}svg.focus .pf-me:not(.on){opacity:.08}svg.
 .tm-rail i{font-style:normal;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--gray-bg);font-size:11.5px}.tm-rail .on a{border-color:var(--ink);color:var(--ink)}.tm-rail .on i{background:var(--ink);color:var(--bg)}.tm-rail .done i{background:var(--green-bg);color:var(--green)}
 .tm-step{padding:18px 22px}.tm-step h2{font-size:18px;font-weight:500;margin:4px 0 14px}.tm-f{display:flex;flex-direction:column;gap:5px;margin-bottom:14px;font-size:13.5px}.tm-f>span{color:var(--ink2)}
 .tm-cs{display:flex;flex-wrap:wrap;gap:6px 16px}.tm-c{font-size:13.5px;display:inline-flex;gap:6px;align-items:center;margin:2px 0}
-@media (max-width:1100px){.tm-g2,.tm-g3,.tm-brief,.tm-graph{grid-template-columns:1fr}.tm-insp{border-left:0;border-top:1px solid var(--line2)}.tm-tr,.tm-tr.tm-opp{grid-template-columns:1fr 1fr}}
-</style><script src="/static/ops/graph.js" defer></script><script src="/static/ops/intelligence.js" defer></script><script src="/static/ops/chat.js" defer></script><script src="/static/ops/workforce.js" defer></script><script src="/static/ops/platform.js" defer></script><script src="/static/ops/observe.js" defer></script><script src="/static/ops/team.js" defer></script></head><body>
+@media (max-width:1100px){.tm-g2,.tm-g3,.tm-brief,.tm-graph{grid-template-columns:minmax(0,1fr)}.tm-insp{border-left:0;border-top:1px solid var(--line2)}.tm-tr,.tm-tr.tm-opp{grid-template-columns:1fr 1fr}}
+
+/* ── installable app + phone layout (pwa.js) ── */
+.mtop,.mtabs,.mshade{display:none}
+.pwa-ib{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 6px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
+.app.collapsed .pwa-ib span{display:none}
+.pwa-sheet{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.35);display:grid;place-items:end center}
+.pwa-card{background:var(--panel);color:var(--ink);width:min(440px,100%);border-radius:16px 16px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom))}
+.pwa-card ol{padding-left:20px;line-height:1.9}.pwa-card .btn{width:100%;min-height:44px}
+.pwa-switch{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}.pwa-switch input{width:20px;height:20px}
+@media (max-width:980px){
+ .app{flex-direction:column;height:100dvh}
+ .mtop{display:flex;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top)) 10px 6px;border-bottom:1px solid var(--line);background:var(--bg);flex:none}
+ .mtop .logo{flex:1}.mtop .icon-btn,.mtop button{min-width:44px;min-height:44px}
+ .side{display:flex;position:fixed;z-index:60;top:0;bottom:0;left:0;width:min(300px,86vw);background:var(--bg);transform:translateX(-105%);transition:transform .2s;overflow:auto;padding-top:calc(18px + env(safe-area-inset-top))}
+ .app.drawer .side{transform:none;box-shadow:0 0 40px rgba(0,0,0,.25)}
+ .app.drawer .mshade{display:block;position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.3)}
+ .side #collapse{display:none}.nav a{min-height:44px}
+ .main{flex:1;margin:0;border:0;border-radius:0;box-shadow:none;padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+ .mtabs{display:flex;position:fixed;z-index:50;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+ .mtabs a,.mtabs button{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;color:var(--muted);font:inherit;font-size:11px;text-decoration:none;border:0;background:none}
+ .mtabs a.on{color:var(--ink)}.mtabs .badge{position:absolute;top:6px;left:calc(50% + 6px);font-style:normal;background:var(--orange);color:#fff;border-radius:9px;padding:0 5px;font-size:10px;line-height:16px}
+ .view{padding:20px 14px 40px}.head{flex-direction:column;align-items:flex-start;gap:10px}
+ .btn,.btn.sm{min-height:44px;height:auto;white-space:normal;max-width:100%}.oa-ff .btn.sm{min-width:44px;justify-content:center}.tm-btns{flex-wrap:wrap}.tm-btns .btn{flex:1}.tm-btns input{flex:1 1 100%!important}
+ .view input:not([type=checkbox]):not([type=radio]),.view select,.view textarea{min-height:44px}
+ .view input[type=checkbox],.view input[type=radio]{width:22px;height:22px;margin:11px}
+ .pf-ph a,.view a.small,.tm-row a,.mtop .logo{display:inline-flex;align-items:center;min-height:44px;min-width:44px;justify-content:center}.mtop .logo{justify-content:flex-start}
+ .tm-row,.item{min-height:44px}
+}
+@media (max-width:640px){
+ .tbl thead{display:none}.tbl,.tbl tbody,.tbl tr,.tbl td{display:block;width:100%}
+ .tbl tr{border:1px solid var(--line);border-radius:10px;margin:0 0 10px;padding:6px 4px;background:var(--panel)}
+ .tbl td{border:0!important;padding:4px 10px!important;text-align:left!important;overflow-wrap:anywhere}
+ .tbl td:empty{display:none}.tbl input[type=number]{width:100%!important}
+ .pf-nums{grid-template-columns:1fr 1fr!important}.pf-stop{flex-direction:column;align-items:stretch;gap:10px}
+ .row{flex-wrap:wrap}.row input,.row select{flex:1 1 100%;min-height:44px;width:100%!important}
+ .oa-ff{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.oa-ff .btn.sm{flex:none;min-width:44px}
+ #oa-feed{max-height:none}
+}
+</style><script src="/static/ops/graph.js" defer></script><script src="/static/ops/intelligence.js" defer></script><script src="/static/ops/chat.js" defer></script><script src="/static/ops/workforce.js" defer></script><script src="/static/ops/platform.js" defer></script><script src="/static/ops/observe.js" defer></script><script src="/static/ops/team.js" defer></script><script src="/static/ops/pwa.js" defer></script></head><body>
 <div class=app id=app>
 <aside class=side>
   <div class=brand><a class=logo href="#command" aria-label="Althais"><i aria-hidden=true></i><span>ALTHAIS</span></a><button class=icon-btn id=collapse title="Collapse sidebar" aria-label="Collapse sidebar">
@@ -540,7 +581,7 @@ async function althais(b){b.disabled=true;try{const r=await post('/api/ops/conne
 function header(title,lead,btn){return `<div class=head><div><h1>${title}</h1><p class=lead>${lead}</p></div>${btn||''}</div>`}
 async function vIntelligence(){return header('Intelligence','How Althais understands, engineers, executes and keeps improving this organization&#39;s operations: its intelligence architecture, knowledge graph, business process, where value is lost, and which agents and models act where.','')+'<div class=iw id=intel></div>'}
 async function vAsk(){return '<div class=cb id=chat></div>'}
-const VIEWS={command:()=>OpsTeam.home(),agent:a=>OpsTeam.agent(a),employees:a=>OpsTeam.employees(a),approvals:()=>OpsTeam.approvals(),onboarding:a=>OpsTeam.onboarding(a),
+const VIEWS={command:()=>OpsTeam.home(),agent:a=>OpsTeam.agent(a),employees:a=>OpsTeam.employees(a),approvals:a=>OpsTeam.approvals(a),onboarding:a=>OpsTeam.onboarding(a),
  organization:()=>OpsTeam.organization(),opportunity:a=>OpsTeam.opportunity(a),advanced:()=>OpsTeam.advanced(),console:()=>PF.command(),
  discovery:a=>PF.discovery(a),ask:vAsk,engineering:a=>PF.engineering(a),models:a=>PF.models(a),workforce:()=>OpsWF.agents(),
  intelligence:vIntelligence,workflows:()=>PF.workflows(),impact:()=>PF.impact(),integrations:()=>PF.integrations(),observation:()=>OpsObserve.page(),governance:()=>PF.governance()};

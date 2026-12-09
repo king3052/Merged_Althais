@@ -560,6 +560,7 @@ class OpsSensorToken(Base):
     sensor_version: Mapped[str] = mapped_column(String(64), default="")
     hostname: Mapped[str] = mapped_column(String(255), default="")
     revoked_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+    offline_notified_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)   # push sent for this outage
 
 
 class OpsSensorItem(Base):
@@ -613,6 +614,23 @@ class OpsSensorRollup(Base):
     written_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
 
 
+class OpsPushSubscription(Base):
+    """One browser or installed app that opted in to Web Push (pwa.py), for one person in one org. Notifications sent
+    to it carry no clinic or patient details: a fixed sentence and a link into the app."""
+    __tablename__ = "ops_push_subscriptions"
+    __table_args__ = (UniqueConstraint("endpoint", name="uq_ops_push_endpoint"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True)
+    endpoint: Mapped[str] = mapped_column(String(1000))
+    p256dh: Mapped[str] = mapped_column(String(255))
+    auth: Mapped[str] = mapped_column(String(64))
+    user_agent: Mapped[str] = mapped_column(String(160), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    last_sent_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+    failures: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class OpsSchemaMigration(Base):
     __tablename__ = "ops_schema_migrations"
     version: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -625,7 +643,7 @@ TENANT_TABLES = ("ops_connectors", "ops_sync_runs", "ops_entities", "ops_events"
                  "ops_actions", "ops_jobs", "ops_models", "ops_training_runs",
                  "ops_obs_policies", "ops_obs_invites", "ops_obs_enrollments", "ops_obs_events",
                  "ops_org_profiles", "ops_agent_runs", "ops_investigations", "ops_questions", "ops_knowledge", "ops_employees",
-                 "ops_sensor_items", "ops_sensor_rollups")
+                 "ops_sensor_items", "ops_sensor_rollups", "ops_push_subscriptions")
 
 
 def enable_rls(conn) -> bool:

@@ -205,9 +205,13 @@ async def _batch(request: Request, db: Session, kind: str):
     if bad:
         return _refuse(db, t, bad)
     created = updated = 0
+    from opsintel import pwa
     for x in items:
-        _, new = _upsert(db, t, kind, x)
+        row, new = _upsert(db, t, kind, x)
         created, updated = created + new, updated + (not new)
+        if kind == "action" and new and row.status in PENDING and pwa.wants_push(row.risk):
+            db.flush()
+            pwa.queue(db, t.org_key, "approval", f"s{row.id}")          # sent after commit; no details in it
     pending = 0
     if kind == "action":
         db.flush()

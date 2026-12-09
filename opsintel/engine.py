@@ -414,6 +414,10 @@ def h_deploy(db: Session, org: str, p: dict) -> None:
               case=case, agent_id=agent.id, action_id=row.id, detail=f"{a.label}: {len(steps)} step{'s' if len(steps) != 1 else ''}. {reason}")
         if status == "planned":
             jobs.enqueue(db, org, "execute", {"action": row.id}, key=f"execute:{row.id}")
+        elif status == "awaiting_approval":
+            from opsintel import pwa
+            if pwa.wants_push(a.risk):
+                pwa.queue(db, org, "approval", f"a{row.id}")               # push after commit; no details in it
     _settle(db, case)
 
 

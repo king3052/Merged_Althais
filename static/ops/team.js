@@ -255,17 +255,22 @@
   function kitem(k) { return '<div class=tm-kn><div>' + basis(k.basis) + ' <span class="tag">' + e(k.type) + '</span>' + (k.scope ? ' <span class="small muted">' + e(k.scope) + '</span>' : '') + (k.version > 1 ? ' <a class="small" href="javascript:void 0" onclick="OpsTeam.history(\'' + e(k.key) + '\',this)">v' + k.version + '</a>' : '') + '</div><div>' + e(k.text) + '</div><div class="small muted">Source: ' + e(k.sources.map(function (s) { return s.label; }).join('; ')) + ' · ' + ago(k.at) + ' ago</div></div>'; }
 
   // ══ Approvals ═══════════════════════════════════════════════════════════════════════════════════════════════
-  async function approvals() {
+  async function approvals(arg) {
     var r = await j(Q('/api/ops/approvals'));
+    if (arg && /^[as]\d+$/.test(arg)) setTimeout(function () {             // opened from a notification: show that item
+      var el = $('ap-' + arg), v = $('view');
+      if (el) { el.classList.add('hl'); el.scrollIntoView({ block: 'center' }); }
+      else if (v) v.insertAdjacentHTML('afterbegin', '<div class="tm-qa hl small">That request isn\u2019t waiting any more: someone already decided it. Recent decisions are listed below.</div>');
+    }, 0);
     var acts = r.actions.length ? r.actions.map(function (a) {
-      return '<div class=tm-qa><div class=tm-emp-h><b>' + e(a.label) + '</b><span>' + (a.simulated ? '<span class=syn>SIMULATED</span> ' : '') + '<span class="pill ' + (a.external ? 'orange' : 'blue') + '">' + (a.external ? 'production change' : 'automation') + '</span></span></div>' +
+      return '<div class=tm-qa id="ap-a' + a.id + '"><div class=tm-emp-h><b>' + e(a.label) + '</b><span>' + (a.simulated ? '<span class=syn>SIMULATED</span> ' : '') + '<span class="pill ' + (a.external ? 'orange' : 'blue') + '">' + (a.external ? 'production change' : 'automation') + '</span></span></div>' +
         '<div class="small muted">' + e(a.employee) + ' · for “' + e(a.problem) + '” · risk ' + e(a.risk) + (a.dollars ? ' · touches ' + money(a.dollars) : '') + '</div><div class=small>' + e(a.reason) + '</div>' + list((a.summaries || []).slice(0, 6).map(e)) +
         (r.can_approve ? '<div class=tm-btns><button class="btn sm" onclick="OpsTeam.act(' + a.id + ',\'approve\',this)">Approve</button><button class="btn sm ghost" onclick="OpsTeam.act(' + a.id + ',\'decline\',this)">Decline</button><a class="btn sm ghost" href="#discovery/' + a.case + '">Evidence</a></div>' : '') + '</div>';
     }).join('') : none('No changes are waiting for approval.');
     var hires = r.hires.length ? r.hires.map(function (x) { return '<div class=tm-row><span><b>' + e(x.name) + '</b><span class="small muted"> · ' + plural(x.open_problems, 'open problem') + ' in ' + e(x.department) + '</span></span>' + (r.can_edit ? '<button class="btn sm" onclick="OpsTeam.hire(\'' + e(x.role) + '\',\'hire\',this)">Put to work</button>' : '') + '</div>'; }).join('') : none('No roles recommended.');
     var perms = r.permissions.length ? r.permissions.map(function (p) { return '<div class=tm-row><span>' + e(p.label) + '<span class="small muted"> · ' + e(p.reason) + '</span></span><a class="btn sm ghost" href="#governance">Review permissions</a></div>'; }).join('') : none('No actions blocked by permissions.');
     var sen = (r.sensor || []).length ? r.sensor.map(function (a) {
-      return '<div class=tm-qa><div class=tm-emp-h><b>' + e(a.title) + '</b><span>' + OA + ' <span class="pill ' + (a.risk === 'HIGH' || a.risk === 'high' ? 'red' : 'orange') + '">risk ' + e(a.risk || '—') + '</span></span></div>' +
+      return '<div class=tm-qa id="ap-s' + a.id + '"><div class=tm-emp-h><b>' + e(a.title) + '</b><span>' + OA + ' <span class="pill ' + (a.risk === 'HIGH' || a.risk === 'high' ? 'red' : 'orange') + '">risk ' + e(a.risk || '—') + '</span></span></div>' +
         '<div class="small muted">' + (a.issue_title ? 'for “' + e(a.issue_title) + '” · ' : '') + e(a.external_id) + '</div>' + (a.detail ? '<div class=small>' + e(a.detail) + '</div>' : '') +
         (r.can_approve ? '<div class=tm-btns><input id="oan' + a.id + '" placeholder="Note (optional)" style="flex:1;min-width:160px"><button class="btn sm" onclick="OpsTeam.sensor(' + a.id + ',\'approve\',this)">Approve</button><button class="btn sm ghost" onclick="OpsTeam.sensor(' + a.id + ',\'reject\',this)">Reject</button></div>' : '') + '</div>';
     }).join('') : none('No actions from Ops Agents are waiting.');

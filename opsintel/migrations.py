@@ -90,6 +90,14 @@ def _sensor_rollups(conn) -> None:
     m.enable_rls(conn)
 
 
+def _push(conn) -> None:
+    """Additive: the push subscriptions table, and one nullable column on ops_sensor_tokens."""
+    Base.metadata.create_all(conn, tables=[Base.metadata.tables["ops_push_subscriptions"]])
+    if "offline_notified_at" not in {c["name"] for c in inspect(conn).get_columns("ops_sensor_tokens")}:
+        conn.execute(text("ALTER TABLE ops_sensor_tokens ADD COLUMN offline_notified_at TIMESTAMP"))
+    m.enable_rls(conn)
+
+
 STEPS: List[Step] = [
     (1, "create ops tables", _create_tables),
     (2, "row-level security on ops tables", _rls),
@@ -102,6 +110,7 @@ STEPS: List[Step] = [
     (9, "knowledge belongs to a workspace", _knowledge_industry),
     (10, "Ops Agents sensor: tokens and ingested items", _sensor),
     (11, "Ops Agents sensor: hourly ingest rollup", _sensor_rollups),
+    (12, "installable app: Web Push subscriptions; sensor offline notice", _push),
 ]
 
 

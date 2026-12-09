@@ -44,6 +44,51 @@ Check that nothing is left:
 grep -rn "ops_console\|console.js\|OPS_CONSOLE" --include=*.py --include=*.js --include=*.md .
 ```
 
+## Installable app (PWA) and push notifications
+
+Althais can be installed from the browser as an app, on phones and on desktops. Installed, it opens `/ops` in its own window. Nothing here is temporary.
+
+- **Manifest and service worker:** `/manifest.webmanifest`, `/sw.js` and `/offline`, served by `opsintel/pwa.py`. Install needs HTTPS (or `localhost`).
+- **What the service worker caches:** only the app shell (scripts, icons, the manifest and the offline page). It never caches `/api` responses or the `/ops` page itself, which carries the signed-in user. Pages are fetched network-first. With no network, the offline screen shows: "You're offline — reconnect to see live operations."
+- **Sign-out:** signing out (or reaching `/login`) empties the service worker's caches.
+- **Idle sign-out:** this is the clinic's existing idle timeout (`session-guard.js`, 15 minutes by default, set per clinic under its security policy). It now covers `/ops` too.
+
+### Push notifications
+
+| Variable | Meaning |
+|---|---|
+| `VAPID_PUBLIC_KEY` | Public key, base64url, uncompressed P-256 point (65 bytes). |
+| `VAPID_PRIVATE_KEY` | Private key, base64url, raw 32 bytes. Keep it secret: put it in the secret manager, never in the repo. |
+| `VAPID_SUBJECT` | Contact for the push services, e.g. `mailto:ops@your-domain`. |
+| `SENSOR_WATCH_DISABLED` | `1` turns off the background check that notifies when an Ops Agents sensor goes offline (the tests set this). |
+
+Without both keys, push is off: **App & notifications** says so, and `/api/ops/push/*` answers 503.
+
+Generate a key pair once per environment. If you change the keys, every device must turn notifications on again.
+
+```bash
+./venv/bin/python -c "from cryptography.hazmat.primitives.asymmetric import ec; from cryptography.hazmat.primitives import serialization as s; import base64; k=ec.generate_private_key(ec.SECP256R1()); b=lambda x: base64.urlsafe_b64encode(x).rstrip(b'=').decode(); print('VAPID_PUBLIC_KEY='+b(k.public_key().public_bytes(s.Encoding.X962,s.PublicFormat.UncompressedPoint))); print('VAPID_PRIVATE_KEY='+b(k.private_numbers().private_value.to_bytes(32,'big')))"
+```
+
+**When a notification is sent:**
+
+- A new HIGH- or MEDIUM-risk action waits for approval. This covers both Althais's own actions and actions from an Ops Agents sensor.
+- An Ops Agents sensor misses heartbeats for 2 minutes. It notifies once per outage.
+
+**Who receives it:** every subscribed device in that organisation.
+
+**What it contains:** only a fixed sentence ("New action needs approval" / "An Ops Agents sensor went offline") and a link such as `/ops#approvals/s42`. It never includes clinic, patient or action details. Opening the link requires being signed in.
+
+**When it is sent:** only after the database commit. If the transaction rolls back, nothing is sent.
+
+**Subscriptions:**
+
+- Stored in `ops_push_subscriptions` (migration 12), per user and organisation, under row-level security on Postgres.
+- Push services that answer 404/410 have their subscription deleted.
+- Users turn notifications on and off under **Configuration → App & notifications**. That page also has **Send a test**.
+
+iPhone and iPad support Web Push only for apps installed to the Home Screen (iOS/iPadOS 16.4+). Native store apps are covered in [NATIVE_APPS.md](NATIVE_APPS.md).
+
 ## Ports (local)
 
 - Althais runs on `$PORT`: 8010 locally (`PORT=8010 ./venv/bin/uvicorn tmp.local_login:app --port $PORT`).

@@ -742,7 +742,7 @@ def _guarded_page(path, admin):
         return True
     if path.startswith(_PUBLIC) or path in ("/", ""):
         return False
-    return path.startswith(("/overview", "/emr", "/revenue", "/staff", "/scribe", "/coding", "/settings", "/manager", "/onboarding", "/v4",
+    return path.startswith(("/overview", "/emr", "/revenue", "/staff", "/scribe", "/coding", "/settings", "/manager", "/onboarding", "/v4", "/ops",
                             "/portal", "/set-password", "/setup-2fa", "/encounter"))
 
 
