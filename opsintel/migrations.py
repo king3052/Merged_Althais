@@ -78,6 +78,12 @@ def _knowledge_industry(conn) -> None:
         conn.execute(text("ALTER TABLE ops_knowledge ADD COLUMN industry VARCHAR(32) DEFAULT ''"))
 
 
+def _sensor(conn) -> None:
+    """Additive: two new tables, nothing existing is changed."""
+    Base.metadata.create_all(conn, tables=[Base.metadata.tables["ops_sensor_tokens"], Base.metadata.tables["ops_sensor_items"]])
+    m.enable_rls(conn)            # ops_sensor_tokens is looked up by hash before the org is known, so it isn't in TENANT_TABLES
+
+
 STEPS: List[Step] = [
     (1, "create ops tables", _create_tables),
     (2, "row-level security on ops tables", _rls),
@@ -88,6 +94,7 @@ STEPS: List[Step] = [
     (7, "observation: policies, invites, enrollments, events", _observation),
     (8, "operations team: onboarding profile, discovery agent, questions, knowledge, employees, skills", _team),
     (9, "knowledge belongs to a workspace", _knowledge_industry),
+    (10, "Ops Agents sensor: tokens and ingested items", _sensor),
 ]
 
 

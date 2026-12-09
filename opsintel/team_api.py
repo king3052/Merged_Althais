@@ -95,6 +95,9 @@ def home(request: Request, db=Depends(_db)):
     working_agents = sum(1 for a in db.scalars(select(m.OpsAgent).where(m.OpsAgent.org_key == org, m.OpsAgent.status == "active")) if not inds or a.industry in inds)
     page = da.agent_page(db, org, inds)
     ap = da.approvals(db, org, ws)
+    from opsintel import sensor_api                # Ops Agents: what the sensor sent, and its proposed actions
+    sensor = sensor_api.summary(db, org)
+    sensor_pending = sensor_api.pending(db, org)
     needs = (p is None and not cons) or (p is not None and not p.completed_at)
     feed = pf.feed_events(db, org, inds, 25)
     for r in page["runs"][:8]:
@@ -132,7 +135,8 @@ def home(request: Request, db=Depends(_db)):
                   "investigating": sum(1 for i in page["investigations"] if i["status"] in ("open", "needs_input"))},
         "workforce": [e for e in emps if e["status"] in ("active", "paused", "recommended")][:8],
         "opportunities": da.opportunities(db, org, ws, 6),
-        "approvals": {"count": ap["count"], "actions": ap["actions"][:5], "hires": ap["hires"][:3], "claim_reviews": ap["claim_reviews"], "permissions": ap["permissions"][:3]},
+        "sensor": sensor,
+        "approvals": {"count": ap["count"] + len(sensor_pending), "sensor": sensor_pending[:5], "actions": ap["actions"][:5], "hires": ap["hires"][:3], "claim_reviews": ap["claim_reviews"], "permissions": ap["permissions"][:3]},
         "map": team_map(db, org, inds), "activity": feed[:30],
     }
 
@@ -312,7 +316,10 @@ def approvals(request: Request, db=Depends(_db)):
     u, org, bad = _who(request, db)
     if bad:
         return bad
-    return {**da.approvals(db, org, _ws(request)), "can_edit": u.role == "admin", "can_approve": u.role in ("admin", "biller")}
+    from opsintel import sensor_api
+    ap, sensor = da.approvals(db, org, _ws(request)), sensor_api.pending(db, org)
+    return {**ap, "count": ap["count"] + len(sensor), "sensor": sensor, "sensor_decided": sensor_api.decided(db, org),
+            "can_edit": u.role == "admin", "can_approve": u.role in ("admin", "biller")}
 
 
 # ── organization: knowledge, understanding, graph evidence ────────────────────────────────────────────────────

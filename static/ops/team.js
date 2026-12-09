@@ -10,6 +10,22 @@
   function sec(title, body, extra) { return '<section class=tm-sec><div class=tm-sh><h2>' + title + '</h2>' + (extra || '') + '</div>' + body + '</section>'; }
   function panel(title, body, extra) { return '<div class=panel><div class=pf-ph><b>' + title + '</b>' + (extra || '') + '</div><div class=tm-pb>' + body + '</div></div>'; }
   function none(t) { return '<div class="muted small tm-none">' + t + '</div>'; }
+  // Ops Agents (sensor_api.py): what the sensor sent, with its source badge, and whether it is online (a heartbeat in the last 2 minutes)
+  var OA = '<span class="tag t-purple">Ops Agents</span>';
+  function since(iso) { var a = ago(iso); return a === 'now' ? 'just now' : a + ' ago'; }
+  var SEV = { critical: 'red', high: 'red', medium: 'orange', warning: 'orange', low: 'gray', info: 'gray' };
+  function sensorPill(s) { return !s.connected ? '<span class="pill gray">Not connected</span>' : s.online ? '<span class="pill green">Sensor online</span>' : '<span class="pill red">Sensor offline</span>'; }
+  function sensorRow(x) {
+    return '<div class=tm-row><span>' + OA + ' ' + e(x.title) + '<span class="small muted"> · ' + e([x.type || x.status, x.occurred_at ? since(x.last_seen || x.occurred_at) : ''].filter(Boolean).join(' · ')) + '</span></span>' +
+      (x.severity ? '<span class="pill ' + (SEV[x.severity] || 'gray') + '">' + e(x.severity) + '</span>' : '') + '</div>';
+  }
+  function sensorSec(s) {
+    if (!s || (!s.connected && !s.events.length && !s.issues.length)) return '';
+    var beat = s.last_heartbeat_at ? 'last heartbeat ' + since(s.last_heartbeat_at) : 'no heartbeat yet';
+    return sec('Ops Agents', '<div class=tm-g2>' + panel('Issues', s.issues.length ? s.issues.map(sensorRow).join('') : none('No issues reported.')) +
+      panel('Events', s.events.length ? s.events.map(sensorRow).join('') : none('No events yet.')) + '</div>',
+      sensorPill(s) + ' <span class="small muted">' + beat + '</span> <a class=small href="#integrations">Set up</a>');
+  }
   function basis(b) { return b === 'verified' ? '<span class="tag t-green">verified</span>' : b === 'hypothesis' ? '<span class="tag t-orange">hypothesis</span>' : '<span class="tag t-blue">inferred</span>'; }
   var ST = { active: ['green', 'Working'], paused: ['gray', 'Paused'], recommended: ['orange', 'Recommended'], available: ['blue', 'Available'], not_available: ['gray', 'Not available yet'], retired: ['gray', 'Retired'] };
   function st(s) { var x = ST[s] || ['gray', s]; return '<span class="pill ' + x[0] + '"><span class=pd></span>' + e(x[1]) + '</span>'; }
@@ -52,12 +68,13 @@
     }).join('') + '</div>' : none('No AI employees yet. The Discovery Agent recommends roles as it finds work for them.');
     var opp = h.opportunities.length ? oppTable(h.opportunities) : none('No opportunities discovered yet.');
     var ap = h.approvals;
-    var apHTML = (ap.actions.map(function (x) { return '<a class=tm-row href="#approvals"><span>' + e(x.label) + '<span class="small muted"> · ' + e(x.employee || '') + '</span></span>' + (x.simulated ? '<span class=syn>SIM</span>' : '') + '</a>'; }).join('') +
+    var apHTML = ((ap.sensor || []).map(function (x) { return '<a class=tm-row href="#approvals"><span>' + OA + ' ' + e(x.title) + '</span><span class="small muted">risk ' + e(x.risk || '—') + '</span></a>'; }).join('') + ap.actions.map(function (x) { return '<a class=tm-row href="#approvals"><span>' + e(x.label) + '<span class="small muted"> · ' + e(x.employee || '') + '</span></span>' + (x.simulated ? '<span class=syn>SIM</span>' : '') + '</a>'; }).join('') +
       ap.hires.map(function (x) { return '<a class=tm-row href="#employees/' + e(x.role) + '"><span>Put to work: ' + e(x.name) + '</span><span class="small muted">' + plural(x.open_problems, 'problem') + '</span></a>'; }).join('') +
       (ap.claim_reviews ? '<a class=tm-row href="/agent-review"><span>' + plural(ap.claim_reviews, 'prepared claim correction') + ' in Agent review</span></a>' : '')) || none('Nothing is waiting for a decision.');
     return '<div class=tm>' + header('Command Center', e(h.organization) + (h.synthetic ? ' · <span class=syn>SYNTHETIC DATA</span>' : ''), '') + setup + nums +
       '<div class=tm-g2>' + panel('Daily briefing', brief, '<span class="small muted">last ' + b.hours + ' hours, from the records</span>') +
       panel('Approval Center' + (ap.count ? ' <span class="pill orange">' + ap.count + '</span>' : ''), apHTML, '<a class=small href="#approvals">All</a>') + '</div>' +
+      sensorSec(h.sensor) +
       sec('Discovery Agent', agentHTML) +
       sec('AI workforce', wfHTML, '<a class=small href="#employees">All roles</a>') +
       sec('Discovered opportunities', opp, '<span class="small muted">ranked by expected value × confidence × feasibility × risk</span>') +
@@ -221,7 +238,17 @@
     }).join('') : none('No changes are waiting for approval.');
     var hires = r.hires.length ? r.hires.map(function (x) { return '<div class=tm-row><span><b>' + e(x.name) + '</b><span class="small muted"> · ' + plural(x.open_problems, 'open problem') + ' in ' + e(x.department) + '</span></span>' + (r.can_edit ? '<button class="btn sm" onclick="OpsTeam.hire(\'' + e(x.role) + '\',\'hire\',this)">Put to work</button>' : '') + '</div>'; }).join('') : none('No roles recommended.');
     var perms = r.permissions.length ? r.permissions.map(function (p) { return '<div class=tm-row><span>' + e(p.label) + '<span class="small muted"> · ' + e(p.reason) + '</span></span><a class="btn sm ghost" href="#governance">Review permissions</a></div>'; }).join('') : none('No actions blocked by permissions.');
+    var sen = (r.sensor || []).length ? r.sensor.map(function (a) {
+      return '<div class=tm-qa><div class=tm-emp-h><b>' + e(a.title) + '</b><span>' + OA + ' <span class="pill ' + (a.risk === 'HIGH' || a.risk === 'high' ? 'red' : 'orange') + '">risk ' + e(a.risk || '—') + '</span></span></div>' +
+        '<div class="small muted">' + (a.issue_title ? 'for “' + e(a.issue_title) + '” · ' : '') + e(a.external_id) + '</div>' + (a.detail ? '<div class=small>' + e(a.detail) + '</div>' : '') +
+        (r.can_approve ? '<div class=tm-btns><input id="oan' + a.id + '" placeholder="Note (optional)" style="flex:1;min-width:160px"><button class="btn sm" onclick="OpsTeam.sensor(' + a.id + ',\'approve\',this)">Approve</button><button class="btn sm ghost" onclick="OpsTeam.sensor(' + a.id + ',\'reject\',this)">Reject</button></div>' : '') + '</div>';
+    }).join('') : none('No actions from Ops Agents are waiting.');
+    var senDone = (r.sensor_decided || []).length ? r.sensor_decided.map(function (a) {
+      var res = a.result_status ? '<span class="pill ' + (a.result_status === 'done' ? 'green' : 'red') + '">' + e(a.result_status) + '</span>' : a.decision === 'approved' ? '<span class="pill gray">waiting for Ops Agents</span>' : '';
+      return '<div class=tm-row><span>' + OA + ' ' + e(a.title) + '<span class="small muted"> · ' + e(a.decision) + ' by ' + e(a.decided_by) + (a.note ? ': “' + e(a.note) + '”' : '') + (a.result_output ? ' · ' + e(a.result_output) : '') + '</span></span>' + res + '</div>';
+    }).join('') : '';
     return header('Approvals', 'Everything that needs a person: proposed automations, consequential changes, new AI employees and permission limits. Nothing outside Althais changes without approval.', '') +
+      sec('From Ops Agents', sen + (senDone ? '<div class="tm-k" style="margin-top:12px">Recently decided</div>' + senDone : '')) +
       sec('Changes and deployments', acts) + sec('AI employees recommended', hires) + sec('Blocked by permissions', perms) +
       sec('Claim corrections', r.claim_reviews ? '<div class=tm-row><span>' + plural(r.claim_reviews, 'prepared correction') + ' waiting in Agent review</span><a class="btn sm ghost" href="/agent-review">Open Agent review</a></div>' : none('None waiting.'));
   }
@@ -332,6 +359,7 @@
     qDismiss: function (id, b) { busy(b, async function () { await post('/api/ops/questions/' + id + '/dismiss'); route(); }); },
     hire: function (role, a, b) { busy(b, async function () { await post('/api/ops/employees/' + encodeURIComponent(role) + '/' + a); route(); }); },
     act: function (id, a, b) { busy(b, async function () { await post('/api/ops/actions/' + id + '/' + a); route(); }); },
+    sensor: function (id, a, b) { var n = $('oan' + id); busy(b, async function () { await post('/api/ops/sensor/actions/' + id + '/' + a, { note: n ? n.value.trim() : '' }); route(); }); },
     history: async function (key, el) {
       var r = await j('/api/ops/organization/history?key=' + encodeURIComponent(key));
       el.closest('.tm-kn').insertAdjacentHTML('beforeend', '<div class=tm-hist>' + r.versions.map(function (v) { return '<div><b>v' + v.version + '</b> ' + basis(v.basis) + ' <span class="small muted">' + dt(v.at) + '</span><div class=small>' + e(v.text) + '</div></div>'; }).join('') + '</div>');

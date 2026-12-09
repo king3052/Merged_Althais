@@ -113,6 +113,8 @@ app.include_router(observe_api.router)
 app.include_router(freight_app.router)
 from opsintel import team_api   # the operations team: Command Center, onboarding, Discovery Agent, employees, approvals
 app.include_router(team_api.router)
+from opsintel import sensor_api   # Ops Agents sensor: tokens, /api/ingest/*, decisions (docs/SENSOR_API.md)
+app.include_router(sensor_api.router)
 import teammates   # the AI teammates: roster, "Needs a yes", morning brief (teammates.py)
 app.include_router(teammates.router)
 import observe   # workflow observation: the Observer extension's ingest, maps, opportunities, handoff (observe.py)

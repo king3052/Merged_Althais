@@ -352,7 +352,7 @@
 
   // ══ Integrations ═════════════════════════════════════════════════════════════════════════════════════════
   async function integrations() {
-    var r = await j(Q('/api/ops/integrations'));
+    var rr = await Promise.all([j(Q('/api/ops/integrations')), j('/api/ops/sensor').catch(function () { return null; })]), r = rr[0];
     var conns = r.connectors.map(function (c) {
       var hist = c.history.map(function (h) { return '<tr><td>' + dt(h.started_at) + '</td><td>' + e(h.status) + '</td><td class=r>+' + h.created + ' · ' + h.updated + ' changed' + (h.rejected ? ' · ' + h.rejected + ' rejected' : '') + '</td><td class="small err">' + e(h.error || '') + '</td></tr>'; }).join('');
       return '<details class="panel pf-conn"><summary><span class="pd ' + (c.health === 'ok' ? 'ok' : c.health === 'new' ? 'muted' : 'bad') + '"></span><b>' + e(c.name) + '</b>' + syn(c.synthetic) + '<span class=tag>' + e(c.kind) + '</span><span class=tag>' + e(r.industries[c.industry] || c.industry) + '</span><span class="small muted">' + e(c.permissions.join(' · ')) + '</span>' +
@@ -374,10 +374,26 @@
       '<div class=row style="margin-top:10px">' + (r.connectors.some(function (c) { return c.kind === 'althais'; }) || (window.WS && window.WS !== 'healthcare') ? '' : '<button class="btn sm" onclick="althais(this)">Connect this clinic\'s claims and payments</button>') + '<button class="btn sm ghost" onclick="PF.demo(\'healthcare\',this)">Load SYNTHETIC healthcare demo</button><button class="btn sm ghost" onclick="PF.demo(\'aerospace\',this)">Load SYNTHETIC aerospace demo</button></div>') : '';
     setTimeout(function () { if ($('nkind')) PF.form(); }, 0);
     return header('Integrations', 'The systems Althais reads, what it found in each schema, and how it syncs. Only connectors that are implemented are listed as supported.', '') +
-      sec('Connected', conns || empty('Nothing connected yet.')) + form +
+      sec('Connected', conns || empty('Nothing connected yet.')) + opsAgents(rr[1]) + form +
       sec('Observe how work is done', '<div class=pf-cats><div class=pf-catg><div class="pf-cat available"><b>Browser extension</b><span class="tag t-green">supported</span><div class="small muted">Chrome and Edge. Employees enroll with consent; only approved applications are observed. <a href="#observation">Set up observation</a> · <a href="/ops/observe/althais-observer.zip">Download</a></div></div>' +
         '<div class="pf-cat planned"><b>Desktop application</b><span class="tag t-gray">planned</span><div class="small muted">Windows and macOS, for work outside the browser. Not built yet.</div></div></div></div>') +
       sec('Catalog', '<div class=pf-cats>' + cat + '</div>');
+  }
+  // Ops Agents sensor (sensor_api.py): tokens it sends with. The raw token is shown once; Althais keeps only its hash.
+  var OA_NEW = '';
+  function opsAgents(r) {
+    if (!r) return '';
+    var rows = r.tokens.map(function (t) {
+      var st = t.revoked_at ? '<span class="pill gray">revoked</span>' : t.online ? '<span class="pill green">online</span>' : '<span class="pill red">offline</span>';
+      return '<tr><td><b>' + e(t.name) + '</b><div class="small muted">' + e(t.hostname ? t.hostname + (t.sensor_version ? ' · v' + t.sensor_version : '') : 'never connected') + '</div></td><td>' + st + '</td><td>' + dt(t.last_seen_at) + '</td><td>' + dt(t.created_at) + '<div class="small muted">' + e(t.created_by) + '</div></td>' +
+        '<td class=r>' + (r.can_manage && !t.revoked_at ? '<button class="btn sm ghost" onclick="PF.revokeSensor(' + t.id + ',this)">Revoke</button>' : t.revoked_at ? '<span class="small muted">' + dt(t.revoked_at) + '</span>' : '') + '</td></tr>';
+    }).join('');
+    var shown = OA_NEW ? '<div class=pf-oa-new><b>Copy this token now.</b> Althais keeps only its hash and can’t show it again.<div class=row style="margin-top:8px"><input id=oatok readonly value="' + e(OA_NEW) + '" class=mono style="flex:1"><button class="btn sm" onclick="PF.copySensor(this)">Copy</button></div></div>' : '';
+    OA_NEW = '';
+    var make = r.can_manage ? '<div class=row style="margin-top:12px"><input id=oaname placeholder="Token name, e.g. Front desk Mac" style="width:260px"><button class="btn sm" onclick="PF.newSensor(this)">Create token</button></div>' : '';
+    return sec('Ops Agents', '<div class=panel style="padding:16px"><div class=row><b>Ops Agents sensor</b>' + (r.online ? '<span class="pill green">online</span>' : r.connected ? '<span class="pill red">offline</span>' : '<span class="pill gray">not connected</span>') +
+      '<span class="small muted">Sends events, issues and proposed actions here; its actions wait in Approvals. Anything that looks like patient data is refused.</span></div>' + shown +
+      (rows ? '<table class="tbl pf-t" style="margin-top:12px"><thead><tr><th>Token</th><th>Status</th><th>Last seen</th><th>Created</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' : '<div class="small muted" style="margin-top:10px">No tokens yet.</div>') + make + '</div>');
   }
   var FORMS = { csv: '<input id=ftable placeholder="table name, e.g. encounters"><input type=file id=ffile accept=".csv,text/csv">',
     excel: '<input type=file id=ffile accept=".xlsx">', webhook: '<span class="small muted">A signing secret is made and shown once.</span>',
@@ -449,6 +465,9 @@
     wf: function (m) { WFMODE = m; route(); },
     form: function () { $('nform').innerHTML = FORMS[$('nkind').value] || ''; },
     add: addConn,
+    newSensor: async function (b) { b.disabled = true; try { var x = await post('/api/ops/sensor/tokens', { name: ($('oaname').value || '').trim() || 'Ops Agents' }); OA_NEW = x.token; route(); } catch (x) { alert(x.message); b.disabled = false; } },
+    revokeSensor: async function (id, b) { if (!confirm('Revoke this token? The sensor using it stops being accepted immediately.')) return; b.disabled = true; try { await post('/api/ops/sensor/tokens/' + id + '/revoke'); route(); } catch (x) { alert(x.message); b.disabled = false; } },
+    copySensor: function (b) { var i = $('oatok'); i.select(); (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).then(function () { b.textContent = 'Copied'; }, function () { document.execCommand('copy'); b.textContent = 'Copied'; }); },
     sync: async function (id, b) { b.disabled = true; try { await post('/api/ops/connectors/' + id + '/sync'); route(); } catch (x) { alert(x.message); b.disabled = false; } },
     demo: async function (ind, b) { b.disabled = true; b.textContent = 'Loading…'; try { await post('/api/ops/demo/' + ind); await loadWS(); route(); } catch (x) { alert(x.message); b.disabled = false; } }
   };

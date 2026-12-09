@@ -544,6 +544,56 @@ class OpsSkill(Base):
     updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now, onupdate=now)
 
 
+class OpsSensorToken(Base):
+    """A token an outside sensor (Ops Agents) uses to send events, issues and proposed actions into one org.
+    Only the SHA-256 of the token is kept; the raw token is shown once when it is made. Not in TENANT_TABLES on
+    purpose: a request is matched to its token by hash before the org is known, then scoped to that token's org."""
+    __tablename__ = "ops_sensor_tokens"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    name: Mapped[str] = mapped_column(String(128))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    created_by: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    last_seen_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)       # any authenticated call
+    last_heartbeat_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)  # online = within 2 minutes
+    sensor_version: Mapped[str] = mapped_column(String(64), default="")
+    hostname: Mapped[str] = mapped_column(String(255), default="")
+    revoked_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+
+
+class OpsSensorItem(Base):
+    """One event, issue or proposed action a sensor sent. Upserted on (org, kind, external_id), so a batch can be sent
+    twice. Text fields passed the PHI guard (phi_guard.py) before they got here. Actions carry the person's decision
+    and the sensor's result once it ran the action."""
+    __tablename__ = "ops_sensor_items"
+    __table_args__ = (UniqueConstraint("org_key", "kind", "external_id", name="uq_ops_sensor_item"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    token_id: Mapped[int] = mapped_column(Integer, index=True)
+    kind: Mapped[str] = mapped_column(String(8))                          # event | issue | action
+    external_id: Mapped[str] = mapped_column(String(128))
+    type: Mapped[str] = mapped_column(String(64), default="")             # event type
+    title: Mapped[str] = mapped_column(String(300), default="")
+    detail: Mapped[str] = mapped_column(Text, default="")                  # sealed
+    severity: Mapped[str] = mapped_column(String(16), default="")         # events and issues
+    risk: Mapped[str] = mapped_column(String(16), default="")             # actions
+    status: Mapped[str] = mapped_column(String(32), default="")           # as the sensor reported it, or our decision
+    source: Mapped[str] = mapped_column(String(64), default="")
+    issue_external_id: Mapped[str] = mapped_column(String(128), default="")
+    occurred_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)      # events; issues: first_seen
+    last_seen: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)        # issues
+    decision: Mapped[str] = mapped_column(String(16), default="")         # approved | rejected
+    decided_by: Mapped[str] = mapped_column(String(255), default="")
+    decided_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True, index=True)
+    note: Mapped[str] = mapped_column(String(500), default="")
+    result_status: Mapped[str] = mapped_column(String(16), default="")    # done | failed
+    result_output: Mapped[str] = mapped_column(Text, default="")          # sealed
+    finished_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now, onupdate=now)
+
+
 class OpsSchemaMigration(Base):
     __tablename__ = "ops_schema_migrations"
     version: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -555,7 +605,8 @@ TENANT_TABLES = ("ops_connectors", "ops_sync_runs", "ops_entities", "ops_events"
                  "ops_chat_messages", "ops_chat_reads", "ops_policies", "ops_agents", "ops_cases", "ops_lifecycle_events",
                  "ops_actions", "ops_jobs", "ops_models", "ops_training_runs",
                  "ops_obs_policies", "ops_obs_invites", "ops_obs_enrollments", "ops_obs_events",
-                 "ops_org_profiles", "ops_agent_runs", "ops_investigations", "ops_questions", "ops_knowledge", "ops_employees")
+                 "ops_org_profiles", "ops_agent_runs", "ops_investigations", "ops_questions", "ops_knowledge", "ops_employees",
+                 "ops_sensor_items")
 
 
 def enable_rls(conn) -> bool:
