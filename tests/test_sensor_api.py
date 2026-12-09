@@ -229,3 +229,20 @@ def test_ingest_is_rolled_up_hourly(org):
     assert gov and gov[0]["actor"] == "sensor:rollup"
     with auth.SessionLocal() as db:
         assert al.verify_audit(db, key)["ok"]
+
+
+def test_live_feed_mirrors_every_type_newest_first(org):
+    admin, biller, viewer, other = org
+    tok, _ = _token(admin, "feed")
+    c = _bare()
+    kinds = ["lead", "email", "booking", "failed_payment", "app_error", "screen_activity", "activity", "possible_issue"]
+    items = [{"external_id": f"oa-evt-9{i:03d}", "type": t, "source": "fake_data", "title": f"Feed {t}",
+              "occurred_at": f"2026-12-09T11:{i:02d}:00Z"} for i, t in enumerate(kinds)]
+    assert c.post("/api/ingest/events", json={"items": items}, headers=_h(tok)).status_code == 200
+    f = biller.get("/api/ops/sensor/feed?limit=200").json()["events"]
+    mine = [x for x in f if x["title"].startswith("Feed ")]
+    assert [x["type"] for x in mine] == list(reversed(kinds))                    # every type, newest first
+    only = biller.get("/api/ops/sensor/feed?type=possible_issue").json()["events"]
+    assert only and all(x["type"] == "possible_issue" for x in only)
+    assert viewer.get("/api/ops/sensor/feed").status_code == 403
+    assert not [x for x in other.get("/api/ops/sensor/feed").json()["events"] if x["title"].startswith("Feed ")]

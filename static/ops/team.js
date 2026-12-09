@@ -19,12 +19,38 @@
     return '<div class=tm-row><span>' + OA + ' ' + e(x.title) + '<span class="small muted"> · ' + e([x.type || x.status, x.occurred_at ? since(x.last_seen || x.occurred_at) : ''].filter(Boolean).join(' · ')) + '</span></span>' +
       (x.severity ? '<span class="pill ' + (SEV[x.severity] || 'gray') + '">' + e(x.severity) + '</span>' : '') + '</div>';
   }
+  // The Ops Agents live feed, mirrored: every event it sends, newest first, same type filters, refreshed every 5 s.
+  var FEED_F = [['', 'All'], ['lead', 'Leads'], ['email', 'Emails'], ['booking', 'Bookings'], ['failed_payment', 'Payments'], ['app_error', 'Errors'],
+    ['screen_activity', 'Screen'], ['activity', 'Activity'], ['possible_issue', 'Friction']];
+  var FEED_TYPE = '', FEED_TIMER = null;
+  function feedRow(x) {
+    var n = (x.external_id.match(/^oa-evt-(\d+)$/) || [])[1];
+    return '<div class=tm-row><span>' + OA + ' ' + e(x.title) + '<span class="small muted"> · ' + e([String(x.type || '').replace(/_/g, ' '), String(x.source || '').replace(/_/g, ' '),
+      x.occurred_at ? since(x.occurred_at) : '', n ? '#' + n : ''].filter(Boolean).join(' · ')) + '</span></span>' +
+      (x.severity && x.severity !== 'info' ? '<span class="pill ' + (SEV[x.severity] || 'gray') + '">' + e(x.severity) + '</span>' : '') + '</div>';
+  }
+  function feedFilters() {
+    return '<span class=oa-ff>' + FEED_F.map(function (f) { return '<button class="btn sm ' + (f[0] === FEED_TYPE ? '' : 'ghost') + '" onclick="OpsTeam.feedType(\'' + f[0] + '\')">' + f[1] + '</button>'; }).join('') + '</span>';
+  }
+  async function feedTick() {
+    var box = $('oa-feed');
+    if (!box) { clearInterval(FEED_TIMER); FEED_TIMER = null; return; }      // left the Command Center
+    try {
+      var r = await j('/api/ops/sensor/feed?limit=50&type=' + encodeURIComponent(FEED_TYPE));
+      if (!$('oa-feed')) return;
+      box.innerHTML = r.events.length ? r.events.map(feedRow).join('') : none('Nothing of this type yet.');
+      var p = $('oa-pill'); if (p) p.innerHTML = sensorPill(r) + ' <span class="small muted">' + (r.last_heartbeat_at ? 'last heartbeat ' + since(r.last_heartbeat_at) : 'no heartbeat yet') + '</span>';
+    } catch (x) { /* keep the last list; the next tick retries */ }
+  }
+  function feedStart() { if (!FEED_TIMER) FEED_TIMER = setInterval(feedTick, 5000); setTimeout(feedTick, 0); }
   function sensorSec(s) {
     if (!s || (!s.connected && !s.events.length && !s.issues.length)) return '';
     var beat = s.last_heartbeat_at ? 'last heartbeat ' + since(s.last_heartbeat_at) : 'no heartbeat yet';
+    setTimeout(feedStart, 0);
     return sec('Ops Agents', '<div class=tm-g2>' + panel('Issues', s.issues.length ? s.issues.map(sensorRow).join('') : none('No issues reported.')) +
-      panel('Events', s.events.length ? s.events.map(sensorRow).join('') : none('No events yet.')) + '</div>',
-      sensorPill(s) + ' <span class="small muted">' + beat + '</span> <a class=small href="#integrations">Set up</a>');
+      panel('Live feed <span class="small muted">updating</span>', '<div class=oa-feedwrap>' + feedFilters() + '<div id=oa-feed>' +
+        (s.events.length ? s.events.map(feedRow).join('') : none('No events yet.')) + '</div></div>') + '</div>',
+      '<span id=oa-pill>' + sensorPill(s) + ' <span class="small muted">' + beat + '</span></span> <a class=small href="#integrations">Set up</a>');
   }
   function basis(b) { return b === 'verified' ? '<span class="tag t-green">verified</span>' : b === 'hypothesis' ? '<span class="tag t-orange">hypothesis</span>' : '<span class="tag t-blue">inferred</span>'; }
   var ST = { active: ['green', 'Working'], paused: ['gray', 'Paused'], recommended: ['orange', 'Recommended'], available: ['blue', 'Available'], not_available: ['gray', 'Not available yet'], retired: ['gray', 'Retired'] };
@@ -359,6 +385,7 @@
     qDismiss: function (id, b) { busy(b, async function () { await post('/api/ops/questions/' + id + '/dismiss'); route(); }); },
     hire: function (role, a, b) { busy(b, async function () { await post('/api/ops/employees/' + encodeURIComponent(role) + '/' + a); route(); }); },
     act: function (id, a, b) { busy(b, async function () { await post('/api/ops/actions/' + id + '/' + a); route(); }); },
+    feedType: function (t) { FEED_TYPE = t; var f = document.querySelector('.oa-ff'); if (f) f.outerHTML = feedFilters(); feedTick(); },
     sensor: function (id, a, b) { var n = $('oan' + id); busy(b, async function () { await post('/api/ops/sensor/actions/' + id + '/' + a, { note: n ? n.value.trim() : '' }); route(); }); },
     history: async function (key, el) {
       var r = await j('/api/ops/organization/history?key=' + encodeURIComponent(key));

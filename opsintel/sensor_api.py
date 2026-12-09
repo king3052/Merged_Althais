@@ -318,7 +318,19 @@ def summary(db: Session, org: str, n: int = 8) -> dict:
     def recent(kind, order):
         return [item_view(r) for r in db.scalars(select(m.OpsSensorItem).where(m.OpsSensorItem.org_key == org, m.OpsSensorItem.kind == kind)
                                                  .order_by(order.desc(), m.OpsSensorItem.id.desc()).limit(n))]
-    return {**status(db, org), "events": recent("event", m.OpsSensorItem.occurred_at), "issues": recent("issue", m.OpsSensorItem.updated_at)}
+    return {**status(db, org), "events": feed(db, org), "issues": recent("issue", m.OpsSensorItem.updated_at)}
+
+
+FEED_TYPES = ("lead", "email", "booking", "failed_payment", "app_error", "screen_activity", "activity", "possible_issue", "note")
+
+
+def feed(db: Session, org: str, type_: str = "", limit: int = 50) -> list:
+    """The Ops Agents live feed as Althais has it: events newest first, optionally one type (same filters as Ops Agents)."""
+    q = select(m.OpsSensorItem).where(m.OpsSensorItem.org_key == org, m.OpsSensorItem.kind == "event")
+    if type_:
+        q = q.where(m.OpsSensorItem.type == type_)
+    rows = db.scalars(q.order_by(m.OpsSensorItem.occurred_at.desc(), m.OpsSensorItem.id.desc()).limit(max(1, min(limit, 200))))
+    return [item_view(r) for r in rows]
 
 
 def pending(db: Session, org: str) -> list:
@@ -344,6 +356,15 @@ def sensor_page(request: Request, db=Depends(_db)):
         db.commit()
     toks = db.scalars(select(m.OpsSensorToken).where(m.OpsSensorToken.org_key == org).order_by(m.OpsSensorToken.id.desc())).all()
     return {**summary(db, org), "tokens": [_token_view(t) for t in toks], "can_manage": u.role == "admin"}
+
+
+@router.get("/api/ops/sensor/feed")
+def sensor_feed(request: Request, type: str = "", limit: int = 50, db=Depends(_db)):
+    """Polled every few seconds by the Command Center's Live feed."""
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    return {**status(db, org), "events": feed(db, org, type if type in FEED_TYPES else "", limit)}
 
 
 @router.post("/api/ops/sensor/tokens")
