@@ -808,4 +808,5 @@ def page(request: Request, db=Depends(_db)):
     from opsintel.page import PAGE
     me = {"name": u.full_name or u.email.split("@")[0], "email": u.email, "role": u.role, "org": u.organization}
     me_json = json.dumps(me).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")   # safe inside <script>
-    return HTMLResponse(PAGE.replace("__ME__", me_json), headers={"Cache-Control": "no-store"})
+    from opsintel import ops_console      # TEMPORARY: Ops Console — remove when Ops views are fully ported (docs/DEPLOY.md)
+    return HTMLResponse(PAGE.replace("__ME__", me_json).replace("</body>", ops_console.script_tag(u) + "</body>"), headers={"Cache-Control": "no-store"})

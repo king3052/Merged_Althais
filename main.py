@@ -115,6 +115,8 @@ from opsintel import team_api   # the operations team: Command Center, onboardin
 app.include_router(team_api.router)
 from opsintel import sensor_api   # Ops Agents sensor: tokens, /api/ingest/*, decisions (docs/SENSOR_API.md)
 app.include_router(sensor_api.router)
+from opsintel import ops_console   # TEMPORARY: Ops Console — remove when Ops views are fully ported (docs/DEPLOY.md)
+app.include_router(ops_console.router)
 import teammates   # the AI teammates: roster, "Needs a yes", morning brief (teammates.py)
 app.include_router(teammates.router)
 import observe   # workflow observation: the Observer extension's ingest, maps, opportunities, handoff (observe.py)
