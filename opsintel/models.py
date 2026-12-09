@@ -334,6 +334,216 @@ class OpsTrainingRun(Base):
     finished_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
 
 
+class OpsObsPolicy(Base):
+    """An organization's observation policy (opsintel/observe.py). One row per org. status: active | paused | terminated.
+    sites: JSON [{match: "host[/path-prefix]", app: "name"}]; capture: JSON {switch: bool}."""
+    __tablename__ = "ops_obs_policies"
+    __table_args__ = (UniqueConstraint("org_key", name="uq_ops_obs_policy"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    status: Mapped[str] = mapped_column(String(16), default="active")
+    sites: Mapped[str] = mapped_column(Text, default="[]")
+    capture: Mapped[str] = mapped_column(Text, default="{}")
+    healthcare_mode: Mapped[int] = mapped_column(Integer, default=0)       # 1 = patient-identifiable content blocked harder
+    retention_days: Mapped[int] = mapped_column(Integer, default=90)
+    idle_seconds: Mapped[int] = mapped_column(Integer, default=60)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    updated_by: Mapped[str] = mapped_column(String(255), default="")
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+
+
+class OpsObsInvite(Base):
+    """A single-use enrollment code for one employee. Only its hash is stored; label (who it is for) is sealed."""
+    __tablename__ = "ops_obs_invites"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    label: Mapped[str] = mapped_column(Text, default="")                   # sealed
+    created_by: Mapped[str] = mapped_column(String(255), default="")
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime)
+    used_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+    enrollment_id: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+
+
+class OpsObsEnrollment(Base):
+    """One enrolled employee device. pid is the pseudonymous employee id that events carry; label (the person) is sealed
+    and shown only to admins. status: active | paused | revoked. paused_by: employee | admin."""
+    __tablename__ = "ops_obs_enrollments"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    pid: Mapped[str] = mapped_column(String(32), index=True)
+    label: Mapped[str] = mapped_column(Text, default="")                   # sealed
+    client: Mapped[str] = mapped_column(String(16), default="browser")     # browser | desktop
+    client_version: Mapped[str] = mapped_column(String(32), default="")
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    status: Mapped[str] = mapped_column(String(16), default="active")
+    paused_by: Mapped[str] = mapped_column(String(16), default="")
+    consent_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    last_seen_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+
+
+class OpsObsEvent(Base):
+    """One observed interaction, in the standard schema (docs/AUTONOMOUS_PLATFORM_PLAN.md). Text fields hold only
+    redacted labels and path templates, never field values or clipboard contents."""
+    __tablename__ = "ops_obs_events"
+    __table_args__ = (UniqueConstraint("org_key", "event_id", name="uq_ops_obs_event"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    event_id: Mapped[str] = mapped_column(String(64))
+    enrollment_id: Mapped[int] = mapped_column(Integer, index=True)
+    pid: Mapped[str] = mapped_column(String(32), index=True)
+    session_id: Mapped[str] = mapped_column(String(64), index=True)
+    ts: Mapped[dt.datetime] = mapped_column(DateTime, index=True)
+    app: Mapped[str] = mapped_column(String(96), default="")
+    host: Mapped[str] = mapped_column(String(255), default="")
+    page: Mapped[str] = mapped_column(String(255), default="")             # path template: /shipments/:id
+    action: Mapped[str] = mapped_column(String(24), index=True)
+    label: Mapped[str] = mapped_column(String(160), default="")            # semantic element label, redacted
+    field_kind: Mapped[str] = mapped_column(String(24), default="")
+    duration_ms: Mapped[int] = mapped_column(Integer, default=0)
+    source: Mapped[str] = mapped_column(String(16), default="browser")
+    privacy: Mapped[str] = mapped_column(String(16), default="internal")   # public | internal | restricted
+    meta: Mapped[str] = mapped_column(String(1024), default="{}")          # small JSON: counts and flags only
+    received_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+
+
+# ── the operations team: onboarding, the Discovery Agent, shared memory, AI employees (migration 8) ─────────────
+
+class OpsOrgProfile(Base):
+    """What the organization told Althais at onboarding, and how far through onboarding it is. access: JSON
+    {departments: [...], systems: [...], records: [...], actions: "read_only" | "propose" | "act_with_approval"}.
+    step: 1 setup, 2 connect, 3 permissions, 4 activate, 5 assessment, 6 deploy; completed_at once done."""
+    __tablename__ = "ops_org_profiles"
+    __table_args__ = (UniqueConstraint("org_key", name="uq_ops_org_profile"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    name: Mapped[str] = mapped_column(String(255), default="")
+    industry: Mapped[str] = mapped_column(String(32), default="")
+    size: Mapped[str] = mapped_column(String(32), default="")
+    departments: Mapped[str] = mapped_column(Text, default="[]")
+    objectives: Mapped[str] = mapped_column(Text, default="[]")
+    systems: Mapped[str] = mapped_column(Text, default="[]")             # what they use: [{name, category}]
+    access: Mapped[str] = mapped_column(Text, default="{}")
+    step: Mapped[int] = mapped_column(Integer, default=1)
+    agent_active: Mapped[int] = mapped_column(Integer, default=0)
+    activated_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+    completed_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+    updated_by: Mapped[str] = mapped_column(String(255), default="")
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now, onupdate=now)
+
+
+class OpsAgentRun(Base):
+    """One cycle of the Discovery Agent (opsintel/discovery_agent.py): what triggered it and what it did, in counts."""
+    __tablename__ = "ops_agent_runs"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    trigger: Mapped[str] = mapped_column(String(64), default="")
+    status: Mapped[str] = mapped_column(String(16), default="running")   # running | done | failed
+    summary: Mapped[str] = mapped_column(Text, default="{}")              # JSON counts, never record contents
+    started_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    finished_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+
+
+class OpsInvestigation(Base):
+    """Something the Discovery Agent is looking into. kind: finding | outcome | coverage. status: open | needs_input |
+    concluded | monitoring | closed. body (sealed): hypothesis, checks run with their results, conclusion."""
+    __tablename__ = "ops_investigations"
+    __table_args__ = (UniqueConstraint("org_key", "key", name="uq_ops_investigation"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    key: Mapped[str] = mapped_column(String(128))
+    kind: Mapped[str] = mapped_column(String(16), default="finding")
+    finding_id: Mapped[int] = mapped_column(Integer, default=0, index=True)
+    title: Mapped[str] = mapped_column(String(255), default="")
+    status: Mapped[str] = mapped_column(String(16), default="open")
+    confidence: Mapped[float] = mapped_column(Float, default=0.0)
+    body: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now, onupdate=now)
+
+
+class OpsQuestion(Base):
+    """A question (or a request to demonstrate a workflow) the Discovery Agent put to people. status: open | answered |
+    dismissed. The answer is sealed and becomes verified knowledge with the person as its source."""
+    __tablename__ = "ops_questions"
+    __table_args__ = (UniqueConstraint("org_key", "key", name="uq_ops_question"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    key: Mapped[str] = mapped_column(String(160))
+    investigation_id: Mapped[int] = mapped_column(Integer, default=0)
+    finding_id: Mapped[int] = mapped_column(Integer, default=0)
+    audience: Mapped[str] = mapped_column(String(64), default="")
+    kind: Mapped[str] = mapped_column(String(16), default="question")    # question | demonstration
+    text: Mapped[str] = mapped_column(Text, default="")
+    why: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(16), default="open")
+    answer: Mapped[str] = mapped_column(Text, default="")                 # sealed
+    answered_by: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    answered_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+
+
+class OpsKnowledge(Base):
+    """Shared organizational memory: one versioned statement about the organization. Every version is kept; current=1
+    marks the latest. basis: verified (records or a person said so) | inferred (a pattern or a rule's guess).
+    scope: the department it belongs to ("" = organization-wide) so retrieval can respect who may read it.
+    sources: JSON [{type, id, label}]."""
+    __tablename__ = "ops_knowledge"
+    __table_args__ = (UniqueConstraint("org_key", "key", "version", name="uq_ops_knowledge"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    key: Mapped[str] = mapped_column(String(160), index=True)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    current: Mapped[int] = mapped_column(Integer, default=1, index=True)
+    subject_type: Mapped[str] = mapped_column(String(24), default="")    # organization | department | system | process | problem | solution | employee | outcome | answer | decision
+    subject: Mapped[str] = mapped_column(String(255), default="")
+    basis: Mapped[str] = mapped_column(String(12), default="verified")
+    scope: Mapped[str] = mapped_column(String(64), default="")
+    industry: Mapped[str] = mapped_column(String(32), default="")         # the workspace it belongs to ("" = organization-wide)
+    text: Mapped[str] = mapped_column(Text, default="")                   # sealed
+    sources: Mapped[str] = mapped_column(Text, default="[]")
+    created_by: Mapped[str] = mapped_column(String(255), default="discovery_agent")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+
+
+class OpsEmployee(Base):
+    """A persistent AI employee: a role (discovery_agent.ROLES) the organization has put to work. Its skills are the
+    developed agents (ops_agents) whose templates the role covers. status: active | paused | retired."""
+    __tablename__ = "ops_employees"
+    __table_args__ = (UniqueConstraint("org_key", "role", name="uq_ops_employee"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    role: Mapped[str] = mapped_column(String(48))
+    status: Mapped[str] = mapped_column(String(16), default="active")
+    objectives: Mapped[str] = mapped_column(Text, default="[]")
+    escalate_to: Mapped[str] = mapped_column(String(128), default="")
+    hired_by: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now, onupdate=now)
+
+
+class OpsSkill(Base):
+    """A reusable capability across organizations: which rule, which actions and which validation solved a kind of
+    problem. Holds no customer data: no org, no records, no dollars; only how many organizations validated it.
+    Not tenant-scoped on purpose (it's shared), so nothing organization-specific may ever be written here."""
+    __tablename__ = "ops_skills"
+    __table_args__ = (UniqueConstraint("key", name="uq_ops_skill"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    key: Mapped[str] = mapped_column(String(160))
+    industry: Mapped[str] = mapped_column(String(32))
+    rule: Mapped[str] = mapped_column(String(64))
+    template: Mapped[str] = mapped_column(String(64))
+    actions: Mapped[str] = mapped_column(Text, default="[]")
+    approach: Mapped[str] = mapped_column(String(16), default="rules")
+    criteria: Mapped[str] = mapped_column(Text, default="[]")
+    validated_orgs: Mapped[int] = mapped_column(Integer, default=0)
+    org_hashes: Mapped[str] = mapped_column(Text, default="[]")           # salted hashes, only to count distinct orgs
+    first_validated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now, onupdate=now)
+
+
 class OpsSchemaMigration(Base):
     __tablename__ = "ops_schema_migrations"
     version: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -343,7 +553,9 @@ class OpsSchemaMigration(Base):
 
 TENANT_TABLES = ("ops_connectors", "ops_sync_runs", "ops_entities", "ops_events", "ops_relations", "ops_findings",
                  "ops_chat_messages", "ops_chat_reads", "ops_policies", "ops_agents", "ops_cases", "ops_lifecycle_events",
-                 "ops_actions", "ops_jobs", "ops_models", "ops_training_runs")
+                 "ops_actions", "ops_jobs", "ops_models", "ops_training_runs",
+                 "ops_obs_policies", "ops_obs_invites", "ops_obs_enrollments", "ops_obs_events",
+                 "ops_org_profiles", "ops_agent_runs", "ops_investigations", "ops_questions", "ops_knowledge", "ops_employees")
 
 
 def enable_rls(conn) -> bool:

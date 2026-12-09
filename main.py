@@ -108,6 +108,11 @@ import agent_review   # the agents' review queue, ledger and audit log (agent_lo
 app.include_router(agent_review.router)
 from opsintel import api as opsintel_api   # operational intelligence: connectors, graph, discovery (docs/OPS_PLATFORM.md)
 app.include_router(opsintel_api.router)
+from opsintel import observe_api, freight_app   # observation (docs/AUTONOMOUS_PLATFORM_PLAN.md) + the SYNTHETIC freight app it observes
+app.include_router(observe_api.router)
+app.include_router(freight_app.router)
+from opsintel import team_api   # the operations team: Command Center, onboarding, Discovery Agent, employees, approvals
+app.include_router(team_api.router)
 import teammates   # the AI teammates: roster, "Needs a yes", morning brief (teammates.py)
 app.include_router(teammates.router)
 import precheck       # check a batch of claims before it's sent (/precheck)

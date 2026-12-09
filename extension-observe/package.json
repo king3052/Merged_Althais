@@ -1,0 +1,8 @@
+{
+  "name": "althais-observer",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Althais Observer browser extension (Manifest V3). The compiled .js files are committed so Load unpacked works without a build.",
+  "scripts": { "build": "tsc -p .", "watch": "tsc -p . --watch" },
+  "devDependencies": { "typescript": "^5.9.0", "@types/chrome": "^0.3.10" }
+}

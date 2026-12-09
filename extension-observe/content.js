@@ -1,0 +1,178 @@
+"use strict";
+// Althais Observer content script. Registered only for approved sites the employee has granted (background.ts), and
+// it checks the site again itself before sending anything.
+//
+// What it sends: what kind of interaction happened, the semantic label of the element (its accessible name), the field's
+// type, how long it took, keystroke COUNTS, and whether a field was pasted into. What it never reads into an event:
+// field values, clipboard text, page text, screenshots, or anything typed into password, payment or one-time-code fields.
+(() => {
+    const w = window;
+    if (w.__althaisObserver)
+        return;
+    w.__althaisObserver = true;
+    if (window !== window.top)
+        return; // top frame only in Phase 1
+    const R = globalThis.AlthaisRedact;
+    let pol = null;
+    let on = false;
+    const send = (action, extra = {}) => {
+        if (!on || !pol)
+            return;
+        const ev = { event_id: crypto.randomUUID(), ts: new Date().toISOString(), action, url: R.cleanUrl(location.href), source: "browser", ...extra };
+        try {
+            chrome.runtime.sendMessage({ t: "ev", ev }).catch(() => { });
+        }
+        catch (e) {
+            on = false;
+        } // extension reloaded
+    };
+    const hc = () => !!(pol && pol.healthcare_mode);
+    const label = (s) => R.scrub(s, hc() ? 40 : 80, hc());
+    // ── accessible names ────────────────────────────────────────────────────────────────────────────────────────────
+    const textOf = (el) => (el && el.innerText || el && el.textContent || "").trim();
+    function fieldLabel(el) {
+        const aria = el.getAttribute("aria-label");
+        if (aria)
+            return aria;
+        const by = el.getAttribute("aria-labelledby");
+        if (by)
+            return by.split(/\s+/).map((id) => textOf(document.getElementById(id))).join(" ");
+        if (el.id) {
+            const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+            if (l)
+                return textOf(l);
+        }
+        const wrap = el.closest("label");
+        if (wrap)
+            return textOf(wrap);
+        return el.getAttribute("placeholder") || el.getAttribute("name") || el.getAttribute("title") || "";
+    }
+    function controlLabel(el) {
+        return el.getAttribute("aria-label") || el.getAttribute("title") || textOf(el) || el.value && el.type !== "text" && el.value || el.getAttribute("name") || el.tagName.toLowerCase();
+    }
+    function formLabel(f) {
+        const h = f.querySelector("h1,h2,h3,h4,legend");
+        return f.getAttribute("aria-label") || (h && textOf(h)) || f.getAttribute("name") || f.id || "form";
+    }
+    function sensitiveField(el, name) {
+        const i = el;
+        const ac = (el.getAttribute("autocomplete") || "").toLowerCase();
+        return i.type === "password" || i.type === "hidden" || /cc-|one-time-code|password/.test(ac) ||
+            R.sensitive(name) || R.sensitive(el.getAttribute("name") || "") || R.sensitive(el.id || "");
+    }
+    const isField = (t) => t instanceof HTMLInputElement && !["button", "submit", "reset", "image", "checkbox", "radio", "file"].includes(t.type) ||
+        t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable);
+    const fieldKind = (el) => el instanceof HTMLInputElement ? el.type : el instanceof HTMLSelectElement ? "select" : el instanceof HTMLTextAreaElement ? "textarea" : "rich";
+    // ── clicks ──────────────────────────────────────────────────────────────────────────────────────────────────────
+    document.addEventListener("click", (e) => {
+        if (!pol || !pol.capture.clicks)
+            return;
+        const el = e.target?.closest?.('button,a,[role="button"],[role="tab"],[role="menuitem"],input[type="submit"],input[type="button"],input[type="checkbox"],input[type="radio"],summary');
+        if (!el)
+            return;
+        const name = controlLabel(el);
+        if (R.sensitive(name))
+            return;
+        send("click", { label: label(name), field_kind: el.getAttribute("role") || el.tagName.toLowerCase() });
+    }, true);
+    // ── fields: focus, then one change event with counts (never the value) ──────────────────────────────────────────
+    let cur = null;
+    let task = null;
+    const valueOf = (el) => el.isContentEditable ? el.innerText : el.value; // compared locally, never sent
+    function leaveField() {
+        if (!cur)
+            return;
+        const c = cur;
+        cur = null;
+        if (valueOf(c.el) !== c.start && pol && pol.capture.fields)
+            send("field_change", { label: label(c.name), field_kind: fieldKind(c.el), duration_ms: Date.now() - c.at, meta: { keys: c.keys, pasted: c.pasted } });
+    }
+    document.addEventListener("focusin", (e) => {
+        if (!isField(e.target))
+            return;
+        leaveField();
+        const el = e.target, name = fieldLabel(el);
+        if (sensitiveField(el, name))
+            return;
+        cur = { el, name, at: Date.now(), keys: 0, pasted: false, start: valueOf(el) };
+        const form = el.closest("form");
+        if (!task || task.form !== form) {
+            task = { at: Date.now(), form, fields: new Set() };
+            if (pol && pol.capture.forms)
+                send("task_start", { label: label(form ? formLabel(form) : "page"), field_kind: "form" });
+        }
+        task.fields.add(name);
+        if (pol && pol.capture.fields)
+            send("field_focus", { label: label(name), field_kind: fieldKind(el) });
+    }, true);
+    document.addEventListener("keydown", (e) => { if (cur && e.target === cur.el && e.key.length === 1)
+        cur.keys++; }, true); // a count only
+    document.addEventListener("input", (e) => { if (cur && e.target === cur.el && e.inputType === "insertFromPaste")
+        cur.pasted = true; }, true);
+    document.addEventListener("focusout", (e) => { if (cur && e.target === cur.el)
+        leaveField(); }, true);
+    // A dropdown changed without being focused first (keyboard shortcuts, assistive tech, autofill): still a field change.
+    document.addEventListener("change", (e) => {
+        const el = e.target;
+        if (!(el instanceof HTMLSelectElement) || (cur && cur.el === el) || !pol || !pol.capture.fields)
+            return;
+        const name = fieldLabel(el);
+        if (!sensitiveField(el, name))
+            send("field_change", { label: label(name), field_kind: "select", meta: { keys: 0, pasted: false } });
+    }, true);
+    // ── forms ───────────────────────────────────────────────────────────────────────────────────────────────────────
+    document.addEventListener("submit", (e) => {
+        leaveField();
+        const f = e.target;
+        if (!pol || !pol.capture.forms)
+            return;
+        const n = Array.from(f.elements).filter((x) => isField(x) && !sensitiveField(x, fieldLabel(x))).length;
+        send("form_submit", { label: label(formLabel(f)), field_kind: "form", meta: { fields: n } });
+        if (task)
+            send("task_end", { label: label(formLabel(f)), field_kind: "form", duration_ms: Date.now() - task.at, meta: { fields: task.fields.size, ok: true } });
+        task = null;
+    }, true);
+    // ── clipboard: that it happened and how long the selection was; never the text ─────────────────────────────────
+    document.addEventListener("copy", (e) => {
+        if (!pol || !pol.capture.clipboard)
+            return;
+        const t = e.target;
+        const inField = isField(t);
+        if (inField && sensitiveField(t, fieldLabel(t)))
+            return;
+        send("copy", { label: label(inField ? fieldLabel(t) : "page selection"), field_kind: inField ? fieldKind(t) : "text", meta: { chars: (window.getSelection()?.toString() || "").length } });
+    }, true);
+    document.addEventListener("paste", (e) => {
+        if (!pol || !pol.capture.clipboard)
+            return;
+        const t = e.target;
+        if (!isField(t) || sensitiveField(t, fieldLabel(t)))
+            return;
+        send("paste", { label: label(fieldLabel(t)), field_kind: fieldKind(t) });
+    }, true);
+    // ── navigation, including single-page apps ──────────────────────────────────────────────────────────────────────
+    let href = "", pageAt = Date.now();
+    function nav() {
+        const now = R.cleanUrl(location.href);
+        if (now === href)
+            return;
+        const prev = href;
+        href = now;
+        if (pol && pol.capture.navigation)
+            send("navigate", { duration_ms: prev ? Date.now() - pageAt : 0 });
+        pageAt = Date.now();
+    }
+    // ── start: ask the background whether to observe here ───────────────────────────────────────────────────────────
+    function apply(st) {
+        pol = st && st.policy ? st.policy : null;
+        on = !!(st && st.observing && pol && R.siteFor(pol.sites, location.href));
+        if (on)
+            nav();
+    }
+    chrome.runtime.sendMessage({ t: "hello" }).then(apply).catch(() => { });
+    chrome.runtime.onMessage.addListener((msg) => { if (msg && msg.t === "state")
+        apply(msg.state); });
+    setInterval(() => { if (on)
+        nav(); }, 1000);
+    window.addEventListener("pagehide", () => leaveField());
+})();

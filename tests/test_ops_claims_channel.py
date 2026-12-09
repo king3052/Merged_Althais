@@ -47,8 +47,24 @@ def _db(org):
     return db
 
 
-@pytest.fixture
-def clinic(monkeypatch):
+NOTE_25 = ("HPI: cut on the hand; also here for follow-up of hypertension. Exam: 2 cm laceration, BP 150/92. "
+           "Assessment: laceration of hand; hypertension, uncontrolled, separately evaluated and managed. Plan: repair; increase lisinopril.")
+
+
+def _with_notes(monkeypatch, note):
+    """The 837 carries no visit notes: give the bundled visits one, as the clinic's EHR would."""
+    rows_from = src.rows_from
+
+    def rows(*a, **k):
+        out = rows_from(*a, **k)
+        for r in out:
+            if r["_table"] == "encounters" and r["encounter_id"] in BUNDLED:
+                r["note"] = note
+        return out
+    monkeypatch.setattr(src, "rows_from", rows)
+
+
+def _new_clinic(monkeypatch):
     org = f"chan-{uuid.uuid4().hex[:8]}"
     monkeypatch.setenv("BILLING_SANDBOX_ORGS", org)           # test mode: the sandbox clearinghouse, simulated payer answers
     with _db(org) as db:                                      # the agents' own sweep proposes letters only, so the engine's
@@ -56,6 +72,27 @@ def clinic(monkeypatch):
         db.commit()
         al.on_upload(db, org, "t@example.test", clinic_files())
     return org
+
+
+@pytest.fixture
+def clinic(monkeypatch):
+    _with_notes(monkeypatch, NOTE_25)
+    return _new_clinic(monkeypatch)
+
+
+def test_no_modifier_25_without_documentation(monkeypatch):
+    """The same denials with no note documenting a separate evaluation: Althais adds no modifier; a coder gets the list."""
+    org = _new_clinic(monkeypatch)
+    _connect(org)
+    _supervised(org)
+    with _db(org) as db:
+        _, case = _bundle_case(db, org)
+        keys = {a.action_key: a for a in db.scalars(select(m.OpsAction).where(m.OpsAction.org_key == org, m.OpsAction.case_id == case.id))}
+        assert "add_modifier_25" not in keys
+        review = keys["em_documentation_review"]
+        art = m.unseal(review.steps)[0]["artifact"]
+        assert {r["claim"] for r in art["claims"]} == set(BUNDLED) and "separately identifiable" in art["requirement"]
+        assert not db.scalars(select(al.AgentProposal).where(al.AgentProposal.org_key == org, al.AgentProposal.kind == "corrected")).all()
 
 
 def _connect(org):

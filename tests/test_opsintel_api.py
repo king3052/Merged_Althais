@@ -46,11 +46,11 @@ def test_healthcare_workflow_end_to_end(clinic):
     assert g["events"]["remit_line"] > n
 
     s = biller.post("/api/ops/discover").json()
-    assert s["industries"] == {"healthcare": 5} and not s["errors"]
+    assert s["industries"] == {"healthcare": 6} and not s["errors"]
 
     fs = biller.get("/api/ops/findings").json()["findings"]
     rules = [f["rule"] for f in fs]
-    assert set(rules) == {"missing_billable_service", "recurring_preventable_denial", "provider_denial_outlier"}
+    assert set(rules) == {"missing_billable_service", "recurring_preventable_denial", "provider_denial_outlier", "eligibility_denials"}
     assert [f["score"] for f in fs] == sorted((f["score"] for f in fs), reverse=True)
     miss = next(f for f in fs if f["rule"] == "missing_billable_service")
     body = miss["finding"]
@@ -62,7 +62,7 @@ def test_healthcare_workflow_end_to_end(clinic):
 
     assert biller.post(f"/api/ops/findings/{miss['id']}/accept").json()["finding"]["state"] == "accepted"
     ov = biller.get("/api/ops/overview").json()
-    assert ov["findings"]["open"] == 5 and ov["impact"]["estimated"] > 0
+    assert ov["findings"]["open"] == 6 and ov["impact"]["estimated"] > 0
     assert ov["impact"]["verified_savings"] == 0 and ov["agents"]["active"] == 0      # nothing is claimed as saved
 
 
@@ -70,7 +70,7 @@ def test_aerospace_adds_without_core_changes(clinic):
     admin, biller, *_ = clinic
     assert admin.post("/api/ops/demo/aerospace").status_code == 200
     s = biller.post("/api/ops/discover").json()
-    assert s["industries"] == {"aerospace": 4, "healthcare": 5}
+    assert s["industries"] == {"aerospace": 4, "healthcare": 6}
 
 
 def test_roles(clinic):
@@ -120,8 +120,10 @@ def test_page_in_the_app(clinic):
     _, biller, viewer, _ = clinic
     r = biller.get("/ops")
     assert r.status_code == 200 and "Intelligence" in r.text and "/static/ops/workforce.js" in r.text and "Run discovery" not in r.text   # discovery runs continuously
-    for page in ("Command Center", "Engineering", "Models", "AI Workforce", "Governance", "Ask Althais"):
+    for page in ("Command Center", "Discovery Agent", "AI Employees", "Approvals", "Organization", "Advanced Engineering", "Engineering", "Models",
+                 "Governance", "Ask Althais"):
         assert page in r.text
+    assert "/static/ops/team.js" in r.text and biller.get("/static/ops/team.js").status_code == 200
     assert "/static/ops/platform.js" in r.text and biller.get("/static/ops/platform.js").status_code == 200
     assert viewer.get("/ops").status_code == 403
     v4 = biller.get("/v4/intelligence", follow_redirects=False)

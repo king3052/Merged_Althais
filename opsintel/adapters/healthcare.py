@@ -131,7 +131,7 @@ class Healthcare(Adapter):
     # ── process (computed from the records' timestamps) ───────────────────────────────────────────────────────
     process_anchor = "encounter"
     finding_stage = {"missing_billable_service": "claim", "recurring_preventable_denial": "denied", "provider_denial_outlier": "denied",
-                     "claims_without_response": "claim"}
+                     "claims_without_response": "claim", "eligibility_denials": "denied"}
 
     departments = {"visit": "Clinical", "claim": "Billing", "response": "Revenue cycle", "paid": "Revenue cycle", "denied": "Revenue cycle"}
 
@@ -157,7 +157,32 @@ class Healthcare(Adapter):
         return [("missing_billable_service", missing_billable_service),
                 ("recurring_preventable_denial", recurring_preventable_denial),
                 ("provider_denial_outlier", provider_denial_outlier),
-                ("claims_without_response", claims_without_response)]
+                ("claims_without_response", claims_without_response),
+                ("eligibility_denials", eligibility_denials)]
+
+    def questions(self, rule: str, finding: dict) -> List[dict]:
+        """What the Discovery Agent asks people when the records can't settle the cause (discovery_agent.py)."""
+        payer = ((finding.get("impact") or {}).get("inputs") or {}).get("payer", "")
+        if rule == "eligibility_denials":
+            return [{"audience": "Front desk", "kind": "question",
+                     "text": f"How is a patient's {payer or 'insurance'} coverage verified before a visit today, and when (at booking, the day before, at check-in)?",
+                     "why": "The records show coverage denials but no record of eligibility checks, so whether a check happens can't be read from them."},
+                    {"audience": "Front desk", "kind": "demonstration",
+                     "text": "Show Althais one eligibility check as you normally do it (browser observation on the payer portal or practice system).",
+                     "why": "A demonstration shows which screens and steps the check takes, so an automated check can match it."}]
+        if rule == "recurring_preventable_denial":
+            return [{"audience": "Billing", "kind": "question",
+                     "text": "When a claim is denied for this reason today, who sees it first and what do they do with it?",
+                     "why": "The remittances show the denials, not what happens to them afterwards."}]
+        if rule == "missing_billable_service":
+            return [{"audience": "Clinical", "kind": "question",
+                     "text": "When a test or procedure is done in the clinic, how does the charge get onto the claim (a charge sheet, an order, the coder reading the note)?",
+                     "why": "The notes document services the claims leave off; how charges are captured isn't in the records."}]
+        if rule == "claims_without_response":
+            return [{"audience": "Billing", "kind": "question",
+                     "text": "Does anyone check claim status with payers today, and how often?",
+                     "why": "The records show claims with no payer answer, not whether anyone is following them up."}]
+        return []
 
     def agent_templates(self) -> List[AgentTemplate]:
         return TEMPLATES
@@ -263,7 +288,7 @@ def recurring_preventable_denial(g: GraphView) -> List[Finding]:
     groups: Dict[Tuple[str, str], List[dict]] = defaultdict(list)
     for ev in g.events("remit_line"):
         carc = ev.get("carc", "")
-        if ev.get("paid", 0) == 0 and lm.CARC_KIND.get(carc) in PREVENTABLE:
+        if ev.get("paid", 0) == 0 and lm.CARC_KIND.get(carc) in PREVENTABLE - {"coverage"}:   # coverage: eligibility_denials
             groups[(carc, ev["code"])].append(ev)
     findings = []
     for (carc, code), evs in sorted(groups.items()):
@@ -284,15 +309,22 @@ def recurring_preventable_denial(g: GraphView) -> List[Finding]:
                                     assumptions=[f"Fewer than {roi.MIN_SAMPLES} paid examples of {code}, so no typical rate is claimed (billed charges aren't what payers pay)."])
         cause = f"Payers denied {code} {len(evs)} times with reason {carc} ({lm.CARC.get(carc, 'unlisted')})."
         if kind == "bundle":
-            no25 = 0
+            no25 = documented = undocumented = 0
             for cid in claims:
                 c = g.get("claim", cid) or {}
                 codes = c.get("codes", [])
                 em = [x for x in codes if x["code"] in lm.EM_ALL]
                 if em and any(lm._proc_needs_25(x["code"]) for x in codes) and not any("25" in x.get("mods", []) for x in em):
                     no25 += 1
+                    ok, _ = separate_em_documented(_note_of(g, cid))
+                    documented += int(ok)
+                    undocumented += int(not ok)
             if no25:
-                cause += f" On {no25} of {len(claims)} claims the visit code had no modifier 25 while a procedure was billed the same day: the likely cause."
+                cause += (f" On {no25} of {len(claims)} claims the visit code had no modifier 25 while a procedure was billed the same day. "
+                          "Modifier 25 is only correct when the note documents a significant, separately identifiable evaluation beyond the "
+                          f"procedure: {documented} of these notes document one, {undocumented} don't (or no note is available). Where the note "
+                          "documents only the problem the procedure treated, the visit is included in the procedure and shouldn't be billed "
+                          "separately; adding 25 there would be incorrect coding.")
         else:
             cause += " Likely cause: the claim goes out without the check that catches this reason."
         findings.append(Finding(
@@ -316,9 +348,13 @@ def _z_p(x1: int, n1: int, x2: int, n2: int) -> float:
 
 
 def provider_denial_outlier(g: GraphView) -> List[Finding]:
-    """A provider whose claims are denied markedly more often than everyone else's. A pattern, so a hypothesis."""
+    """A provider whose claims are denied markedly more often than everyone else's. A pattern, so a hypothesis.
+    Coverage denials are left out: they come from the patient's insurance on file, not from how the provider documents."""
+    import lost_money as lm
     lines: Dict[str, List[dict]] = defaultdict(list)
     for ev in g.events("remit_line"):
+        if lm.CARC_KIND.get(ev.get("carc", "")) == "coverage":
+            continue
         cid = ev["entity"][1]
         encs = g.related("claim", cid, "billed_as", direction="in")
         prov = encs[0][1].get("provider") if encs else ""
@@ -400,6 +436,78 @@ def claims_without_response(g: GraphView) -> List[Finding]:
         agent_template="claim_follow_up", difficulty="low", risk="low", details=late[:200])]
 
 
+def _note_of(g: GraphView, cid: str) -> str:
+    encs = g.related("claim", cid, "billed_as", direction="in")
+    return (encs[0][1].get("note") or "") if encs else ""
+
+
+_SEPARATE = re.compile(r"separately identifiable|separate (and significant )?(problem|evaluation|issue)|also (evaluated|addressed|managed)", re.I)
+
+
+def separate_em_documented(note: str) -> Tuple[bool, str]:
+    """Does the note document a significant, separately identifiable E/M beyond the same-day procedure (CPT modifier 25)?
+    Deterministic and conservative: yes only when the note says so explicitly, or its assessment lists two or more
+    problems. No note, or one assessed problem (the one the procedure treated), is no."""
+    if not note.strip():
+        return False, "no visit note is available to Althais"
+    if _SEPARATE.search(note):
+        return True, "the note documents a separate evaluation"
+    m_ = re.search(r"assessment\s*:\s*(.+?)(?:\bplan\s*:|$)", note, re.I | re.S)
+    if not m_:
+        return False, "the note has no assessment section"
+    problems = [p for p in re.split(r"[;,]|\band\b|\d+\.", m_.group(1)) if len(p.strip(" .\n")) > 3]
+    if len(problems) >= 2:
+        return True, f"the assessment lists {len(problems)} problems"
+    return False, "the assessment lists only the problem the procedure treated"
+
+
+def eligibility_denials(g: GraphView) -> List[Finding]:
+    """Lines denied because the patient's coverage didn't match the payer billed (CARC 22, 24, 26, 27, 31, 109...),
+    grouped by payer. The denials are facts; that coverage wasn't verified before the visit is the likely cause, and
+    stays a stated hypothesis until someone confirms how eligibility is checked."""
+    import lost_money as lm
+    paid = _paid_by_code(g)
+    by_payer: Dict[str, List[dict]] = defaultdict(list)
+    for ev in g.events("remit_line"):
+        carc = ev.get("carc", "")
+        if ev.get("paid", 0) == 0 and lm.CARC_KIND.get(carc) == "coverage":
+            claim = g.get("claim", ev["entity"][1]) or {}
+            by_payer[claim.get("payer") or "unknown payer"].append(ev)
+    findings = []
+    for payer, evs in sorted(by_payer.items()):
+        claims = sorted({ev["entity"][1] for ev in evs})
+        if len(claims) < MIN_RECURRING:
+            continue
+        reasons: Dict[str, int] = defaultdict(int)
+        for ev in evs:
+            reasons[ev["carc"]] += 1
+        rated = [(ev, roi.typical(paid.get(ev["code"], []))) for ev in evs]
+        known = [r for _, r in rated if r is not None]
+        dollars = round(sum(known), 2)
+        total_claims = sum(1 for cid, c in g.entities("claim") if (c.get("payer") or "") == payer)
+        share = len(claims) / total_claims if total_claims else 0.0
+        impact = ImpactEstimate(dollars=dollars, basis="estimated",
+                                method="denied lines × this organization's median paid amount for each code when it was paid",
+                                inputs={"payer": payer, "denied_lines": len(evs), "claims": len(claims), "lines_with_typical_rate": len(known),
+                                        "claims_to_payer": total_claims, "share_of_payer_claims": round(share, 3), "by_reason": dict(reasons)},
+                                assumptions=["Each line would have been paid at the median rate by the right payer, or by the patient.",
+                                             "Some may still be recoverable by billing the correct payer; that isn't double-counted here.",
+                                             "Lines whose code has fewer than %d paid examples add no dollars." % roi.MIN_SAMPLES])
+        why = ", ".join(f"{c} ({lm.CARC.get(c, 'unlisted')}) ×{n}" for c, n in sorted(reasons.items(), key=lambda x: -x[1]))
+        findings.append(Finding(
+            rule="eligibility_denials", status="verified",
+            title=f"{len(claims)} {payer} claims denied for coverage reasons ({share:.0%} of claims billed to {payer})"[:255],
+            cause=f"{payer} denied {len(evs)} lines on {len(claims)} claims because the coverage on file didn't match: {why}. "
+                  "Hypothesis (not yet confirmed): coverage isn't verified before the visit, so ended or changed plans are only discovered "
+                  "when the payer denies the claim.",
+            frequency=len(claims), confidence=0.85, evidence=[f"claim:{c}" for c in claims], impact=impact,
+            intervention=f"Verify {payer} coverage before every scheduled visit (an eligibility inquiry, X12 270/271), update the coverage on file, "
+                         "and rebill the denied claims to the correct payer or the patient.",
+            agent_template="insurance_verification", difficulty="low", risk="low",
+            details=[{"claim": ev["entity"][1], "code": ev["code"], "carc": ev["carc"], "payer": payer, "at": ev.get("at", "")} for ev in evs][:200]))
+    return findings
+
+
 def plan_follow_up_list(b: dict, g: GraphView) -> List[dict]:
     rows = [{"claim": d.get("claim"), "payer": d.get("payer"), "days": d.get("days")} for d in b.get("details", []) if d.get("claim")]
     if not rows:
@@ -447,10 +555,55 @@ def plan_add_modifier_25(b: dict, g: GraphView) -> List[dict]:
         em = [c for c in codes if c["code"] in lm.EM_ALL and "25" not in c["mods"]]
         if not em or not any(lm._proc_needs_25(c["code"]) for c in codes):
             continue
+        ok, why = separate_em_documented(_note_of(g, cid))
+        if not ok:                   # never add a modifier the documentation doesn't support: em_documentation_review takes it
+            continue
         em[0]["mods"].append("25")
         steps.append({"table": "claims", "key_field": "claim_id", "key": cid, "set": {"codes": _codes_str(codes), "status": "corrected"},
-                      "evidence": [key], "dollars": _median(b), "summary": f"add modifier 25 to {em[0]['code']} on claim {cid} as a corrected claim"})
+                      "evidence": [key], "dollars": _median(b), "documentation": why,
+                      "summary": f"add modifier 25 to {em[0]['code']} on claim {cid} as a corrected claim ({why})"})
     return steps
+
+
+def plan_em_documentation_review(b: dict, g: GraphView) -> List[dict]:
+    """Claims where a visit was billed with a same-day procedure and no 25, but the note doesn't support 25: a coder
+    decides (an addendum documenting a separate evaluation, or remove the visit code). Nothing is changed."""
+    import lost_money as lm
+    rows = []
+    for key in b.get("evidence", []):
+        et, _, cid = key.partition(":")
+        claim = g.get("claim", cid) if et == "claim" else None
+        if not claim:
+            continue
+        codes = claim.get("codes", [])
+        em = [c for c in codes if c["code"] in lm.EM_ALL and "25" not in c.get("mods", [])]
+        if not em or not any(lm._proc_needs_25(c["code"]) for c in codes):
+            continue
+        ok, why = separate_em_documented(_note_of(g, cid))
+        if not ok:
+            rows.append({"claim": cid, "visit_code": em[0]["code"], "procedures": [c["code"] for c in codes if lm._proc_needs_25(c["code"])], "finding": why})
+    if not rows:
+        return []
+    return [{"artifact": {"kind": "coding_documentation_review", "claims": rows,
+                          "requirement": "CPT modifier 25: a significant, separately identifiable E/M service by the same physician on the day of a procedure, "
+                                         "documented in the note. The decision to perform a minor procedure is included in the procedure.",
+                          "description": f"{len(rows)} claims for a coder: the note doesn't document a separate evaluation, so modifier 25 is not added. "
+                                         "Either the visit code comes off, or the provider documents a separate evaluation in an addendum if one happened."},
+             "evidence": [f"claim:{r['claim']}" for r in rows], "summary": f"send {len(rows)} claims to a coder: the notes don't support modifier 25"}]
+
+
+def plan_eligibility_worklist(b: dict, g: GraphView) -> List[dict]:
+    inputs = (b.get("impact") or {}).get("inputs") or {}
+    payer = inputs.get("payer", "")
+    rows = [{"claim": d.get("claim"), "code": d.get("code"), "reason": d.get("carc")} for d in b.get("details", []) if d.get("claim")]
+    if not rows:
+        return []
+    return [{"artifact": {"kind": "eligibility_verification", "payer": payer, "claims": rows,
+                          "check": f"Before each visit billed to {payer}: run an eligibility inquiry (270/271) and update the coverage on file; "
+                                   "hold the visit's claim if coverage is inactive.",
+                          "description": f"An eligibility check for {payer} patients before each visit, and a rebill list of {len(rows)} denied lines "
+                                         "for the correct payer or the patient."},
+             "evidence": list(b.get("evidence", [])), "summary": f"set up pre-visit eligibility checks for {payer} and a rebill list of {len(rows)} lines"}]
 
 
 def plan_presend_rule(b: dict, g: GraphView) -> List[dict]:
@@ -491,9 +644,18 @@ ACTIONS = [
                "write:claims", external=True, risk="high", reversible=True, ceiling="supervised", outcome="immediate",
                plan=plan_add_documented_line, table="claims"),
     ActionType("add_modifier_25", "Add modifier 25 and prepare corrected claims", ("recurring_preventable_denial",),
-               "Adds modifier 25 to the visit code on claims billed with a same-day procedure, as corrected claims.",
+               "Adds modifier 25 to the visit code on claims billed with a same-day procedure, as corrected claims, only where the note "
+               "documents a significant, separately identifiable evaluation.",
                "write:claims", external=True, risk="high", reversible=True, ceiling="supervised", outcome="delayed",
                plan=plan_add_modifier_25, table="claims"),
+    ActionType("em_documentation_review", "Send visit-plus-procedure claims to a coder", ("recurring_preventable_denial",),
+               "A coder review list inside Althais for claims where the note doesn't support modifier 25. Changes no claim.",
+               "create:reports", external=False, risk="low", reversible=True, ceiling="autonomous", outcome="delayed",
+               plan=plan_em_documentation_review),
+    ActionType("eligibility_worklist", "Set up pre-visit eligibility checks and a rebill list", ("eligibility_denials",),
+               "A pre-visit coverage check for the payer and a list of denied lines to rebill, inside Althais. Contacts no payer.",
+               "create:reports", external=False, risk="low", reversible=True, ceiling="autonomous", outcome="delayed",
+               plan=plan_eligibility_worklist),
     ActionType("install_presend_rule", "Add a pre-send check to the agent's rule set", ("recurring_preventable_denial",),
                "A check inside Althais for future claims. Changes no connected system.",
                "configure:agent_rules", external=False, risk="low", reversible=True, ceiling="autonomous", outcome="delayed",
@@ -511,6 +673,8 @@ def denial_rows(g: GraphView):
     import lost_money as lm
     ids, X, y = [], [], []
     for i, ev in enumerate(g.events("remit_line")):
+        if lm.CARC_KIND.get(ev.get("carc", "")) == "coverage":
+            continue               # coverage denials come from eligibility, not the claim line: insurance_verification handles them
         cid = ev["entity"][1]
         claim = g.get("claim", cid) or {}
         codes = claim.get("codes", [])
@@ -592,6 +756,19 @@ TEMPLATES = [
         validation=["Reviewed by the clinic's billing lead before it's shared"],
         success_metrics=["provider's denial rate over the next 90 days"], existing_module="code_feedback.py"),
 ]
+
+TEMPLATES.append(AgentTemplate(
+    key="insurance_verification", acts_at=["visit"], name="Insurance verification", industry="healthcare",
+    purpose="Verify each patient's coverage before the visit, so claims go to a payer that covers the patient.",
+    instructions=["Before each scheduled visit, run an eligibility inquiry (X12 270/271) for the payer on file.",
+                  "Update the coverage on file when the payer reports a different plan or an end date; flag inactive coverage to the front desk.",
+                  "List denied coverage lines for rebilling to the correct payer or the patient; a person approves any rebill."],
+    tools=["eligibility.check_eligibility", "read:claims", "read:remits"],
+    permissions=["read:claims", "read:remits", "read:schedule", "create:reports"],
+    triggers=["visit scheduled", "day before the visit", "835 uploaded"],
+    validation=["Every flagged visit names the payer's 271 answer", "Replay over past coverage denials: share a pre-visit check would have caught"],
+    success_metrics=["coverage denial rate for the payer", "denied coverage lines rebilled and paid"],
+    existing_module="eligibility.py (270/271 through the connected clearinghouse; none is connected in the demo)"))
 
 ADAPTER = Healthcare()
 

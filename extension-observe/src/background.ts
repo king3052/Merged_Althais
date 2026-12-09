@@ -1,0 +1,229 @@
+// Althais Observer service worker: enrollment state, which sites to observe, the event queue, tab and idle events, and
+// the toolbar badge that always shows whether observation is on.
+importScripts("redact.js");
+
+namespace Bg {
+  const R = (globalThis as any).AlthaisRedact;
+  const VERSION = chrome.runtime.getManifest().version;
+  const MAX_QUEUE = 5000, BATCH = 200, SESSION_GAP = 30 * 60 * 1000;
+  type State = { observing: boolean; org_status: string; enrollment_status: string; paused_by: string; pid: string;
+                 policy: { sites: { match: string; app: string }[]; capture: Record<string, boolean>; healthcare_mode: boolean; idle_seconds: number } };
+  type Store = { server?: string; token?: string; state?: State; session?: { id: string; last: number }; dropped?: number;
+                 backoff?: number; next_try?: number; last_sent?: number; last_error?: string };
+
+  const get = (): Promise<Store> => chrome.storage.local.get(null) as Promise<Store>;
+  const set = (s: Partial<Store>) => chrome.storage.local.set(s);
+
+  // ── server calls ──────────────────────────────────────────────────────────────────────────────────────────────
+  async function call(path: string, init: RequestInit = {}): Promise<{ status: number; body: any }> {
+    const s = await get();
+    if (!s.server) throw new Error("not enrolled");
+    const r = await fetch(s.server + path, { ...init, headers: { "content-type": "application/json", ...(s.token ? { authorization: "Bearer " + s.token } : {}), ...(init.headers || {}) } });
+    let body: any = {};
+    try { body = await r.json(); } catch (e) {}
+    if (r.status === 401 && s.token) await forget("Your enrollment was revoked. Ask your administrator for a new enrollment key.");
+    return { status: r.status, body };
+  }
+
+  async function forget(reason: string) {
+    await chrome.storage.local.remove(["token", "state", "queue", "session"]);
+    await set({ last_error: reason });
+    await sync();
+  }
+
+  export async function enroll(server: string, key: string): Promise<{ ok: boolean; error?: string }> {
+    await set({ server: server.replace(/\/+$/, ""), last_error: "" });
+    try {
+      const r = await call("/api/observe/enroll", { method: "POST", body: JSON.stringify({ key, consent: true, client: "browser", version: VERSION }) });
+      if (r.status !== 200) return { ok: false, error: r.body.error || `Enrollment failed (${r.status}).` };
+      const { token, ...state } = r.body;
+      await set({ token, state });
+      await sync();
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: "Couldn't reach Althais at " + server + "." };
+    }
+  }
+
+  export async function refresh() {
+    const s = await get();
+    if (!s.token) return sync();
+    try {
+      const r = await call("/api/observe/state");
+      if (r.status === 200) await set({ state: r.body, last_error: "" });
+    } catch (e) { await set({ last_error: "Couldn't reach Althais; will retry." }); }
+    await sync();
+  }
+
+  export async function control(action: "pause" | "resume" | "leave") {
+    const r = await call("/api/observe/self/" + action, { method: "POST" });
+    if (r.status === 200) await set({ state: r.body });
+    if (action === "leave") await forget("You left observation. Nothing more is collected from this browser.");
+    else await sync();
+    return r;
+  }
+
+  // ── what to observe: content scripts only on approved sites this browser has been granted ──────────────────────
+  export async function granted(st?: State): Promise<{ match: string; app: string; granted: boolean }[]> {
+    const sites = (st || (await get()).state)?.policy.sites || [];
+    return Promise.all(sites.map(async (x) => ({ ...x, granted: await chrome.permissions.contains({ origins: R.origins(x.match) }) })));
+  }
+
+  async function sync() {
+    const s = await get();
+    const st = s.token ? s.state : undefined;
+    const want = st && st.observing ? (await granted(st)).filter((x) => x.granted).map((x) => R.pattern(x.match)) : [];
+    const have = await chrome.scripting.getRegisteredContentScripts({ ids: ["observer"] });
+    const same = have.length && JSON.stringify([...(have[0].matches || [])].sort()) === JSON.stringify([...want].sort());
+    if (!same) {
+      if (have.length) await chrome.scripting.unregisterContentScripts({ ids: ["observer"] });
+      if (want.length) await chrome.scripting.registerContentScripts([{ id: "observer", matches: want, js: ["redact.js", "content.js"], runAt: "document_idle", persistAcrossSessions: true }]);
+    }
+    if (st) chrome.idle.setDetectionInterval(Math.max(15, st.policy.idle_seconds || 60));
+    const tabs = await chrome.tabs.query({});
+    for (const t of tabs) {
+      if (t.id != null) chrome.tabs.sendMessage(t.id, { t: "state", state: st || null }).catch(() => {});
+    }
+    await badgeAll();
+  }
+
+  // ── badge: ON (observing this tab), II (paused), nothing otherwise ─────────────────────────────────────────────
+  async function badge(tabId: number, url?: string) {
+    const s = await get();
+    const st = s.token ? s.state : undefined;
+    let text = "", color = "#5b6573", title = "Althais Observer: not enrolled";
+    if (st) {
+      const site = url ? R.siteFor(st.policy.sites, url) : null;
+      if (!st.observing) { text = st.org_status === "terminated" ? "" : "II"; title = "Althais Observer: paused"; }
+      else if (site) { text = "ON"; color = "#1a7f37"; title = `Althais Observer: observing ${site.app}`; }
+      else title = "Althais Observer: on, but not observing this site";
+    }
+    await chrome.action.setBadgeText({ tabId, text });
+    await chrome.action.setBadgeBackgroundColor({ tabId, color });
+    await chrome.action.setTitle({ tabId, title });
+  }
+  async function badgeAll() {
+    for (const t of await chrome.tabs.query({})) if (t.id != null) await badge(t.id, t.url).catch(() => {});
+  }
+
+  // ── queue: persisted, batched, retried with backoff; the server dedupes by event_id ────────────────────────────
+  async function session(): Promise<string> {
+    const s = await get(), now = Date.now();
+    let ses = s.session;
+    if (!ses || now - ses.last > SESSION_GAP) ses = { id: crypto.randomUUID(), last: now };
+    ses.last = now;
+    await set({ session: ses });
+    return ses.id;
+  }
+
+  let q: Promise<void> = Promise.resolve();      // serialize queue writes
+  export function enqueue(ev: Record<string, unknown>) {
+    q = q.then(async () => {
+      const s = await get();
+      if (!s.token || !s.state?.observing) return;
+      if (!R.siteFor(s.state.policy.sites, String(ev.url || ""))) return;
+      ev.session_id = await session();
+      const { queue = [] } = (await chrome.storage.local.get("queue")) as { queue?: any[] };
+      queue.push(ev);
+      const over = queue.length - MAX_QUEUE;
+      if (over > 0) { queue.splice(0, over); await set({ dropped: (s.dropped || 0) + over }); }
+      await chrome.storage.local.set({ queue });
+      if (queue.length >= 25) flushSoon(2000);
+    });
+    flushSoon(8000);
+  }
+
+  let timer: any = 0;
+  function flushSoon(ms: number) { clearTimeout(timer); timer = setTimeout(() => { flush(); }, ms); }
+
+  let flushing = false;
+  export async function flush() {
+    if (flushing) return;
+    flushing = true;
+    try {
+      await q;
+      const s = await get();
+      if (!s.token || (s.next_try && Date.now() < s.next_try)) return;
+      const { queue = [] } = (await chrome.storage.local.get("queue")) as { queue?: any[] };
+      if (!queue.length) return;
+      const batch = queue.slice(0, BATCH);
+      let r;
+      try { r = await call("/api/observe/events", { method: "POST", body: JSON.stringify({ events: batch }) }); }
+      catch (e) { r = { status: 0, body: {} }; }
+      if (r.status === 200) {
+        const sent = new Set(batch.map((x: any) => x.event_id));
+        const { queue: now = [] } = (await chrome.storage.local.get("queue")) as { queue?: any[] };
+        await chrome.storage.local.set({ queue: now.filter((x: any) => !sent.has(x.event_id)) });
+        const changed = JSON.stringify(r.body.state) !== JSON.stringify(s.state);
+        await set({ backoff: 0, next_try: 0, last_sent: Date.now(), last_error: "", state: r.body.state });
+        if (changed) await sync();
+        if (now.length > batch.length) flushSoon(1000);
+      } else if (r.status !== 401) {
+        const backoff = Math.min((s.backoff || 5) * 2, 600);
+        await set({ backoff, next_try: Date.now() + backoff * 1000, last_error: r.status === 0 ? "Offline; events are kept and sent later." : `Althais answered ${r.status}; retrying.` });
+      }
+    } finally { flushing = false; }
+  }
+
+  // ── tabs and idle ──────────────────────────────────────────────────────────────────────────────────────────────
+  let active: { tabId: number; url: string; at: number } | null = null;
+  async function tabEvent(action: string, url: string, extra: Record<string, unknown> = {}) {
+    enqueue({ event_id: crypto.randomUUID(), ts: new Date().toISOString(), action, url: R.cleanUrl(url), source: "browser", ...extra });
+  }
+  async function activated(tabId: number, url?: string) {
+    const s = await get();
+    const sites = s.state?.policy.sites || [];
+    const fromSite = active ? R.siteFor(sites, active.url) : null;
+    if (active && fromSite && s.state?.policy.capture.tabs) await tabEvent("tab_leave", active.url, { duration_ms: Date.now() - active.at });
+    if (url && R.siteFor(sites, url) && s.state?.policy.capture.tabs)
+      await tabEvent("tab_activate", url, { meta: { from_app: fromSite ? fromSite.app : "other" } });
+    active = url ? { tabId, url, at: Date.now() } : null;
+    badge(tabId, url).catch(() => {});
+  }
+  chrome.tabs.onActivated.addListener(async ({ tabId }) => { const t = await chrome.tabs.get(tabId).catch(() => null); activated(tabId, t?.url); });
+  chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
+    if (info.url || info.status === "complete") { badge(tabId, tab.url).catch(() => {}); if (tab.active && active?.tabId === tabId && tab.url) active.url = tab.url; }
+  });
+  chrome.windows.onFocusChanged.addListener(async (wid) => {
+    if (wid === chrome.windows.WINDOW_ID_NONE) return activated(-1, undefined);
+    const [t] = await chrome.tabs.query({ active: true, windowId: wid });
+    if (t && t.id != null) activated(t.id, t.url);
+  });
+
+  let idleSince = 0;
+  chrome.idle.onStateChanged.addListener(async (st) => {
+    const s = await get();
+    if (!s.state?.policy.capture.idle || !active) return;
+    if (st !== "active" && !idleSince) { idleSince = Date.now(); await tabEvent("idle_start", active.url); }
+    else if (st === "active" && idleSince) { await tabEvent("idle_end", active.url, { duration_ms: Date.now() - idleSince }); idleSince = 0; }
+  });
+
+  // ── messages from the content script, popup and options page ───────────────────────────────────────────────────
+  chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+    (async () => {
+      const s = await get();
+      if (msg.t === "hello") return reply(s.token ? s.state : null);
+      if (msg.t === "ev" && sender.tab) { enqueue(msg.ev); return reply(true); }
+      if (msg.t === "enroll") return reply(await enroll(msg.server, msg.key));
+      if (msg.t === "control") { const r = await control(msg.action); return reply({ ok: r.status === 200, error: r.body.error }); }
+      if (msg.t === "refresh") { await refresh(); return reply(true); }
+      if (msg.t === "granted") { await sync(); return reply(true); }
+      if (msg.t === "status") {
+        const { queue = [] } = (await chrome.storage.local.get("queue")) as { queue?: any[] };
+        return reply({ enrolled: !!s.token, server: s.server, state: s.state || null, sites: s.token ? await granted() : [], queued: queue.length,
+                       dropped: s.dropped || 0, last_sent: s.last_sent || 0, last_error: s.last_error || "" });
+      }
+      if (msg.t === "flush") { await flush(); return reply(true); }
+      reply(null);
+    })();
+    return true;
+  });
+
+  chrome.alarms.create("state", { periodInMinutes: 5 });
+  chrome.alarms.create("flush", { periodInMinutes: 0.5 });
+  chrome.alarms.onAlarm.addListener((a) => { if (a.name === "state") refresh(); else flush(); });
+  chrome.runtime.onStartup.addListener(() => { refresh(); });
+  chrome.runtime.onInstalled.addListener((d) => { if (d.reason === "install") chrome.runtime.openOptionsPage(); refresh(); });
+  chrome.permissions.onAdded.addListener(() => { sync(); });
+  chrome.permissions.onRemoved.addListener(() => { sync(); });
+}

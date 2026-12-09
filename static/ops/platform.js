@@ -374,7 +374,10 @@
       '<div class=row style="margin-top:10px">' + (r.connectors.some(function (c) { return c.kind === 'althais'; }) || (window.WS && window.WS !== 'healthcare') ? '' : '<button class="btn sm" onclick="althais(this)">Connect this clinic\'s claims and payments</button>') + '<button class="btn sm ghost" onclick="PF.demo(\'healthcare\',this)">Load SYNTHETIC healthcare demo</button><button class="btn sm ghost" onclick="PF.demo(\'aerospace\',this)">Load SYNTHETIC aerospace demo</button></div>') : '';
     setTimeout(function () { if ($('nkind')) PF.form(); }, 0);
     return header('Integrations', 'The systems Althais reads, what it found in each schema, and how it syncs. Only connectors that are implemented are listed as supported.', '') +
-      sec('Connected', conns || empty('Nothing connected yet.')) + form + sec('Catalog', '<div class=pf-cats>' + cat + '</div>');
+      sec('Connected', conns || empty('Nothing connected yet.')) + form +
+      sec('Observe how work is done', '<div class=pf-cats><div class=pf-catg><div class="pf-cat available"><b>Browser extension</b><span class="tag t-green">supported</span><div class="small muted">Chrome and Edge. Employees enroll with consent; only approved applications are observed. <a href="#observation">Set up observation</a> · <a href="/ops/observe/althais-observer.zip">Download</a></div></div>' +
+        '<div class="pf-cat planned"><b>Desktop application</b><span class="tag t-gray">planned</span><div class="small muted">Windows and macOS, for work outside the browser. Not built yet.</div></div></div></div>') +
+      sec('Catalog', '<div class=pf-cats>' + cat + '</div>');
   }
   var FORMS = { csv: '<input id=ftable placeholder="table name, e.g. encounters"><input type=file id=ffile accept=".csv,text/csv">',
     excel: '<input type=file id=ffile accept=".xlsx">', webhook: '<span class="small muted">A signing secret is made and shown once.</span>',

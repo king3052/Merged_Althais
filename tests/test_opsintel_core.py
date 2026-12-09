@@ -211,9 +211,9 @@ def test_discovery_run_is_stored_once_and_scoped():
     with auth.SessionLocal() as db:
         _fresh(db, other)
         s1 = discovery.run(db, org, "t@example.test")
-        assert s1["new"] == 4 and s1["industries"] == {"healthcare": 4}
+        assert s1["new"] == 5 and s1["industries"] == {"healthcare": 5}   # the five planted kinds (eligibility added)
         s2 = discovery.run(db, org, "t@example.test")
-        assert s2["new"] == 0 and s2["updated"] == 4
+        assert s2["new"] == 0 and s2["updated"] == 5
         assert discovery.run(db, other, "t@example.test")["new"] == 0          # another org sees none of it
         f = db.scalar(select(m.OpsFinding).where(m.OpsFinding.org_key == org, m.OpsFinding.rule == "missing_billable_service"))
         with pytest.raises(LookupError):

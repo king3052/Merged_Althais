@@ -185,7 +185,7 @@ _WHAT = [
 ]
 _EXPORT = re.compile(r"(\.csv|\.pdf|\.xlsx|/export|/download)(/|$|\?)", re.I)
 # Addresses that hold no patient data and are hit constantly; not worth a row each time.
-_SKIP = ("/api/branding", "/api/health", "/api/access-log/view")
+_SKIP = ("/api/branding", "/api/health", "/api/access-log/view", "/api/observe/events", "/api/observe/state")
 
 
 def _what(path: str):

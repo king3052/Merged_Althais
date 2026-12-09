@@ -18,6 +18,8 @@ PLANTED = {
         "recurring_preventable_denial": "99213 denied for reason 97 (bundled) on laceration visits billed without modifier 25; "
                                         "99214 denied for reason 16 (missing information) at UNITED",
         "provider_denial_outlier": "Dr. B. Okafor's claims carry most of the bundling denials",
+        "eligibility_denials": "BCBS denies cough and strep visits for coverage ended (27) or patient not identified (31): coverage "
+                               "isn't re-verified before visits",
     },
     "aerospace": {
         "recurring_supplier_defect": "BRK-2207 from Northfield Castings (SYNTHETIC): porosity (POR) on 6 NCRs",
@@ -103,6 +105,8 @@ def healthcare(plant: bool = True, n: int = 150, seed: int = 7, start: dt.date =
                 paid, carc, group = 0.0, "97", "CO"               # planted: bundled into the repair
             if plant and kind == "htn" and payer == "UNITED" and i % 2 == 0:
                 paid, carc, group = 0.0, "16", "CO"               # planted: missing information
+            if plant and payer == "BCBS" and kind in ("cough", "strep") and i % 4 == 1:
+                paid, carc, group = 0.0, ("27" if i % 8 == 1 else "31"), "CO"   # planted: coverage not verified before the visit
             remits.append({"remit_id": f"R{cid}-{j}", "claim_id": cid, "code": code, "modifiers": "-".join(mods), "billed": f"{billed:.2f}",
                            "paid": f"{paid:.2f}", "carc": carc, "group": group, "paid_at": paid_at, "updated_at": f"{paid_at}T09:00:00",
                            "synthetic": "yes"})
@@ -141,6 +145,8 @@ def _healthcare_history(rnd, k, start, plant, enc, claims, remits) -> None:
                 paid, carc, group = 0.0, "16", "CO"               # one provider's notes miss what this payer requires
             elif plant and code == "87880" and payer == "MEDICARE" and "QW" not in mods:
                 paid, carc, group = 0.0, "4", "CO"                # CLIA-waived test billed without QW
+            elif plant and payer == "BCBS" and kind in ("cough", "strep") and i % 11 == 3:
+                paid, carc, group = 0.0, ("27" if i % 2 else "31"), "CO"        # coverage not verified before the visit
             remits.append({"remit_id": f"R{cid}-{j}", "claim_id": cid, "code": code, "modifiers": "-".join(mods), "billed": f"{CHARGES[code]:.2f}",
                            "paid": f"{paid:.2f}", "carc": carc, "group": group, "paid_at": paid_at, "updated_at": f"{paid_at}T09:00:00",
                            "synthetic": "yes"})

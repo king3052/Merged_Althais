@@ -55,6 +55,29 @@ def _model_engineering(conn) -> None:
     m.enable_rls(conn)
 
 
+OBSERVATION_TABLES = ("ops_obs_policies", "ops_obs_invites", "ops_obs_enrollments", "ops_obs_events")
+
+
+def _observation(conn) -> None:
+    Base.metadata.create_all(conn, tables=[Base.metadata.tables[t] for t in OBSERVATION_TABLES])
+    if "ix_ops_obs_events_org_ts" not in {i["name"] for i in inspect(conn).get_indexes("ops_obs_events")}:
+        conn.execute(text("CREATE INDEX ix_ops_obs_events_org_ts ON ops_obs_events (org_key, ts)"))
+    m.enable_rls(conn)
+
+
+TEAM_TABLES = ("ops_org_profiles", "ops_agent_runs", "ops_investigations", "ops_questions", "ops_knowledge", "ops_employees", "ops_skills")
+
+
+def _team(conn) -> None:
+    Base.metadata.create_all(conn, tables=[Base.metadata.tables[t] for t in TEAM_TABLES])
+    m.enable_rls(conn)            # ops_skills is shared on purpose (no org_key) and is not in TENANT_TABLES
+
+
+def _knowledge_industry(conn) -> None:
+    if "industry" not in {c["name"] for c in inspect(conn).get_columns("ops_knowledge")}:
+        conn.execute(text("ALTER TABLE ops_knowledge ADD COLUMN industry VARCHAR(32) DEFAULT ''"))
+
+
 STEPS: List[Step] = [
     (1, "create ops tables", _create_tables),
     (2, "row-level security on ops tables", _rls),
@@ -62,6 +85,9 @@ STEPS: List[Step] = [
     (4, "agent chat tables", _chat_tables),
     (5, "autonomous lifecycle: policies, agents, cases, events, actions, jobs, models", _lifecycle_tables),
     (6, "model engineering runs; per-workspace policy", _model_engineering),
+    (7, "observation: policies, invites, enrollments, events", _observation),
+    (8, "operations team: onboarding profile, discovery agent, questions, knowledge, employees, skills", _team),
+    (9, "knowledge belongs to a workspace", _knowledge_industry),
 ]
 
 

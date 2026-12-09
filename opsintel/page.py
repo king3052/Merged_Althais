@@ -411,12 +411,48 @@ svg.focus .pf-mn:not(.on){opacity:.28}svg.focus .pf-me:not(.on){opacity:.08}svg.
 .pf-cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}.pf-catg h4{margin:0 0 6px;font-size:12px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.04em}
 .pf-cat{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--panel);margin-bottom:6px}.pf-cat b{font-weight:500;margin-right:6px}.pf-cat.planned{background:transparent}
 .pf-stop{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--panel);margin:0 0 20px}.pf-stop>div{flex:1;display:flex;flex-direction:column}
-.pf-stop.on{border-color:var(--red);background:var(--red-bg)}.btn.danger{background:var(--red);border-color:var(--red);color:#fff}
+.pf-stop.on{border-color:var(--red);background:var(--red-bg)}
+/* ── observation (static/ops/observe.js) ── */
+.obs-cap{padding:12px 14px;display:flex;flex-direction:column;gap:9px}.obs-cap>label{display:flex;gap:10px;align-items:flex-start}.obs-cap>label>span{display:flex;flex-direction:column}
+.obs-cap input[type=checkbox]{margin-top:3px}.obs-num{display:flex;gap:18px;flex-wrap:wrap;font-size:13px}.obs-num input{margin:0 4px}
+.obs-key{margin:0 14px 12px;padding:10px 12px;border:1px solid var(--green);border-radius:8px;background:var(--green-bg,var(--card));display:flex;flex-direction:column;gap:6px}
+.obs-key textarea{font:12px ui-monospace,monospace;width:100%;box-sizing:border-box;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);resize:vertical}.obs-key .btn{align-self:flex-start}
+.obs-steps{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}.obs-recent td{font-size:12.5px;vertical-align:top}.btn.danger{background:var(--red);border-color:var(--red);color:#fff}
 .pf-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}.pf-mode{border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:var(--panel);display:flex;flex-direction:column;gap:3px;cursor:pointer}
 .pf-mode input{display:none}.pf-mode.on,.pf-mode:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.pf-mode b{font-weight:500}
 .wf-meta{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;color:var(--ink2)}
 .view.wide{max-width:none}
-</style><script src="/static/ops/graph.js" defer></script><script src="/static/ops/intelligence.js" defer></script><script src="/static/ops/chat.js" defer></script><script src="/static/ops/workforce.js" defer></script><script src="/static/ops/platform.js" defer></script></head><body>
+
+.tm-sec{margin:0 0 22px}.tm-sh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 10px}.tm-sh h2{font-size:15px;font-weight:500;margin:0;display:flex;align-items:center;gap:8px}
+.tm-pb{padding:10px 14px 12px}.tm-none{padding:6px 0}.tm-g2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px}.tm-g2>.panel{margin-bottom:14px}
+.tm-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;padding:12px 14px}.tm-k{font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.tm-ul{margin:0;padding-left:18px}.tm-ul li{margin:3px 0}.tm-brief{display:grid;grid-template-columns:1fr 1fr;gap:14px 20px}.tm-bp.warn .tm-k{color:var(--orange)}
+.tm-banner{display:flex;gap:14px;align-items:center;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:12px 16px;margin:0 0 14px}.tm-banner:hover{background:var(--card)}.tm-banner span:last-child{margin-left:auto}
+.tm-agent{border:1px solid var(--line);border-radius:10px;background:var(--panel)}.tm-agent-h{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid var(--line2)}.tm-agent-h a{margin-left:auto}
+.tm-dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}.tm-dot.on{background:var(--green)}.tm-dot.off{background:var(--red)}
+.tm-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line2);font-size:13.5px}.tm-row:last-child{border-bottom:0}a.tm-row:hover,a.tm-tr:hover,a.tm-q:hover{background:var(--card)}
+.tm-link{font-weight:500}.tm-link:hover,.tm-row a:hover{text-decoration:underline}
+.tm-q{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line2);font-size:13.5px}.tm-q:last-child{border-bottom:0}
+.tm-table{border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}.tm-tr{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,2fr) 70px 90px 130px;gap:12px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--line2);font-size:13.5px}
+.tm-tr:last-child{border-bottom:0}.tm-tr>span{min-width:0}.tm-tr>span:first-child{display:flex;flex-direction:column}.tm-th{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;background:var(--card)}
+.tm-tr.tm-opp{grid-template-columns:minmax(0,3fr) 120px 90px 90px 70px 120px}
+.tm-graph{display:grid;grid-template-columns:minmax(0,1fr) 300px;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}.tm-insp{border-left:1px solid var(--line2);padding:14px;font-size:13.5px;max-height:620px;overflow:auto}
+.tm-insp .kv{grid-template-columns:100px 1fr;font-size:13px}.tm-ih{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.pf-mn.n-employee rect{fill:var(--blue-bg);stroke:color-mix(in srgb,var(--blue) 30%,transparent)}.pf-mn.n-outcome rect{fill:var(--green-bg);stroke:color-mix(in srgb,var(--green) 40%,transparent)}
+.tm-qa{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:12px 14px;margin-bottom:10px}.tm-qa.hl{border-color:var(--orange)}.tm-qt{font-size:14.5px;font-weight:500;margin:6px 0 4px}
+.tm-ans{display:flex;gap:8px;align-items:flex-start;margin-top:8px}.tm-ans textarea,.tm-f input,.tm-f select,.tm-f textarea,.tm-kf input,.tm-kf select{flex:1;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}
+.tm-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.head .tm-btns{margin-top:0}.tm-chips{display:flex;flex-wrap:wrap;gap:6px}
+.tm-checks{display:grid;gap:8px;margin-top:8px;font-size:13.5px}.tm-checks>div{border-left:2px solid var(--line);padding-left:10px}
+.tm-emps{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}.tm-emp{display:flex;flex-direction:column;gap:5px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:14px}
+.tm-emp:hover{background:var(--card)}.tm-emp.off{opacity:.65}.tm-emp-h{display:flex;justify-content:space-between;align-items:center;gap:10px}.tm-emp-s{margin-top:auto;padding-top:6px;color:var(--ink2)}
+.tm-kn{border-bottom:1px solid var(--line2);padding:10px 0;font-size:13.5px}.tm-kn>div{margin-bottom:3px}.tm-hist{margin-top:8px;padding-left:10px;border-left:2px solid var(--line)}.tm-hist>div{margin-bottom:6px}
+.tm-kf{display:flex;gap:8px;margin-bottom:8px}.tm-act{margin-bottom:6px}.tm-kf select{flex:0 0 200px}
+.tm-onb{max-width:880px}.tm-rail{display:flex;gap:6px;list-style:none;padding:0;margin:0 0 14px;flex-wrap:wrap}.tm-rail a{display:flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--line);border-radius:20px;font-size:13px;color:var(--ink2);background:var(--panel)}
+.tm-rail i{font-style:normal;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--gray-bg);font-size:11.5px}.tm-rail .on a{border-color:var(--ink);color:var(--ink)}.tm-rail .on i{background:var(--ink);color:var(--bg)}.tm-rail .done i{background:var(--green-bg);color:var(--green)}
+.tm-step{padding:18px 22px}.tm-step h2{font-size:18px;font-weight:500;margin:4px 0 14px}.tm-f{display:flex;flex-direction:column;gap:5px;margin-bottom:14px;font-size:13.5px}.tm-f>span{color:var(--ink2)}
+.tm-cs{display:flex;flex-wrap:wrap;gap:6px 16px}.tm-c{font-size:13.5px;display:inline-flex;gap:6px;align-items:center;margin:2px 0}
+@media (max-width:1100px){.tm-g2,.tm-g3,.tm-brief,.tm-graph{grid-template-columns:1fr}.tm-insp{border-left:0;border-top:1px solid var(--line2)}.tm-tr,.tm-tr.tm-opp{grid-template-columns:1fr 1fr}}
+</style><script src="/static/ops/graph.js" defer></script><script src="/static/ops/intelligence.js" defer></script><script src="/static/ops/chat.js" defer></script><script src="/static/ops/workforce.js" defer></script><script src="/static/ops/platform.js" defer></script><script src="/static/ops/observe.js" defer></script><script src="/static/ops/team.js" defer></script></head><body>
 <div class=app id=app>
 <aside class=side>
   <div class=brand><a class=logo href="#command" aria-label="Althais"><i aria-hidden=true></i><span>ALTHAIS</span></a><button class=icon-btn id=collapse title="Collapse sidebar" aria-label="Collapse sidebar">
@@ -450,13 +486,17 @@ const I={signout:'<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l4-4-4
  sun:'<circle cx=12 cy=12 r=4 /><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',monitor:'<rect x=3.5 y=4.5 width=17 height=11.5 rx=2 /><path d="M8.5 20h7M12 16v4"/>',
  sliders:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx=16 cy=7 r=2 /><circle cx=10 cy=17 r=2 />',x:'<path d="M6 6l12 12M18 6 6 18"/>'};
 const ico=(k,s=18)=>`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round>${I[k]}</svg>`;
-const NAV=[['Operate',[['command','Command Center'],['discovery','Discovery'],['ask','Ask Althais']]],
- ['Engineer',[['engineering','Engineering'],['models','Models'],['workforce','AI Workforce']]],
- ['Understand',[['intelligence','Intelligence'],['workflows','Workflows']]],
- ['Measure',[['impact','Impact']]],['Configure',[['integrations','Integrations'],['governance','Governance']]]];
+const NAV=[['Workspace',[['command','Command Center'],['agent','Discovery Agent'],['employees','AI Employees'],['ask','Ask Althais'],['approvals','Approvals']]],
+ ['Intelligence',[['organization','Organization'],['workflows','Workflows'],['impact','Impact']]],
+ ['Configuration',[['integrations','Integrations'],['governance','Governance'],['advanced','Advanced Engineering']]]];
+// routes kept outside the sidebar (reached from Advanced Engineering and from links): their titles, and the nav item they belong to
+const HIDDEN={console:['Engineering console','advanced'],discovery:['Discovery pipeline','advanced'],engineering:['Engineering','advanced'],models:['Models','advanced'],
+ workforce:['Agents','advanced'],observation:['Observation','advanced'],intelligence:['Graph explorer','organization'],onboarding:['Set up Althais','command'],opportunity:['Opportunity','command']};
 Object.assign(I,{command:'<rect x=3.5 y=3.5 width=7 height=7 rx=1.5 /><rect x=13.5 y=3.5 width=7 height=4.5 rx=1.5 /><rect x=13.5 y=11 width=7 height=9.5 rx=1.5 /><rect x=3.5 y=13.5 width=7 height=7 rx=1.5 />',
  ask:I.chat,engineering:'<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',models:'<path d="M12 3.5 20 8v8l-8 4.5L4 16V8z"/><path d="M4 8l8 4.5L20 8M12 12.5v8"/>',
- workforce:I.agents,governance:'<path d="M12 3.5 19.5 6v5.5c0 4.5-3.2 8-7.5 9-4.3-1-7.5-4.5-7.5-9V6z"/><path d="m9 12 2 2 4-4"/>'});
+ workforce:I.agents,agent:I.discovery,employees:'<circle cx=9 cy=8 r=3 /><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx=17 cy=9 r=2.3 /><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/>',
+ approvals:'<rect x=4 y=4.5 width=16 height=16 rx=2.5 /><path d="m8.5 12.5 2.5 2.5 4.5-5"/>',organization:'<circle cx=12 cy=5.5 r=2.2 /><circle cx=5.5 cy=18 r=2.2 /><circle cx=18.5 cy=18 r=2.2 /><path d="M12 7.7v4.3M12 12l-5 4.2M12 12l5 4.2"/>',
+ advanced:'<path d="M14.5 5.5a4 4 0 0 0-5.2 5.2L4 16v4h4l5.3-5.3a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.4-.6-.6-2.4z"/>',observation:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx=12 cy=12 r=3 />',governance:'<path d="M12 3.5 19.5 6v5.5c0 4.5-3.2 8-7.5 9-4.3-1-7.5-4.5-7.5-9V6z"/><path d="m9 12 2 2 4-4"/>'});
 window.WS='';window.WSLIST=[];
 try{window.WS=localStorage.getItem('althais-ws')||''}catch(x){}
 async function loadWS(){try{const r=await j('/api/ops/workspaces');window.WSLIST=r.workspaces;const con=r.workspaces.filter(w=>w.connected);
@@ -466,7 +506,7 @@ function drawWS(org){if(org)$('wsorg').textContent=org;const w=window.WSLIST.fin
 function toggleWS(on){const m=$('wsmenu');m.hidden=on===false?true:!m.hidden}
 function setWS(k){window.WS=k;try{localStorage.setItem('althais-ws',k)}catch(x){}toggleWS(false);drawWS();route()}
 document.addEventListener('click',ev=>{if(!ev.target.closest('.wsw'))toggleWS(false)});
-function navHTML(active,badge){$('nav').innerHTML=NAV.map(([g,items])=>`<div class=ng><div class=sec>${g}</div>${items.map(([k,l])=>`<a href="#${k}" class="${k===active?'on':''}" title="${l}">${ico(k,17)}<span class=lbl>${l}</span>${k==='discovery'&&badge?`<span class=badge>${badge}</span>`:''}</a>`).join('')}</div>`).join('')}
+function navHTML(active,badge){$('nav').innerHTML=NAV.map(([g,items])=>`<div class=ng><div class=sec>${g}</div>${items.map(([k,l])=>`<a href="#${k}" class="${k===active?'on':''}" title="${l}">${ico(k,17)}<span class=lbl>${l}</span>${k==='approvals'&&badge?`<span class=badge>${badge}</span>`:''}</a>`).join('')}</div>`).join('')}
 const THEMES=[['light','sun','Light'],['dark','moon','Dark'],['system','monitor','System']];
 function theme(){try{return localStorage.getItem('althais-ops-theme')||'system'}catch(x){return 'system'}}
 function setTheme(t){try{localStorage.setItem('althais-ops-theme',t)}catch(x){}
@@ -481,8 +521,7 @@ function nextTheme(){const o=['light','dark','system'];setTheme(o[(o.indexOf(the
 function drawMini(){const t=theme(),ic=t==='dark'?'moon':t==='light'?'sun':'monitor';
  $('mini').innerHTML=`<button onclick="nextTheme()" title="Theme: ${t} (click to change)">${ico(ic,17)}</button><a href="/logout" title="Sign out">${ico('signout',17)}</a><span class=av title="${e(ME.name)} · ${e(ME.role)}">${e((ME.name||'?').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase())}</span>`}
 drawMini();
-async function refreshChrome(active){navHTML(active,0);try{const d=await j('/api/ops/discovery?ws='+encodeURIComponent(window.WS||''));
- const n=d.cases.filter(c=>c.life==='requires_attention'||c.awaiting.length).length;navHTML(active,n||'')}catch(x){}}
+async function refreshChrome(active){active=(HIDDEN[active]||[])[1]||active;navHTML(active,0);try{const d=await j('/api/ops/approvals?ws='+encodeURIComponent(window.WS||''));navHTML(active,d.count||'')}catch(x){}}
 // The clinic's AI teammates (teammates.py): who's doing what, and everything waiting for a person. Shown on the Command Center.
 const TM_TONE={'Needs a yes':'orange','Working':'green','Idle':'gray','Paused':'red'};
 function teamPanel(tm,ny){if(!tm||!tm.team)return'';
@@ -499,14 +538,16 @@ async function althais(b){b.disabled=true;try{const r=await post('/api/ops/conne
 function header(title,lead,btn){return `<div class=head><div><h1>${title}</h1><p class=lead>${lead}</p></div>${btn||''}</div>`}
 async function vIntelligence(){return header('Intelligence','How Althais understands, engineers, executes and keeps improving this organization&#39;s operations: its intelligence architecture, knowledge graph, business process, where value is lost, and which agents and models act where.','')+'<div class=iw id=intel></div>'}
 async function vAsk(){return '<div class=cb id=chat></div>'}
-const VIEWS={command:()=>PF.command(),discovery:a=>PF.discovery(a),ask:vAsk,engineering:a=>PF.engineering(a),models:a=>PF.models(a),workforce:()=>OpsWF.agents(),
- intelligence:vIntelligence,workflows:()=>PF.workflows(),impact:()=>PF.impact(),integrations:()=>PF.integrations(),governance:()=>PF.governance()};
-const ALIAS={overview:'command',chat:'ask',agents:'workforce',permissions:'governance'};
-const TITLES=Object.fromEntries(NAV.flatMap(g=>g[1]));
+const VIEWS={command:()=>OpsTeam.home(),agent:a=>OpsTeam.agent(a),employees:a=>OpsTeam.employees(a),approvals:()=>OpsTeam.approvals(),onboarding:a=>OpsTeam.onboarding(a),
+ organization:()=>OpsTeam.organization(),opportunity:a=>OpsTeam.opportunity(a),advanced:()=>OpsTeam.advanced(),console:()=>PF.command(),
+ discovery:a=>PF.discovery(a),ask:vAsk,engineering:a=>PF.engineering(a),models:a=>PF.models(a),workforce:()=>OpsWF.agents(),
+ intelligence:vIntelligence,workflows:()=>PF.workflows(),impact:()=>PF.impact(),integrations:()=>PF.integrations(),observation:()=>OpsObserve.page(),governance:()=>PF.governance()};
+const ALIAS={overview:'command',chat:'ask',agents:'workforce',permissions:'governance',team:'employees'};
+const TITLES=Object.assign(Object.fromEntries(NAV.flatMap(g=>g[1])),Object.fromEntries(Object.entries(HIDDEN).map(([k,v])=>[k,v[0]])));
 let ROUTE_N=0;
 async function route(){let [k,arg]=(location.hash.slice(1)||'command').split('/');if(ALIAS[k]){location.replace('#'+ALIAS[k]+(arg?'/'+arg:''));return}
  const key=VIEWS[k]?k:'command',n=++ROUTE_N;refreshChrome(key);document.title=(TITLES[key]||'Althais')+' · Althais';
- $('view').classList.toggle('wide',key==='intelligence'||key==='command'||key==='engineering');$('view').classList.toggle('full',key==='ask');
+ $('view').classList.toggle('wide',['intelligence','command','engineering','console','organization','agent'].includes(key));$('view').classList.toggle('full',key==='ask');
  try{const html=await VIEWS[key](arg);if(n!==ROUTE_N)return;$('view').innerHTML=html;
   if(key==='intelligence'&&window.OpsIntel)OpsIntel.mount($('intel'),window.WS);if(key==='ask'&&window.OpsChat)OpsChat.mount($('chat'),arg)}
  catch(x){if(n===ROUTE_N)$('view').innerHTML=header(TITLES[key]||'','','')+'<div class="empty err">'+e(x.message)+'</div>'}}

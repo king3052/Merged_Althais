@@ -86,6 +86,11 @@ class Adapter:
     def process_stages(self) -> List[Stage]:
         return []
 
+    def questions(self, rule: str, finding: dict) -> List[dict]:
+        """Questions the Discovery Agent asks people when a rule's records can't settle the cause:
+        [{"audience": department, "kind": "question" | "demonstration", "text": ..., "why": ...}]. Default: none."""
+        return []
+
     def record_label(self, etype: str, ext_id: str, attrs: dict) -> Tuple[str, str]:
         """(title, subtitle) for one record's card. The default: its id, and its first two short fields."""
         bits = [str(v) for k, v in attrs.items() if isinstance(v, (str, int, float)) and not isinstance(v, bool) and v != "" and len(str(v)) <= 40]

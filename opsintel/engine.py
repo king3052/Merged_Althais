@@ -155,6 +155,7 @@ def on_findings(db: Session, org: str) -> int:
 def h_discover(db: Session, org: str, p: dict) -> None:
     discovery.run(db, org, "engine")
     on_findings(db, org)
+    jobs.enqueue(db, org, "discovery_agent", {"trigger": "new data"}, key=f"agent:discover:{m.now():%Y%m%d%H%M%S%f}")
 
 
 # ── investigate ────────────────────────────────────────────────────────────────────────────────────────────
@@ -693,6 +694,7 @@ def tick(db: Session, org: str) -> None:
         return
     now = m.now()
     jobs.enqueue(db, org, "discover", {}, key=f"discover:{now:%Y%m%d}:{now.hour // DISCOVER_EVERY_H}")
+    jobs.enqueue(db, org, "discovery_agent", {"trigger": "hourly"}, key=f"agent:hourly:{now:%Y%m%d%H}")
     for c in db.scalars(select(m.OpsCase).where(m.OpsCase.org_key == org, m.OpsCase.stage == "investigating", m.OpsCase.waiting == OBSERVE_WAIT)):
         f = _finding(db, org, c.finding_id)
         pol = autonomy.get(db, org, f.industry) if f is not None else None
@@ -733,3 +735,6 @@ def stage_shown(case: m.OpsCase, agent: Optional[m.OpsAgent], pol: m.OpsPolicy) 
     if agent is not None and agent.status == "improving" and case.stage in ("active", "monitoring"):
         return "improving"
     return case.stage
+
+
+from opsintel import discovery_agent as _discovery_agent   # noqa: E402,F401  (registers the "discovery_agent" job handler)

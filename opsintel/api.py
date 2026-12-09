@@ -225,10 +225,11 @@ def load_demo(industry: str, request: Request, db=Depends(_db)):
         return JSONResponse({"error": "No demo for that industry."}, status_code=404)
     name = f"SYNTHETIC {industry} demo"
     row = db.scalar(select(m.OpsConnector).where(m.OpsConnector.org_key == org, m.OpsConnector.name == name))
+    tables = {"tables": synthetic.GENERATORS[industry](history=synthetic.HISTORY[industry]), "cursor_fields": synthetic.CURSORS[industry]}
     if row is None:
-        row = ingest.create_connector(db, org, name=name, kind="csv", industry=industry, actor=u.email, synthetic=True, simulated=True,
-                                      config={"tables": synthetic.GENERATORS[industry](history=synthetic.HISTORY[industry]),
-                                              "cursor_fields": synthetic.CURSORS[industry]})
+        row = ingest.create_connector(db, org, name=name, kind="csv", industry=industry, actor=u.email, synthetic=True, simulated=True, config=tables)
+    elif row.synthetic:
+        row.config, row.cursor = m.seal(tables), ""   # loading the demo again re-reads it from the current generator (new planted problems)
     run = ingest.sync(db, org, row, u.email)
     engine.tick(db, org)                       # the engine takes it from here (discover -> investigate -> ...)
     db.commit()
