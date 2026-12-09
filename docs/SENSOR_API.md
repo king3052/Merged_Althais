@@ -70,7 +70,8 @@ Only field paths are returned, logged or audited.
 - Governance shows these audit entries:
   - `ops_sensor_token_created`
   - `ops_sensor_token_revoked`
-  - `ops_sensor_{events,issues,actions}_ingested` (counts only)
+  - `ops_sensor_ingest_summary`: one per sensor per hour (batches, events, issues, actions, awaiting approval, rejected),
+    counted in `ops_sensor_rollups` and written once the hour is over (migration step 11, additive)
   - `ops_sensor_phi_rejected` (paths only)
   - `ops_sensor_action_{approved,rejected}`
   - `ops_sensor_action_result`

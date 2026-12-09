@@ -113,7 +113,7 @@ def test_batches_are_idempotent_and_limited(org):
     huge = {"items": [{"external_id": "x", "title": "t", "detail": "a" * (1024 * 1024)}]}
     assert c.post("/api/ingest/events", json=huge, headers=_h(tok)).status_code == 413
     assert c.post("/api/ingest/events", json={"items": [{"title": "no id"}]}, headers=_h(tok)).status_code == 400
-    assert any("3 received: 3 new" in d for d in _audit(_org_key("sensor-admin@example.test"), "ops_sensor_events_ingested"))
+    assert not _audit(_org_key("sensor-admin@example.test"), "ops_sensor_events_ingested")      # no entry per batch
 
 
 def test_phi_is_refused_with_paths_and_nothing_stored(org, capsys):
@@ -177,7 +177,10 @@ def test_actions_decisions_and_results(org):
     assert done["oa-act-1"]["result_status"] == "done" and done["oa-act-1"]["result_output"] == "Refund simulated"
     key = _org_key("sensor-admin@example.test")
     assert _audit(key, "ops_sensor_action_approved") and _audit(key, "ops_sensor_action_rejected") and _audit(key, "ops_sensor_action_result")
-    assert any("2 awaiting approval" in x for x in _audit(key, "ops_sensor_actions_ingested"))
+    import auth
+    from opsintel import models as m
+    with auth.SessionLocal() as db:
+        assert sum(r.awaiting for r in db.scalars(select(m.OpsSensorRollup).where(m.OpsSensorRollup.org_key == key))) >= 2
 
 
 def test_tokens_are_per_org(org):
@@ -188,3 +191,41 @@ def test_tokens_are_per_org(org):
     mine = admin.get("/api/ops/sensor").json()
     assert all(e["title"] != "Other org event" for e in mine["events"])
     assert all(t["name"] != "other org" for t in mine["tokens"])
+
+
+def test_ingest_is_rolled_up_hourly(org):
+    """One ops_sensor_ingest_summary per sensor per finished hour instead of one entry per batch; the chain stays valid."""
+    import datetime as dt
+    import agent_loop as al
+    import auth
+    from opsintel import models as m
+    admin, *_ = org
+    tok, tid = _token(admin, "rollup")
+    key = _org_key("sensor-admin@example.test")
+    c = _bare()
+    before = len(_audit(key, "ops_sensor_ingest_summary"))
+    for n in range(3):
+        c.post("/api/ingest/events", json={"items": [{"external_id": f"roll-e{n}-{i}", "title": "Queue is long"} for i in range(2)]}, headers=_h(tok))
+    c.post("/api/ingest/issues", json={"items": [{"external_id": "roll-i1", "title": "Queue keeps growing", "severity": "low"}]}, headers=_h(tok))
+    c.post("/api/ingest/actions", json={"items": [{"external_id": "roll-a1", "title": "Add a front desk shift", "status": "pending_approval"}]}, headers=_h(tok))
+    assert c.post("/api/ingest/events", json={"items": [{"external_id": "roll-x", "detail": "SSN 123-45-6789"}]}, headers=_h(tok)).status_code == 422
+    assert c.post("/api/ingest/events", json={"items": [{"title": "no id"}]}, headers=_h(tok)).status_code == 400
+    with auth.SessionLocal() as db:
+        r = db.scalar(select(m.OpsSensorRollup).where(m.OpsSensorRollup.token_id == tid))
+        assert (r.batches, r.events, r.issues, r.actions, r.awaiting, r.rejected) == (5, 6, 1, 1, 1, 2) and r.written_at is None
+    assert len(_audit(key, "ops_sensor_ingest_summary")) == before            # the hour isn't over: nothing written yet
+    assert _audit(key, "ops_sensor_phi_rejected")                              # PHI rejections stay individual
+
+    with auth.SessionLocal() as db:                                            # pretend the hour has passed
+        r = db.scalar(select(m.OpsSensorRollup).where(m.OpsSensorRollup.token_id == tid))
+        r.hour -= dt.timedelta(hours=1)
+        db.commit()
+    assert c.post("/api/ingest/heartbeat", json={"hostname": "test-host"}, headers=_h(tok)).status_code == 200
+    c.post("/api/ingest/heartbeat", json={"hostname": "test-host"}, headers=_h(tok))
+    admin.get("/api/ops/governance")
+    new = _audit(key, "ops_sensor_ingest_summary")[before:]
+    assert len(new) == 1 and "5 batches · 6 events, 1 issues, 1 actions (1 awaiting approval) · 2 rejected" in new[0]
+    gov = [x for x in admin.get("/api/ops/governance").json()["audit"] if x["action"] == "ops_sensor_ingest_summary"]
+    assert gov and gov[0]["actor"] == "sensor:rollup"
+    with auth.SessionLocal() as db:
+        assert al.verify_audit(db, key)["ok"]

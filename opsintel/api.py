@@ -734,6 +734,8 @@ def governance(request: Request, db=Depends(_db)):
     u, org, bad = _who(request, db)
     if bad:
         return bad
+    from opsintel import sensor_api       # write the hourly Ops Agents ingest summaries that are due
+    sensor_api.close_rollups(db, org)
     out = pf.governance(db, org, _ws(request))
     db.commit()
     return {**out, "can_edit": u.role == "admin"}

@@ -90,24 +90,67 @@ def _sensor(request: Request, db: Session) -> Tuple[Optional[m.OpsSensorToken], 
         return None, _err(401, "Unknown or revoked sensor token.")
     al.scope(db, t.org_key)
     t.last_seen_at = m.now()
+    close_rollups(db, t.org_key, t.id)
     return t, None
+
+
+# ── the hourly rollup: Governance gets one ops_sensor_ingest_summary per sensor per hour, not one entry per batch ──
+
+def _hour(d: dt.datetime) -> dt.datetime:
+    return d.replace(minute=0, second=0, microsecond=0)
+
+
+def tally(db: Session, t: m.OpsSensorToken, **inc) -> m.OpsSensorRollup:
+    """Add to this hour's counts for the token (batches, events, issues, actions, awaiting, rejected)."""
+    h = _hour(m.now())
+    r = db.scalar(select(m.OpsSensorRollup).where(m.OpsSensorRollup.org_key == t.org_key, m.OpsSensorRollup.token_id == t.id,
+                                                  m.OpsSensorRollup.hour == h))
+    if r is None:
+        r = m.OpsSensorRollup(org_key=t.org_key, token_id=t.id, hour=h, batches=0, events=0, issues=0, actions=0, awaiting=0, rejected=0)
+        db.add(r)
+    for k, v in inc.items():
+        setattr(r, k, (getattr(r, k) or 0) + v)
+    return r
+
+
+def close_rollups(db: Session, org: str, token_id: Optional[int] = None) -> int:
+    """Write one audit entry for every finished hour not written yet. Returns how many were written."""
+    q = select(m.OpsSensorRollup).where(m.OpsSensorRollup.org_key == org, m.OpsSensorRollup.written_at.is_(None),
+                                        m.OpsSensorRollup.hour < _hour(m.now()))
+    if token_id is not None:
+        q = q.where(m.OpsSensorRollup.token_id == token_id)
+    rows = db.scalars(q.order_by(m.OpsSensorRollup.hour, m.OpsSensorRollup.id)).all()
+    names = {x.id: x.name for x in db.scalars(select(m.OpsSensorToken).where(m.OpsSensorToken.org_key == org))}
+    for r in rows:
+        al.audit(db, org, f"sensor:{names.get(r.token_id, r.token_id)}", "ops_sensor_ingest_summary",
+                 detail=f"{r.hour:%Y-%m-%d %H}:00 UTC: {r.batches} batches · {r.events} events, {r.issues} issues, "
+                        f"{r.actions} actions ({r.awaiting} awaiting approval) · {r.rejected} rejected")
+        r.written_at = m.now()
+    return len(rows)
+
+
+def _refuse(db: Session, t: m.OpsSensorToken, resp: JSONResponse) -> JSONResponse:
+    tally(db, t, rejected=1)
+    db.commit()
+    return resp
 
 
 async def _payload(request: Request, t: m.OpsSensorToken, db: Session, endpoint: str):
     """(parsed body, None) or (None, error response). Enforces the size limit and the PHI guard."""
     raw = await request.body()
     if len(raw) > MAX_BYTES:
-        return None, _err(413, f"Body is over {MAX_BYTES} bytes.")
+        return None, _refuse(db, t, _err(413, f"Body is over {MAX_BYTES} bytes."))
     try:
         body = json.loads(raw or b"{}")
     except ValueError:
-        return None, _err(400, "Body is not JSON.")
+        return None, _refuse(db, t, _err(400, "Body is not JSON."))
     if not isinstance(body, dict):
-        return None, _err(400, "Body must be a JSON object.")
+        return None, _refuse(db, t, _err(400, "Body must be a JSON object."))
     bad = phi_guard.scan(body)
     if bad:
         al.audit(db, t.org_key, f"sensor:{t.name}", "ops_sensor_phi_rejected",
                  detail=f"{endpoint}: {len(bad)} field(s): " + ", ".join(bad)[:200])
+        tally(db, t, rejected=1)
         db.commit()
         print(f"[SENSOR] PHI guard refused {endpoint} from token {t.id}: fields {bad[:20]}", flush=True)   # paths only
         return None, _err(422, "Payload looks like it contains patient data; nothing was stored.", fields=bad)
@@ -160,7 +203,7 @@ async def _batch(request: Request, db: Session, kind: str):
         return bad
     items, bad = _items(body)
     if bad:
-        return bad
+        return _refuse(db, t, bad)
     created = updated = 0
     for x in items:
         _, new = _upsert(db, t, kind, x)
@@ -169,8 +212,7 @@ async def _batch(request: Request, db: Session, kind: str):
     if kind == "action":
         db.flush()
         pending = sum(1 for x in items if str(x.get("status") or "") in PENDING)
-    al.audit(db, t.org_key, f"sensor:{t.name}", f"ops_sensor_{kind}s_ingested",
-             detail=f"{len(items)} received: {created} new, {updated} updated" + (f", {pending} awaiting approval" if kind == "action" else ""))
+    tally(db, t, batches=1, awaiting=pending, **{kind + "s": len(items)})     # counted, not audited per batch
     db.commit()
     return {"ok": True, "received": len(items), "created": created, "updated": updated}
 
@@ -298,6 +340,8 @@ def sensor_page(request: Request, db=Depends(_db)):
     u, org, bad = _who(request, db)
     if bad:
         return bad
+    if close_rollups(db, org):                      # hours that ended while the sensor was quiet
+        db.commit()
     toks = db.scalars(select(m.OpsSensorToken).where(m.OpsSensorToken.org_key == org).order_by(m.OpsSensorToken.id.desc())).all()
     return {**summary(db, org), "tokens": [_token_view(t) for t in toks], "can_manage": u.role == "admin"}
 

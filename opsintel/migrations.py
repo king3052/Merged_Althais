@@ -84,6 +84,12 @@ def _sensor(conn) -> None:
     m.enable_rls(conn)            # ops_sensor_tokens is looked up by hash before the org is known, so it isn't in TENANT_TABLES
 
 
+def _sensor_rollups(conn) -> None:
+    """Additive: one new table for the hourly ingest rollup."""
+    Base.metadata.create_all(conn, tables=[Base.metadata.tables["ops_sensor_rollups"]])
+    m.enable_rls(conn)
+
+
 STEPS: List[Step] = [
     (1, "create ops tables", _create_tables),
     (2, "row-level security on ops tables", _rls),
@@ -95,6 +101,7 @@ STEPS: List[Step] = [
     (8, "operations team: onboarding profile, discovery agent, questions, knowledge, employees, skills", _team),
     (9, "knowledge belongs to a workspace", _knowledge_industry),
     (10, "Ops Agents sensor: tokens and ingested items", _sensor),
+    (11, "Ops Agents sensor: hourly ingest rollup", _sensor_rollups),
 ]
 
 

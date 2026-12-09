@@ -594,6 +594,25 @@ class OpsSensorItem(Base):
     updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now, onupdate=now)
 
 
+class OpsSensorRollup(Base):
+    """One hour of ingest from one sensor token, counted here instead of one audit entry per batch. When the hour has
+    passed, sensor_api.close_rollups appends a single ops_sensor_ingest_summary entry to the (append-only, hash-chained)
+    audit log and stamps written_at."""
+    __tablename__ = "ops_sensor_rollups"
+    __table_args__ = (UniqueConstraint("org_key", "token_id", "hour", name="uq_ops_sensor_rollup"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    token_id: Mapped[int] = mapped_column(Integer, index=True)
+    hour: Mapped[dt.datetime] = mapped_column(DateTime, index=True)       # UTC, minutes and seconds zero
+    batches: Mapped[int] = mapped_column(Integer, default=0)
+    events: Mapped[int] = mapped_column(Integer, default=0)               # items received
+    issues: Mapped[int] = mapped_column(Integer, default=0)
+    actions: Mapped[int] = mapped_column(Integer, default=0)
+    awaiting: Mapped[int] = mapped_column(Integer, default=0)             # actions that arrived awaiting approval
+    rejected: Mapped[int] = mapped_column(Integer, default=0)             # requests refused: PHI, size or malformed
+    written_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+
+
 class OpsSchemaMigration(Base):
     __tablename__ = "ops_schema_migrations"
     version: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -606,7 +625,7 @@ TENANT_TABLES = ("ops_connectors", "ops_sync_runs", "ops_entities", "ops_events"
                  "ops_actions", "ops_jobs", "ops_models", "ops_training_runs",
                  "ops_obs_policies", "ops_obs_invites", "ops_obs_enrollments", "ops_obs_events",
                  "ops_org_profiles", "ops_agent_runs", "ops_investigations", "ops_questions", "ops_knowledge", "ops_employees",
-                 "ops_sensor_items")
+                 "ops_sensor_items", "ops_sensor_rollups")
 
 
 def enable_rls(conn) -> bool:
