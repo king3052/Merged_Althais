@@ -203,8 +203,10 @@ def test_clinic_setup_saves_windows_rates_sites_and_the_report_uses_them():
     c = _client("ready-biller@example.com")
     assert c.get("/clinic-setup").status_code == 200
     with auth.SessionLocal() as db:
-        monitor.add_file(db, "Ready Clinic", "a.835", lm.build_835("BLUE CROSS", "2026-09-10",
-                         [_claim(f"R{i}", "2026-09-01", [_ok("99213", 80.0)]) for i in range(4)], "BL"), "upload")
+        # dates relative to today: monitor.analyse uses the real clock, so fixed dates expire (the 90-day window below)
+        paid, seen = (dt.date.today() - dt.timedelta(days=40)).isoformat(), (dt.date.today() - dt.timedelta(days=50)).isoformat()
+        monitor.add_file(db, "Ready Clinic", "a.835", lm.build_835("BLUE CROSS", paid,
+                         [_claim(f"R{i}", seen, [_ok("99213", 80.0)]) for i in range(4)], "BL"), "upload")
         db.commit()
     v = c.get("/api/clinic-setup").json()
     assert v["payersSeen"][0]["name"] == "BLUE CROSS" and v["npisSeen"][0]["npi"] == "1111111112"
