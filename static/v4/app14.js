@@ -27,6 +27,7 @@
   V.pages.assessment = framed('assessment', '/assessment');
   V.pages.trials = framed('trials', '/trials');
   V.pages.autofill = framed('autofill', '/autofill');
+  V.pages.pilot = framed('pilot', '/pilot');
   V.pages.clinicsetup = framed('clinicsetup', '/clinic-setup');
   V.pages.precheck = framed('precheck', '/precheck');
   V.pages.agentreview = framed('agentreview', '/agent-review');
