@@ -87,6 +87,7 @@ def test_expired_invite_is_refused(org):
 
 def test_events_are_stored_redacted_and_deduplicated(org):
     admin, biller, *_ = org
+    admin.put("/api/ops/observe/policy", json={"healthcare_mode": False})   # a freight app: general redaction rules
     d, _, st = _device(admin)
     evs = [_ev(), _ev("field_change", label="Contact jane.doe@acme.test or 614-555-0199", field_kind="text", meta={"keys": 12, "pasted": True, "value": "SECRET"}),
            _ev("navigate", url="https://mail.example.test/inbox/9f8e7d6c5b4a39281706f5e4d3c2b1a0"),
@@ -112,6 +113,30 @@ def test_events_are_stored_redacted_and_deduplicated(org):
     assert "@" not in fc["label"] and "555" not in fc["label"] and "[email]" in fc["label"]
     assert fc["meta"] == {"keys": 12, "pasted": True}                                                # unknown keys dropped
     assert page["totals"]["events"] >= 3 and not page["invites"] and all(not e["label"] for e in page["enrollments"])   # biller: no names
+    admin.put("/api/ops/observe/policy", json={"healthcare_mode": True})
+
+
+def test_healthcare_mode_keeps_only_interface_words(org):
+    """In healthcare mode a label is kept only if it's an interface word, and a path segment only if it's a route word:
+    a patient's name on a schedule row, in a heading or in a path never reaches the server's table."""
+    admin, biller, *_ = org
+    before = admin.get("/api/ops/observe").json()["policy"]["sites"]
+    admin.put("/api/ops/observe/policy", json={"healthcare_mode": True,
+                                                "sites": before + [{"match": "ehr.example.test", "app": "Mock EHR"}]})
+    d, _, st = _device(admin, "HC test")
+    evs = [_ev("click", label="Jane Doe", url="https://ehr.example.test/patients/jane-doe/chart/48213"),
+           _ev("click", label="Save", url="https://ehr.example.test/claims/77881"),
+           _ev("task_start", label="Chart: Maria Lopez", field_kind="form", url="https://ehr.example.test/denials"),
+           _ev("field_focus", label="Member ID", field_kind="text", url="https://ehr.example.test/denials")]
+    out = d.post("/api/observe/events", json={"events": evs}).json()
+    assert out["accepted"] == 4
+    rows = [e for e in biller.get("/api/ops/observe").json()["recent"] if e["pid"] == st["pid"]]
+    blob = repr(rows).lower()
+    assert "jane" not in blob and "doe" not in blob and "maria" not in blob and "lopez" not in blob
+    pages = {e["page"] for e in rows}
+    assert "/patients/:x/chart/:id" in pages and "/claims/:id" in pages
+    assert {e["label"] for e in rows} == {"", "save", "member id"}
+    admin.put("/api/ops/observe/policy", json={"sites": before})
 
 
 def test_capture_switches_and_pauses_stop_collection(org):
