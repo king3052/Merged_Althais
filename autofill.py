@@ -708,6 +708,67 @@ async def api_excel(request: Request, template: UploadFile = File(...), set: str
 #  Page
 # ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
+# What task mining saw being typed into more than one system, in autofill's terms. The observer only knows coarse field
+# types (it never keeps values); these are the standard fields each one becomes.
+MINED_TO_FIELDS: Dict[str, List[str]] = {
+    "member_id": ["member_id"], "patient_id": ["mrn"], "dob": ["dob"], "date": ["dos"], "person_name": ["first_name", "last_name"],
+    "procedure_code": ["cpt_1"], "diagnosis_code": ["diagnosis_1"], "amount": ["charge"], "payer": ["payer"], "npi": ["provider_npi"],
+    "phone": ["phone"], "address": ["address1", "city", "state", "zip"],
+}
+
+
+def mined_suggestions(flows: List[dict], profile_hosts: List[str]) -> dict:
+    """flows: observe workflows (observe_mining.workflows). Returns one row per re-typed field type: how often a week it is
+    typed into 2+ systems, in which workflows and on which sites, which standard fields autofill uses for it, and the sites
+    that still need Set up this page."""
+    labels = {k: lbl for k, lbl, _, _ in FIELDS}
+    rows: Dict[str, dict] = {}
+    for w in flows:
+        hosts = []
+        for sc in w.get("screens", []):
+            h = sc.split(" | ")[0].split("/")[0].lower()
+            if "." in h and h not in hosts:
+                hosts.append(h)
+        for r in w.get("rekeyed", []):
+            t = r["fieldType"]
+            row = rows.setdefault(t, {"fieldType": t, "fields": [{"key": k, "label": labels[k]} for k in MINED_TO_FIELDS.get(t, [])],
+                                      "perWeek": 0.0, "workflows": [], "apps": [], "hosts": []})
+            row["perWeek"] += r["share"] * w.get("runsPerWeek", 0)
+            row["workflows"].append({"name": w["name"], "share": r["share"], "runsPerWeek": w.get("runsPerWeek", 0)})
+            row["apps"] += [a for a in w.get("apps", []) if a not in row["apps"]]
+            row["hosts"] += [h for h in hosts if h not in row["hosts"]]
+    out = sorted(rows.values(), key=lambda x: -x["perWeek"])
+    for x in out:
+        x["perWeek"] = round(x["perWeek"], 1)
+        x["coveredBy"] = "autofill" if x["fields"] else None
+        x["notSetUp"] = [h for h in x["hosts"] if not any(p == h or p.endswith("." + h) or h.endswith("." + p) for p in profile_hosts)]
+    hosts_all = sorted({h for x in out for h in x["hosts"] if x["fields"]})
+    return {"fields": out, "sitesToSetUp": [h for h in hosts_all if h not in {p for p in profile_hosts}],
+            "covered": sum(1 for x in out if x["fields"]), "total": len(out)}
+
+
+@router.get("/api/autofill/suggestions")
+def api_suggestions(request: Request, db=Depends(get_db)):
+    """Signed-in staff only (not the extension): reads task mining for this clinic."""
+    import billing_activation as ba
+    import observe as obs
+    import observe_mining as om
+    user = current_user(request, db)
+    if not user:
+        return JSONResponse({"error": "Sign in."}, status_code=401)
+    org = ba.org_of(user)
+    obs.al.scope(db, org)
+    ev = obs._events(db, org)
+    sess = om.sessions(ev) if ev else []
+    flows = om.workflows(sess) if sess else []
+    ns = _org_namespace(user)
+    _scope(db, ns)
+    hosts = [r.title for r in db.scalars(select(AutofillStore).where(AutofillStore.org_key == ns, AutofillStore.kind == "profile"))]
+    out = mined_suggestions(flows, hosts)
+    out.update({"steps": len(ev), "workflows": len(flows)})
+    return JSONResponse(out, headers=HEADERS)
+
+
 @router.get("/autofill", response_class=HTMLResponse)
 def autofill_page(request: Request, db=Depends(get_db)):
     user = current_user(request, db)
@@ -730,13 +791,16 @@ table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}th,td{
 .fine{font-size:12px;color:var(--muted)}.err{color:var(--bad);font-size:12.5px;min-height:18px}.ok{color:var(--good);font-size:12.5px}
 .flow{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px}.flow div{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--ink2)}.flow b{display:block;color:var(--ink);font-size:13px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.pill{display:inline-block;background:var(--soft);border-radius:99px;padding:1px 8px;margin:1px 3px 1px 0;font-size:12px;color:var(--ink2)}.pill.todo{background:#fff4e0;color:#8a5300}.pill.done{background:var(--good-bg);color:var(--good)}
+.big{font-size:20px;font-weight:600;color:var(--ink)}
 </style></head><body>
 <header><h1>Autofill</h1><p>Type a patient's details once; Althais fills them into your EHR, payer portals and spreadsheets. It fills and outlines the fields, and a person always presses the site's own Save or Submit.</p></header>
 <main>
 <section class=wide><h2>How it works</h2><div class=flow>
 <div><b>1. Records</b>Upload a spreadsheet of patients (any column names), or use the made-up demo set. Stored encrypted for your clinic.</div>
-<div><b>2. Web forms</b>In the Althais browser extension, open Autofill on any page, press <i>Set up this page</i> once (it suggests the matches; you fix any by clicking the field), then <i>Fill</i>. It never presses a button for you.</div>
+<div><b>2. Web forms</b>In the Althais browser extension, open Autofill on any page, press <i>Set up this page</i> once (it suggests the matches; you fix any by clicking the field), then <i>Fill</i>. Or press <i>Capture from this page</i> on a patient's chart, then <i>Fill</i> in the portal. It never presses a button for you.</div>
 <div><b>3. Excel</b>Upload a template you already use (a log, a payer form, a referral sheet) and download it filled: one row per patient for a table, or the cells next to each label for a form.</div></div></section>
+<section class=wide id=mined><h2>What task mining saw being typed twice</h2><p class=lede>From the screens your staff agreed to record on <a href="/observe">Task mining</a>: fields typed into more than one system in the same task. No values are ever recorded, only which kind of field it was.</p><div id=minedBody class=fine>Loading…</div></section>
 <section><h2>Record sets</h2><p class=lede>The patients autofill can use.</p><table id=sets></table>
 <h2 style="margin-top:16px">Add a spreadsheet</h2><form id=upForm><div class=row><input type=file name=file accept=.csv,.xlsx required> <input type=text name=title placeholder="Name, e.g. December registrations"></div>
 <div id=cols class=fine></div>
@@ -775,5 +839,15 @@ $('#xlForm [name=template]').onchange=async ev=>{const f=ev.target.files[0];if(!
 $('#xlForm').onsubmit=async ev=>{ev.preventDefault();$('#xlErr').textContent='';const r=await fetch('/api/autofill/excel',{method:'POST',body:new FormData(ev.target)});
   if(!r.ok){let b={};try{b=await r.json()}catch(_){}$('#xlErr').textContent=b.error||'Error';return}
   const blob=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(r.headers.get('Content-Disposition')||'').split('filename=')[1]?.replace(/"/g,'')||'filled.xlsx';a.click()};
-load();
+async function mined(){const B=$('#minedBody');let m;try{m=await j('/api/autofill/suggestions')}catch(e){B.textContent=e.message;return}
+  B.textContent='';if(!m.fields.length){B.innerHTML=m.steps?'Nothing re-typed across systems yet in '+m.steps.toLocaleString()+' recorded steps.':'No task mining yet. Once staff record a few days on <a href="/observe">Task mining</a>, the fields they type twice show up here.';return}
+  const per=m.fields.reduce((a,x)=>a+(x.fields.length?x.perWeek:0),0);
+  B.insertAdjacentHTML('beforeend','<div class=row><span class=big>'+Math.round(per)+'</span> times a week a field autofill knows is typed again into a second system, across '+m.workflows+' recorded task'+(m.workflows==1?'':'s')+'.</div>');
+  const T=el('table');T.insertAdjacentHTML('beforeend','<tr><th>Typed twice</th><th>A week</th><th>In</th><th>Autofill fields</th><th>Sites</th></tr>');
+  for(const x of m.fields){const tr=el('tr');tr.append(el('td',null,x.fieldType.replace(/_/g,' ')),el('td',null,String(x.perWeek)));
+    tr.append(el('td',null,x.workflows.map(w=>w.name+' ('+Math.round(w.share*100)+'% of runs)').join('; ')));
+    const f=el('td');if(x.fields.length)x.fields.forEach(k=>f.append(el('span','pill',k.label)));else f.append(el('span','fine','Not an autofill field yet'));tr.append(f);
+    const h=el('td');x.hosts.forEach(k=>h.append(el('span','pill '+(x.notSetUp.includes(k)?'todo':'done'),(x.notSetUp.includes(k)?'set up: ':'✓ ')+k)));tr.append(h);T.append(tr)}
+  B.append(T);if(m.sitesToSetUp.length)B.insertAdjacentHTML('beforeend','<p class=fine>Next: open each orange site in the browser extension and press <i>Set up this page</i> once. After that, <i>Capture</i> on the first system and <i>Fill</i> on the second replaces the re-typing.</p>')}
+load();mined();
 </script></body></html>"""

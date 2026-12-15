@@ -161,3 +161,33 @@ def test_capture_needs_a_baa_or_test_mode_and_merges_records():
     assert c.post("/api/autofill/capture", json={"host": "x.example.com", "values": {"bogus": "1"}}).status_code == 400
     sets = c.get("/api/autofill/records").json()["sets"]
     assert any(s["title"] == "Captured from browser" and s["count"] == 1 for s in sets)
+
+
+def test_mined_suggestions_map_retyped_fields_and_sites():
+    import autofill as A
+    flows = [{"name": "Claim follow-up", "runsPerWeek": 20, "apps": ["payer_portal", "ehr"],
+              "screens": ["payer.test/claim-status | claim status", "ehr.test/patients/:x | chart"],
+              "rekeyed": [{"fieldType": "member_id", "share": 0.9}, {"fieldType": "claim_id", "share": 0.5}]},
+             {"name": "Eligibility check", "runsPerWeek": 10, "apps": ["payer_portal"], "screens": ["payer.test/eligibility | eligibility"],
+              "rekeyed": [{"fieldType": "member_id", "share": 1.0}, {"fieldType": "person_name", "share": 0.4}]}]
+    m = A.mined_suggestions(flows, ["ehr.test"])
+    top = m["fields"][0]
+    assert top["fieldType"] == "member_id" and top["perWeek"] == 28.0 and [f["key"] for f in top["fields"]] == ["member_id"]
+    assert top["notSetUp"] == ["payer.test"] and m["sitesToSetUp"] == ["payer.test"]
+    name = next(x for x in m["fields"] if x["fieldType"] == "person_name")
+    assert [f["key"] for f in name["fields"]] == ["first_name", "last_name"]
+    assert next(x for x in m["fields"] if x["fieldType"] == "claim_id")["fields"] == []
+    assert m["covered"] == 2 and m["total"] == 3
+    assert A.mined_suggestions([], [])["fields"] == []
+
+
+def test_suggestions_endpoint_reads_this_clinics_task_mining(monkeypatch):
+    monkeypatch.setenv("BILLING_SANDBOX_ORGS", "Mining Clinic")
+    c = _client(role="admin", org="Mining Clinic")
+    assert c.get("/api/autofill/suggestions").json()["fields"] == []
+    r = c.post("/api/observe/demo")
+    assert r.status_code == 200, r.text
+    m = c.get("/api/autofill/suggestions").json()
+    assert m["steps"] > 100 and any(x["fieldType"] == "member_id" and x["perWeek"] > 0 for x in m["fields"])
+    other = _client(role="admin", org="Other Mining Clinic")
+    assert other.get("/api/autofill/suggestions").json()["fields"] == []
