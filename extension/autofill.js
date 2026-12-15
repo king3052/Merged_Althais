@@ -1,7 +1,8 @@
 // Althais Autofill, put into a page only when a person opens Autofill in the side panel.
-// It reads which form fields a page has (their id, name and label) and never sends what is typed in them anywhere
-// (it only checks whether a field is empty, so it does not type over something). It fills the fields a
-// person asks it to fill, and outlines them. It never presses a button, submits a form, or sends a field's value.
+// It finds a page's form fields (their id, name and label). Values move only when a person presses a button:
+//   Fill this page     writes a patient's details into the fields it was set up for, outlines them, and stops.
+//   Capture this page  reads the fields it was set up for (and only those) so the details can be filled elsewhere.
+// It never presses a button, submits a form, or reads anything else on the page.
 (function () {
   if (globalThis.__althaisAutofill) return;
   const SKIP_TYPES = /^(submit|button|image|reset|hidden|password|file|checkbox|radio|range|color)$/i;
@@ -139,7 +140,22 @@
     return out;
   }
 
+  // Capture: the values of the mapped fields only (a dropdown gives its visible choice: "Female", not "1").
+  function capture(map) {
+    const out = {};
+    for (const [k, d] of Object.entries(map || {})) {
+      const el = find(d);
+      if (!el) continue;
+      let v = el.tagName === "SELECT" ? (el.selectedIndex > 0 ? el.options[el.selectedIndex].text : "") : el.value;
+      v = (v || "").trim();
+      if (!v) continue;
+      out[k] = v.slice(0, 200);
+      el.style.outline = "2px solid #1d5bb8"; el.style.outlineOffset = "1px";
+    }
+    return out;
+  }
+
   function unmark() { for (const el of fields()) { el.style.outline = ""; el.style.outlineOffset = ""; } }
 
-  globalThis.__althaisAutofill = { scan, teach, clear, fill, unmark };
+  globalThis.__althaisAutofill = { scan, teach, clear, fill, capture, unmark };
 })();

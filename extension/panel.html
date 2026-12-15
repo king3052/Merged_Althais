@@ -65,11 +65,12 @@
     <label>Records<select id="afSet"></select></label>
     <label>Patient<input id="afQ" placeholder="Search by name, date of birth or MRN" spellcheck="false"></label>
     <select id="afRec" size="5" style="width:100%"></select>
-    <div class="row"><button id="afFill" class="btn pri" type="button">Fill this page</button><button id="afSetup" class="btn" type="button">Set up this page</button></div>
+    <div class="row"><button id="afFill" class="btn pri" type="button">Fill this page</button><button id="afCap" class="btn" type="button">Capture from this page</button></div>
+    <div class="row"><button id="afSetup" class="btn" type="button">Set up this page</button></div>
     <label class="switch"><input type="checkbox" id="afOver"><span class="track"><span class="knob"></span></span><span class="sw-text"><b>Replace what's already typed</b><span>Off: fields that already have something are left alone</span></span></label>
     <div id="afMap" hidden></div>
     <p id="afMsg" class="msg"></p>
-    <p class="note">Autofill fills and outlines the fields (green: filled, amber: left alone). Check them, then use the page's own Save or Submit: Althais never presses it.</p>
+    <p class="note">Capture from this page reads the patient on screen (the set-up fields only) into "Captured from browser"; open the other system and press Fill. Autofill outlines what it touched (green: filled, amber: left alone, blue: captured). Check, then use the page's own Save or Submit: Althais never presses it.</p>
   </details>
   <details id="diag" class="card"><summary>Trouble reading a page?</summary>
     <p class="note">Builds a report of the page's layout: labels, column names and field names. Every value is masked, so no patient data is included. Send it to Althais so the reader can be tuned to this screen.</p>

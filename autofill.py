@@ -58,7 +58,7 @@ FIELDS: List[Tuple[str, str, str, str]] = [
     ("dos", "Date of service", "Visit", r"date\s*of\s*service|\bdos\b|service\s*date|visit\s*date|encounter\s*date"),
     ("provider_npi", "Provider NPI", "Visit", r"\bnpi\b"),
     ("provider_name", "Provider", "Visit", r"rendering|provider(\s*name)?$|physician|attending|doctor"),
-    ("diagnosis_1", "Diagnosis 1 (ICD-10)", "Visit", r"(diagnosis|dx|icd)[\s\-]*(code)?[\s\-]*(1|a)?$|primary\s*(dx|diagnosis)"),
+    ("diagnosis_1", "Diagnosis 1 (ICD-10)", "Visit", r"(diagnosis|dx|icd(-?10)?)[\s\-]*(code)?[\s\-]*(1|a)?$|primary\s*(dx|diagnosis|icd)"),
     ("diagnosis_2", "Diagnosis 2 (ICD-10)", "Visit", r"(diagnosis|dx|icd)[\s\-]*(code)?[\s\-]*(2|b)$|secondary\s*(dx|diagnosis)"),
     ("cpt_1", "Procedure 1 (CPT)", "Visit", r"(cpt|procedure|hcpcs)[\s\-]*(code)?[\s\-]*1?$"),
     ("cpt_2", "Procedure 2 (CPT)", "Visit", r"(cpt|procedure|hcpcs)[\s\-]*(code)?[\s\-]*2$"),
@@ -388,7 +388,7 @@ def _who(request: Request, db, authorization: Optional[str]) -> Tuple[str, str]:
         a = extension_api._auth(db, authorization)
         if not a:
             raise HTTPException(status_code=401, detail="That extension token isn't valid. Pair the extension again.")
-        return a[0], f"extension:{a[1]}"
+        return a[0], f"extension:{a[2] if len(a) > 2 and a[2] else a[1]}"     # the paired person's user id
     user = current_user(request, db)
     if not user:
         raise HTTPException(status_code=401, detail="Sign in first.")
@@ -414,6 +414,64 @@ def _err(e: HTTPException):
 # ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 #  API
 # ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+# ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+#  Capture: a person presses "Capture from this page" in one system; the details go into the clinic's shared record set
+#  ("Captured from browser"), ready to fill into another system or an Excel template.
+# ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+CAPTURED = "__captured__"
+
+
+def _norm_value(k: str, v) -> str:
+    v = re.sub(r"\s+", " ", str(v or "")).strip()[:200]
+    if k in ("dob", "dos"):
+        return _date(v)
+    if k == "sex":
+        return {"female": "F", "f": "F", "male": "M", "m": "M"}.get(v.lower(), v)
+    if k == "state" and len(v) == 2:
+        return v.upper()
+    return v
+
+
+def merge_record(recs: List[dict], new: dict) -> Tuple[int, bool]:
+    """Add the captured details to the record they belong to (same MRN, or same name and date of birth), else append a
+    new record. Returns (index, created). New non-empty values replace old ones: the screen just read is the latest."""
+    def same(r):
+        if new.get("mrn") and r.get("mrn"):
+            return new["mrn"] == r["mrn"]
+        keys = ("last_name", "first_name", "dob")
+        return all(new.get(k) for k in keys) and all((r.get(k) or "").lower() == new[k].lower() for k in keys)
+    for i, r in enumerate(recs):
+        if same(r):
+            r.update({k: v for k, v in new.items() if v})
+            return i, False
+    recs.append({k: v for k, v in new.items() if v})
+    return len(recs) - 1, True
+
+
+def capture_allowed(db, who: str) -> Tuple[bool, str]:
+    """Reading a patient's details off a screen is patient data: only under a recorded BAA, or in test mode (made-up
+    patients only). who: an email (signed in) or "extension:<user id>" (a paired browser)."""
+    import agent_loop as al
+    import billing_activation as ba
+    import clinic_setup as cs
+    from auth import User
+    if who.startswith("extension:"):
+        uid = who.split(":", 1)[1]
+        u = db.get(User, int(uid)) if uid.isdigit() else None
+    else:
+        u = db.scalar(select(User).where(User.email == who))
+    if not u:
+        return False, "Unknown user."
+    org = ba.org_of(u)
+    if (cs.load(db, org).get("baa") or {}).get("signedAt"):
+        return True, "baa"
+    if al.is_sandbox(org):
+        return True, "test_mode"
+    return False, ("Capturing patient details needs your clinic's BAA with Althais recorded (Clinic Setup), "
+                   "or test mode with made-up patients.")
+
 
 @router.get("/api/autofill/fields")
 def api_fields():
@@ -451,6 +509,38 @@ def api_record(request: Request, set: str, index: int, host: str = "", authoriza
     _audit(db, org, who, "autofill.record_used", f"set {set}, {len(recs[index])} fields, {host[:100]}")
     db.commit()
     return JSONResponse({"values": recs[index], "label": record_label(recs[index], index)}, headers=HEADERS)
+
+
+@router.post("/api/autofill/capture")
+async def api_capture(request: Request, authorization: Optional[str] = Header(None), db=Depends(get_db)):
+    """{"host": "...", "values": {field: value}} from the extension's Capture from this page. Only standard fields are
+    kept. Audited with counts, never values."""
+    try:
+        org, who = _who(request, db, authorization)
+        ok, why = capture_allowed(db, who)
+        email = who
+        if not ok:
+            raise HTTPException(status_code=403, detail=why)
+        body = await request.json()
+        vals = {k: _norm_value(k, v) for k, v in (body.get("values") or {}).items() if k in FIELD_KEYS and str(v or "").strip()}
+        if not vals:
+            raise HTTPException(status_code=400, detail="Nothing to capture: no filled fields matched on this page.")
+    except HTTPException as e:
+        return _err(e)
+    _scope(db, org)
+    row = db.scalar(select(AutofillStore).where(AutofillStore.org_key == org, AutofillStore.kind == "records", AutofillStore.key == CAPTURED))
+    recs = _unseal(row) if row else []
+    idx, created = merge_record(recs, vals)
+    if not row:
+        row = AutofillStore(org_key=org, kind="records", key=CAPTURED, title="Captured from browser", basis="real" if why == "baa" else "synthetic",
+                            created_by=email)
+        db.add(row)
+    row.sealed = crypto_box.seal_text(json.dumps(recs), "autofill", "PHI_ENC_KEY")
+    db.flush()
+    _audit(db, org, who, "autofill.captured", f"{len(vals)} fields from {str(body.get('host', ''))[:100]}, {'new' if created else 'updated'} record")
+    db.commit()
+    return JSONResponse({"set": str(row.id), "index": idx, "created": created, "fields": len(vals),
+                         "label": record_label(recs[idx], idx)}, headers=HEADERS)
 
 
 @router.get("/api/autofill/profile")
@@ -618,6 +708,67 @@ async def api_excel(request: Request, template: UploadFile = File(...), set: str
 #  Page
 # ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
+# What task mining saw being typed into more than one system, in autofill's terms. The observer only knows coarse field
+# types (it never keeps values); these are the standard fields each one becomes.
+MINED_TO_FIELDS: Dict[str, List[str]] = {
+    "member_id": ["member_id"], "patient_id": ["mrn"], "dob": ["dob"], "date": ["dos"], "person_name": ["first_name", "last_name"],
+    "procedure_code": ["cpt_1"], "diagnosis_code": ["diagnosis_1"], "amount": ["charge"], "payer": ["payer"], "npi": ["provider_npi"],
+    "phone": ["phone"], "address": ["address1", "city", "state", "zip"],
+}
+
+
+def mined_suggestions(flows: List[dict], profile_hosts: List[str]) -> dict:
+    """flows: observe workflows (observe_mining.workflows). Returns one row per re-typed field type: how often a week it is
+    typed into 2+ systems, in which workflows and on which sites, which standard fields autofill uses for it, and the sites
+    that still need Set up this page."""
+    labels = {k: lbl for k, lbl, _, _ in FIELDS}
+    rows: Dict[str, dict] = {}
+    for w in flows:
+        hosts = []
+        for sc in w.get("screens", []):
+            h = sc.split(" | ")[0].split("/")[0].lower()
+            if "." in h and h not in hosts:
+                hosts.append(h)
+        for r in w.get("rekeyed", []):
+            t = r["fieldType"]
+            row = rows.setdefault(t, {"fieldType": t, "fields": [{"key": k, "label": labels[k]} for k in MINED_TO_FIELDS.get(t, [])],
+                                      "perWeek": 0.0, "workflows": [], "apps": [], "hosts": []})
+            row["perWeek"] += r["share"] * w.get("runsPerWeek", 0)
+            row["workflows"].append({"name": w["name"], "share": r["share"], "runsPerWeek": w.get("runsPerWeek", 0)})
+            row["apps"] += [a for a in w.get("apps", []) if a not in row["apps"]]
+            row["hosts"] += [h for h in hosts if h not in row["hosts"]]
+    out = sorted(rows.values(), key=lambda x: -x["perWeek"])
+    for x in out:
+        x["perWeek"] = round(x["perWeek"], 1)
+        x["coveredBy"] = "autofill" if x["fields"] else None
+        x["notSetUp"] = [h for h in x["hosts"] if not any(p == h or p.endswith("." + h) or h.endswith("." + p) for p in profile_hosts)]
+    hosts_all = sorted({h for x in out for h in x["hosts"] if x["fields"]})
+    return {"fields": out, "sitesToSetUp": [h for h in hosts_all if h not in {p for p in profile_hosts}],
+            "covered": sum(1 for x in out if x["fields"]), "total": len(out)}
+
+
+@router.get("/api/autofill/suggestions")
+def api_suggestions(request: Request, db=Depends(get_db)):
+    """Signed-in staff only (not the extension): reads task mining for this clinic."""
+    import billing_activation as ba
+    import observe as obs
+    import observe_mining as om
+    user = current_user(request, db)
+    if not user:
+        return JSONResponse({"error": "Sign in."}, status_code=401)
+    org = ba.org_of(user)
+    obs.al.scope(db, org)
+    ev = obs._events(db, org)
+    sess = om.sessions(ev) if ev else []
+    flows = om.workflows(sess) if sess else []
+    ns = _org_namespace(user)
+    _scope(db, ns)
+    hosts = [r.title for r in db.scalars(select(AutofillStore).where(AutofillStore.org_key == ns, AutofillStore.kind == "profile"))]
+    out = mined_suggestions(flows, hosts)
+    out.update({"steps": len(ev), "workflows": len(flows)})
+    return JSONResponse(out, headers=HEADERS)
+
+
 @router.get("/autofill", response_class=HTMLResponse)
 def autofill_page(request: Request, db=Depends(get_db)):
     user = current_user(request, db)
@@ -640,13 +791,16 @@ table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}th,td{
 .fine{font-size:12px;color:var(--muted)}.err{color:var(--bad);font-size:12.5px;min-height:18px}.ok{color:var(--good);font-size:12.5px}
 .flow{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px}.flow div{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--ink2)}.flow b{display:block;color:var(--ink);font-size:13px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.pill{display:inline-block;background:var(--soft);border-radius:99px;padding:1px 8px;margin:1px 3px 1px 0;font-size:12px;color:var(--ink2)}.pill.todo{background:#fff4e0;color:#8a5300}.pill.done{background:var(--good-bg);color:var(--good)}
+.big{font-size:20px;font-weight:600;color:var(--ink)}
 </style></head><body>
 <header><h1>Autofill</h1><p>Type a patient's details once; Althais fills them into your EHR, payer portals and spreadsheets. It fills and outlines the fields, and a person always presses the site's own Save or Submit.</p></header>
 <main>
 <section class=wide><h2>How it works</h2><div class=flow>
 <div><b>1. Records</b>Upload a spreadsheet of patients (any column names), or use the made-up demo set. Stored encrypted for your clinic.</div>
-<div><b>2. Web forms</b>In the Althais browser extension, open Autofill on any page, press <i>Set up this page</i> once (it suggests the matches; you fix any by clicking the field), then <i>Fill</i>. It never presses a button for you.</div>
+<div><b>2. Web forms</b>In the Althais browser extension, open Autofill on any page, press <i>Set up this page</i> once (it suggests the matches; you fix any by clicking the field), then <i>Fill</i>. Or press <i>Capture from this page</i> on a patient's chart, then <i>Fill</i> in the portal. It never presses a button for you.</div>
 <div><b>3. Excel</b>Upload a template you already use (a log, a payer form, a referral sheet) and download it filled: one row per patient for a table, or the cells next to each label for a form.</div></div></section>
+<section class=wide id=mined><h2>What task mining saw being typed twice</h2><p class=lede>From the screens your staff agreed to record on <a href="/observe">Task mining</a>: fields typed into more than one system in the same task. No values are ever recorded, only which kind of field it was.</p><div id=minedBody class=fine>Loading…</div></section>
 <section><h2>Record sets</h2><p class=lede>The patients autofill can use.</p><table id=sets></table>
 <h2 style="margin-top:16px">Add a spreadsheet</h2><form id=upForm><div class=row><input type=file name=file accept=.csv,.xlsx required> <input type=text name=title placeholder="Name, e.g. December registrations"></div>
 <div id=cols class=fine></div>
@@ -685,5 +839,15 @@ $('#xlForm [name=template]').onchange=async ev=>{const f=ev.target.files[0];if(!
 $('#xlForm').onsubmit=async ev=>{ev.preventDefault();$('#xlErr').textContent='';const r=await fetch('/api/autofill/excel',{method:'POST',body:new FormData(ev.target)});
   if(!r.ok){let b={};try{b=await r.json()}catch(_){}$('#xlErr').textContent=b.error||'Error';return}
   const blob=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(r.headers.get('Content-Disposition')||'').split('filename=')[1]?.replace(/"/g,'')||'filled.xlsx';a.click()};
-load();
+async function mined(){const B=$('#minedBody');let m;try{m=await j('/api/autofill/suggestions')}catch(e){B.textContent=e.message;return}
+  B.textContent='';if(!m.fields.length){B.innerHTML=m.steps?'Nothing re-typed across systems yet in '+m.steps.toLocaleString()+' recorded steps.':'No task mining yet. Once staff record a few days on <a href="/observe">Task mining</a>, the fields they type twice show up here.';return}
+  const per=m.fields.reduce((a,x)=>a+(x.fields.length?x.perWeek:0),0);
+  B.insertAdjacentHTML('beforeend','<div class=row><span class=big>'+Math.round(per)+'</span> times a week a field autofill knows is typed again into a second system, across '+m.workflows+' recorded task'+(m.workflows==1?'':'s')+'.</div>');
+  const T=el('table');T.insertAdjacentHTML('beforeend','<tr><th>Typed twice</th><th>A week</th><th>In</th><th>Autofill fields</th><th>Sites</th></tr>');
+  for(const x of m.fields){const tr=el('tr');tr.append(el('td',null,x.fieldType.replace(/_/g,' ')),el('td',null,String(x.perWeek)));
+    tr.append(el('td',null,x.workflows.map(w=>w.name+' ('+Math.round(w.share*100)+'% of runs)').join('; ')));
+    const f=el('td');if(x.fields.length)x.fields.forEach(k=>f.append(el('span','pill',k.label)));else f.append(el('span','fine','Not an autofill field yet'));tr.append(f);
+    const h=el('td');x.hosts.forEach(k=>h.append(el('span','pill '+(x.notSetUp.includes(k)?'todo':'done'),(x.notSetUp.includes(k)?'set up: ':'✓ ')+k)));tr.append(h);T.append(tr)}
+  B.append(T);if(m.sitesToSetUp.length)B.insertAdjacentHTML('beforeend','<p class=fine>Next: open each orange site in the browser extension and press <i>Set up this page</i> once. After that, <i>Capture</i> on the first system and <i>Fill</i> on the second replaces the re-typing.</p>')}
+load();mined();
 </script></body></html>"""

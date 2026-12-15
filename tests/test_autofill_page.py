@@ -95,3 +95,38 @@ def test_saved_setup_finds_fields_after_the_page_changes(page):
     assert set(prof["fields"]) == {"first_name", "city"}
     out = page.evaluate("([m,v]) => globalThis.__althaisAutofill.fill(m, v, false)", [prof["fields"], A.DEMO_RECORDS[1]])
     assert sorted(out["filled"]) == ["city", "first_name"]
+
+
+CHART = (ROOT / "static" / "mock-emr" / "patient.html").as_uri()
+PORTAL = (ROOT / "static" / "mock-emr" / "portal.html").as_uri()
+
+
+def _open(browser, url):
+    pg = browser.new_page()
+    pg.goto(url)
+    pg.evaluate("window.chrome = window.chrome || {}; chrome.runtime = {sendMessage: () => {}};")
+    pg.add_script_tag(content=SCRIPT)
+    return pg
+
+
+def test_capture_from_a_chart_then_fill_a_portal(browser):
+    import autofill as A
+    pats, order = _patterns()
+    chart = _open(browser, CHART)
+    m = chart.evaluate("([p,o]) => globalThis.__althaisAutofill.scan(p, o)", [pats, order])["suggested"]
+    got = chart.evaluate("(m) => globalThis.__althaisAutofill.capture(m)", m)
+    assert got["first_name"] == "Rosa" and got["sex"] == "Female" and got["member_id"] == "XQZ900003307"
+    assert got["provider_npi"] == "1111111112" and got["diagnosis_1"] == "I10"
+    assert "Clinical notes" not in repr(got)                               # only mapped fields are read
+    rec = {k: A._norm_value(k, v) for k, v in got.items()}
+    assert rec["dob"] == "1967-10-29" and rec["sex"] == "F" and rec["dos"] == "2026-12-15"
+    chart.close()
+    portal = _open(browser, PORTAL)
+    pm = portal.evaluate("([p,o]) => globalThis.__althaisAutofill.scan(p, o)", [pats, order])["suggested"]
+    out = portal.evaluate("([m,v]) => globalThis.__althaisAutofill.fill(m, v, false)", [pm, rec])
+    v = lambda sel: portal.eval_on_selector(sel, "e => e.value")
+    assert v("[name=subscriberId]") == "XQZ900003307" and v("[name=mlast]") == "Ejemplo"
+    assert v("[name=mdob]") == "1967-10-29" and v("[name=mgender]") == "FEMALE" and v("[name=svc]") == "12/15/2026"
+    assert v("[name=dx]") == "I10" and v("[name=npi]") == "1111111112" and len(out["filled"]) >= 9
+    assert portal.evaluate("[window.__submitted||0, window.__clicked||0]") == [0, 0]
+    portal.close()

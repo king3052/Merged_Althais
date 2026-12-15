@@ -598,6 +598,8 @@ def sandbox_orgs() -> set:
 
 
 def environment_for(org_key: str) -> str:
+    if os.environ.get("TEST_SITE"):        # test.althais.com: every clinic is in test mode, nothing can reach a real payer
+        return "sandbox"
     return "sandbox" if org_key in sandbox_orgs() else "production"
 
 

@@ -30,6 +30,7 @@ import io
 import json
 import random
 import re
+from collections import Counter
 from dataclasses import dataclass, field, asdict
 from typing import Dict, Iterable, List, Optional
 
@@ -54,6 +55,7 @@ class Patient:
     meds: List[str] = field(default_factory=list)            # generic names, lower case
     labs: Dict[str, float] = field(default_factory=dict)
     facts: Dict[str, object] = field(default_factory=dict)   # pregnant: bool, smoker: bool, symptom_days: int
+    display: Dict[str, str] = field(default_factory=dict)     # name, mrn, dob, phone: made-up, or a clinic's own under a BAA
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -71,7 +73,7 @@ def patient_from_dict(d: dict) -> Patient:
     return Patient(id=str(d.get("id", "")), age=d.get("age"), sex=(d.get("sex") or "").upper()[:1],
                    conditions=[c for c in d.get("conditions") or []], meds=[_norm_med(m) for m in d.get("meds") or []],
                    labs={k: float(v) for k, v in (d.get("labs") or {}).items() if v not in (None, "")},
-                   facts=dict(d.get("facts") or {}))
+                   facts=dict(d.get("facts") or {}), display=dict(d.get("display") or {}))
 
 
 CSV_COLUMNS = ["id", "age", "sex", "conditions", "meds"] + list(LABS) + ["pregnant", "smoker", "symptom_days"]
@@ -190,9 +192,20 @@ def cohort(n: int = 300, seed: int = 7) -> List[Patient]:
         labs["weight_kg"] = round(bmi * (1.62 if sex == "F" else 1.76) ** 2, 1)
         if rng.random() < 0.6:
             labs["alt"] = int(max(8, rng.gauss(26, 12)))
+        first = rng.choice(_FIRST_F if sex == "F" else _FIRST_M)
+        name = f"{rng.choice(_LAST)}, {first}"
+        dob = f"{2026 - age:04d}-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}"
         out.append(Patient(id=f"P{i + 1:04d}", age=age, sex=sex, conditions=sorted(set(cond)),
-                           meds=sorted(set(meds)), labs=labs, facts=facts))
+                           meds=sorted(set(meds)), labs=labs, facts=facts,
+                           display={"name": name, "mrn": f"DEMO-{20000 + i}", "dob": dob, "made_up": "1"}))
     return out
+
+
+# Made-up names for the demo panel (obviously invented surnames, so a demo screenshot can't be mistaken for a chart)
+_FIRST_F = ["Ava", "Mia", "Rosa", "Iris", "Tess", "Zoe", "June", "Olga", "Norma", "Ruth", "Bea", "Lucy", "Dina", "Priya", "Marisol"]
+_FIRST_M = ["Leo", "Owen", "Hugo", "Eli", "Kai", "Sam", "Abe", "Tom", "Wes", "Carl", "Dale", "Grant", "Jonah", "Ruben", "Felix"]
+_LAST = ["Testa", "Faux", "Mockley", "Sampleton", "Placeholder", "Notreal", "Imaginary", "Pretend", "Fakename", "Dummy",
+         "Madeup", "Specimen", "Phantom", "Fictive", "Simulated", "Invented", "Doesntexist", "Unreal", "Fakerson", "Nonesuch"]
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -274,19 +287,43 @@ def check(c: dict, p: Patient) -> str:
     return r
 
 
+CONFIRM = "confirm"      # a criterion only a person can judge (free text): the same for every patient, so it never
+                          # decides a status or a score; it's listed once per study, to confirm at screening
+
+
 def evaluate(program: dict, p: Patient) -> dict:
     results = []
     for c in program.get("criteria") or []:
-        results.append({"id": c.get("id"), "label": c.get("label"), "side": c.get("side"), "result": check(c, p)})
-    if any(r["result"] == NOT_MET for r in results):
+        res = CONFIRM if c.get("type") == "text" else check(c, p)
+        results.append({"id": c.get("id"), "label": c.get("label"), "side": c.get("side"), "result": res})
+    met = sum(1 for r in results if r["result"] == MET)
+    unknown = sum(1 for r in results if r["result"] == UNKNOWN)
+    failed = sum(1 for r in results if r["result"] == NOT_MET)
+    total = (len(results) - sum(1 for r in results if r["result"] == CONFIRM)) or 1
+    if failed:
         status = "not_eligible"
-    elif any(r["result"] == UNKNOWN for r in results):
+        score = round(45 * met / total)                       # below everyone who might qualify
+    elif unknown:
         status = "review"
+        score = 50 + round(45 * met / total)                  # fewer things left to check ranks higher
     else:
-        status = "eligible"
-    return {"patient": p.id, "status": status, "criteria": results,
+        status, score = "eligible", 100
+    # a near miss: out on one lab value only (an A1c of 10.8 against 10.5), the kind a retest can change. Missing the
+    # diagnosis itself, an age, or a medicine is never "near".
+    types = {c.get("id"): c.get("type") for c in program.get("criteria") or []}
+    near = failed == 1 and all(types.get(r["id"]) == "lab" for r in results if r["result"] == NOT_MET)
+    return {"patient": p.id, "status": status, "score": score, "away": failed, "near": near, "criteria": results,
             "failed": [r["label"] for r in results if r["result"] == NOT_MET],
-            "unknown": [r["label"] for r in results if r["result"] == UNKNOWN]}
+            "unknown": [r["label"] for r in results if r["result"] == UNKNOWN],
+            "confirm": sum(1 for r in results if r["result"] == CONFIRM)}
+
+
+RANK = {"eligible": 0, "review": 1, "not_eligible": 2}
+
+
+def ranked(rows: List[dict]) -> List[dict]:
+    """Most likely first: eligible, then needs review by how much is left to check, then not eligible by how close."""
+    return sorted(rows, key=lambda r: (RANK[r["status"]], -r["score"], r["away"], r["patient"]))
 
 
 def screen(program: dict, patients: List[Patient]) -> dict:
@@ -294,18 +331,22 @@ def screen(program: dict, patients: List[Patient]) -> dict:
     criterion and each exclusion, in the protocol's order (the feasibility view a trial sponsor asks for)."""
     rows = [evaluate(program, p) for p in patients]
     counts = {s: sum(1 for r in rows if r["status"] == s) for s in ("eligible", "review", "not_eligible")}
+    counts["near"] = sum(1 for r in rows if r["near"])
     remaining = list(range(len(patients)))
     funnel = [{"label": "All patients", "remaining": len(remaining)}]
     per_criterion = []
     for idx, c in enumerate(program.get("criteria") or []):
         fails = sum(1 for r in rows if r["criteria"][idx]["result"] == NOT_MET)
-        unknown = sum(1 for r in rows if r["criteria"][idx]["result"] == UNKNOWN)
+        unknown = sum(1 for r in rows if r["criteria"][idx]["result"] in (UNKNOWN, CONFIRM))
         per_criterion.append({"id": c.get("id"), "label": c.get("label"), "side": c.get("side"), "type": c.get("type"),
                               "source": c.get("source", ""), "fails": fails, "unknown": unknown})
         remaining = [i for i in remaining if rows[i]["criteria"][idx]["result"] != NOT_MET]
         funnel.append({"label": c.get("label"), "remaining": len(remaining)})
+    confirm = [{"label": c.get("label"), "side": c.get("side"), "source": c.get("source", "")}
+               for c in program.get("criteria") or [] if c.get("type") == "text"]
     return {"program": {k: program.get(k) for k in ("id", "kind", "title", "source", "sponsor", "phase", "note")},
-            "patients": len(patients), "counts": counts, "funnel": funnel, "criteria": per_criterion, "rows": rows}
+            "patients": len(patients), "counts": counts, "funnel": funnel, "criteria": per_criterion, "rows": ranked(rows),
+            "confirm": confirm}
 
 
 def validate(program: dict) -> List[str]:
@@ -384,6 +425,8 @@ def _bounds(text: str) -> Optional[dict]:
     for pat, side, nudge in _CMP:
         for mm in re.finditer(pat, t):
             out[side] = round(float(mm.group(1)) + nudge, 6)
+            if nudge:
+                out["_strict_" + side] = float(mm.group(1))
     return out or None
 
 
@@ -393,14 +436,19 @@ def read_line(line: str, side: str, cid: str) -> dict:
     low = text.lower()
     base = {"id": cid, "side": side, "source": text}
     if re.search(r"pregnan|breast.?feeding|lactating|nursing", low) and side == "exclusion":
-        return {**base, "type": "fact", "fact": "pregnant", "value": True, "label": "Pregnant or breastfeeding"}
+        return {**base, "type": "fact", "fact": "pregnant", "value": True, "label": "Not pregnant or breastfeeding"}
+    # limits relative to a lab's normal range ("ALT > 3 times the upper limit of normal", "> 2x ULN") depend on the
+    # lab's own range: never read as a number
+    relative = re.search(r"\b(?:times|x|×)\s*(?:the\s*)?(?:uln|upper limit|lower limit|lln)|\buln\b|\blln\b|(?:upper|lower) limit of normal", low)
     for pat, lab in LAB_WORDS:
-        if re.search(pat, low):
+        if re.search(pat, low) and not relative:
             b = _bounds(low)
             if b:
+                words = _range_words(b, LABS[lab][1])
+                b = {k: v for k, v in b.items() if not k.startswith("_")}
                 if side == "exclusion":                   # "excluded if eGFR < 30" -> lab statement eGFR in (-, 30)
-                    return {**base, "type": "lab", "lab": lab, **b, "label": f"{LABS[lab][0]} {_range_words(b)} (excluded)"}
-                return {**base, "type": "lab", "lab": lab, **b, "label": f"{LABS[lab][0]} {_range_words(b)}"}
+                    return {**base, "type": "lab", "lab": lab, **b, "label": f"{LABS[lab][0]} {words} (excluded)"}
+                return {**base, "type": "lab", "lab": lab, **b, "label": f"{LABS[lab][0]} {words}"}
     m = re.search(r"(?:age[ds]?\s*)?(\d{1,3})\s*(?:years?)?\s*(?:to|-|–|and)\s*(\d{1,3})\s*years", low)
     if m and side == "inclusion":
         return {**base, "type": "age", "min": int(m.group(1)), "max": int(m.group(2)), "label": f"Age {m.group(1)}-{m.group(2)}"}
@@ -415,12 +463,15 @@ def read_line(line: str, side: str, cid: str) -> dict:
     return {**base, "type": "text", "label": text[:90] + ("…" if len(text) > 90 else "")}
 
 
-def _range_words(b: dict) -> str:
+def _range_words(b: dict, unit: str = "") -> str:
     lo, hi = b.get("min"), b.get("max")
     f = lambda v: f"{v:g}"
+    u = unit if unit == "%" else ""
     if lo is not None and hi is not None:
-        return f"{f(lo)}–{f(hi)}"
-    return f"≥ {f(lo)}" if lo is not None else f"≤ {f(hi)}"
+        return f"{f(lo)}–{f(hi)}{u}"
+    if lo is not None:
+        return (f"> {f(b['_strict_min'])}" if "_strict_min" in b else f"≥ {f(lo)}") + u
+    return (f"< {f(b['_strict_max'])}" if "_strict_max" in b else f"≤ {f(hi)}") + u
 
 
 def _age_years(s: Optional[str]) -> Optional[int]:
@@ -637,3 +688,317 @@ EXAMPLES[-1]["criteria"][1]["of"][1] = {
 
 def example(pid: str) -> Optional[dict]:
     return next((p for p in EXAMPLES if p["id"] == pid), None)
+
+
+# ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+#  A sponsor's protocol document (PDF, Word or text) -> a program
+# ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+def document_text(name: str, data: bytes) -> str:
+    """Plain text from a PDF, a .docx or a text file. Protocols are public-facing study documents, not patient data."""
+    n = (name or "").lower()
+    if n.endswith(".pdf") or data[:5] == b"%PDF-":
+        from pypdf import PdfReader
+        r = PdfReader(io.BytesIO(data))
+        return "\n".join((pg.extract_text() or "") for pg in r.pages[:200])
+    if n.endswith(".docx") or data[:2] == b"PK":
+        import zipfile
+        from xml.etree import ElementTree as ET
+        z = zipfile.ZipFile(io.BytesIO(data))
+        root = ET.fromstring(z.read("word/document.xml"))
+        ns = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+        paras = []
+        for p in root.iter(ns + "p"):
+            t = "".join(x.text or "" for x in p.iter(ns + "t"))
+            numbered = p.find(f"{ns}pPr/{ns}numPr") is not None
+            paras.append(("• " if numbered and t.strip() else "") + t)
+        return "\n".join(paras)
+    return data.decode("utf-8-sig", errors="replace")
+
+
+_BULLET = re.compile(r"^\s*(?:[-*•●▪◦o]\s+|\(?[0-9]{1,2}[.)]\s+|\(?[a-z][.)]\s+|[ivx]{1,4}[.)]\s+)", re.I)
+_INC = re.compile(r"^\s*(?:\d+(?:\.\d+)*\.?\s*)?(?:key\s+)?inclusion\s+criteria\b|^\s*(?:participants?|subjects?|patients?)\s+(?:must|are eligible|will be eligible|eligible)\b.*\b(?:all|following)\b", re.I)
+_EXC = re.compile(r"^\s*(?:\d+(?:\.\d+)*\.?\s*)?(?:key\s+)?exclusion\s+criteria\b|^\s*(?:participants?|subjects?|patients?)\s+(?:must not|will be excluded|are not eligible|who meet any)\b", re.I)
+_STOP = re.compile(r"^\s*(?:\d+(?:\.\d+)*\.?\s+)?(?:study\s+(?:treatment|design|procedures|drug|intervention)|treatments?|withdrawal|discontinuation|"
+                   r"(?:study\s+)?assessments|schedule of|statistical|endpoints?|objectives|randomi[sz]ation|lifestyle|screen failures?|"
+                   r"concomitant|dosing|safety)\b[^.]{0,60}$", re.I)
+
+
+def split_protocol(text: str) -> Dict[str, List[str]]:
+    """Inclusion and exclusion criteria out of a whole protocol: find the headings, gather the items under each,
+    join lines a PDF wrapped, and stop at the next section."""
+    out = {"inclusion": [], "exclusion": []}
+    side, cur = None, None
+    lines = [l.rstrip() for l in (text or "").replace("\r", "\n").split("\n")]
+    for raw in lines:
+        line = raw.strip()
+        if not line:
+            continue
+        if _INC.search(line):
+            side, cur = "inclusion", None
+            continue
+        if _EXC.search(line):
+            side, cur = "exclusion", None
+            continue
+        if side is None:
+            continue
+        # the next section: "6. STUDY INTERVENTION" or "Study Design" (a numbered criterion like "6. Treatment with
+        # insulin within 90 days" isn't a heading: headings are short and either in capitals or not numbered like items)
+        if _STOP.match(line) and len(line) < 80 and (line.upper() == line or not _BULLET.match(line) or re.match(r"^\d+\.\d+", line)):
+            if out["inclusion"] or out["exclusion"]:
+                side = None
+                continue
+        if re.fullmatch(r"(page\s+)?\d+(\s+of\s+\d+)?|confidential.*|protocol\s+[\w-]+.*version.*", line, re.I):
+            continue                                              # page furniture
+        if line.endswith(":") and not _BULLET.match(line):
+            continue                                              # "...if any of the following criteria apply:"
+        if _BULLET.match(line):
+            cur = _BULLET.sub("", line).strip()
+            out[side].append(cur)
+        elif out[side] and not re.search(r"[.;:]$", out[side][-1]) and (line[:1].islower() or len(out[side][-1]) > 40):
+            out[side][-1] = (out[side][-1] + " " + line).strip()  # a wrapped line
+        else:
+            out[side].append(line)
+    for k in out:
+        out[k] = [re.sub(r"\s+", " ", x).strip(" ;") for x in out[k] if len(x.strip()) > 3][:80]
+    return out
+
+
+def from_protocol(text: str, title: str = "", sponsor: str = "", pid: str = "") -> dict:
+    lines = split_protocol(text)
+    if not lines["inclusion"] and not lines["exclusion"]:
+        raise ValueError("Couldn't find 'Inclusion criteria' or 'Exclusion criteria' headings in that document.")
+    crit: List[dict] = []
+    for side in ("inclusion", "exclusion"):
+        for i, line in enumerate(lines[side], 1):
+            crit.append(read_line(line, side, f"{side[:3]}{i}"))
+    if not title:
+        head = []
+        for l in (text or "").splitlines():
+            l = l.strip()
+            if not l:
+                if head:
+                    break
+                continue
+            if re.match(r"(protocol|version|amendment|sponsor|confidential|\d+(\.\d+)*\s)", l, re.I) or _INC.search(l) or len(head) >= 3:
+                break
+            head.append(l)
+        title = " ".join(head)[:200] or "Uploaded protocol"
+    m = re.search(r"\bNCT\d{8}\b", text or "")
+    pn = re.search(r"\bprotocol(?:\s+(?:number|no\.?|id))?[:\s]+([A-Z0-9][A-Z0-9\-_.]{3,30}[A-Z0-9])", text or "", re.I)
+    if not pid:
+        import hashlib
+        pid = m.group(0) if m else (pn.group(1).upper() if pn else "PROT-" + hashlib.sha1(title.encode()).hexdigest()[:8].upper())
+    return {"id": pid[:64], "kind": "trial", "title": title[:200], "sponsor": sponsor[:120], "source": "Protocol document",
+            "criteria": crit, "note": "Read from the sponsor's protocol. Rules marked auto-read and every 'needs a person' line "
+                                      "should be checked against the protocol before contacting patients."}
+
+
+# ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+#  Patient data from several exports, merged per patient (EHR demographics, problem list, medicines, lab results)
+# ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+LAB_NAMES = [  # lab name or LOINC code -> lab key. Most recent result wins.
+    (r"\b(hba1c|a1c|hemoglobin a1c|glycated|glycohemoglobin)\b|4548-4|17856-6", "a1c"),
+    (r"\begfr\b|glomerular|33914-3|62238-1|98979-8|48642-3|48643-1", "egfr"),
+    (r"\bbmi\b|body mass|39156-5", "bmi"),
+    (r"\bldl\b|low density|13457-7|18262-6|2089-1", "ldl"),
+    (r"\balt\b|alanine|sgpt|1742-6|1743-4", "alt"),
+    (r"systolic|\bsbp\b|8480-6", "sbp"),
+    (r"\bweight\b|29463-7", "weight_kg"),
+    (r"fev1.*(pred|%)|20150-9", "fev1_pct"),
+]
+ID_COLS = ["mrn", "patient_id", "patient id", "patientid", "id", "chart", "account", "person_id", "member"]
+
+
+def _lab_key(name: str) -> Optional[str]:
+    t = (name or "").lower()
+    for pat, key in LAB_NAMES:
+        if re.search(pat, t):
+            return key
+    return None
+
+
+def _cols(headers: List[str]) -> Dict[str, str]:
+    return {re.sub(r"[^a-z0-9]+", "_", (h or "").strip().lower()).strip("_"): h for h in headers}
+
+
+def _pick(cols: Dict[str, str], *names) -> Optional[str]:
+    for n in names:
+        for k, h in cols.items():
+            if k == n or k.startswith(n + "_") or k.endswith("_" + n):
+                return h
+    return None
+
+
+def file_kind(headers: List[str]) -> str:
+    c = _cols(headers)
+    if _pick(c, "loinc", "test", "lab", "component", "analyte", "test_name", "result_name") and _pick(c, "value", "result", "result_value"):
+        return "labs"
+    if _pick(c, "medication", "drug", "med", "rx", "medication_name"):
+        return "medications"
+    if _pick(c, "icd", "icd10", "icd_10", "diagnosis", "dx", "problem", "diagnosis_code") and not _pick(c, "age", "dob", "sex", "gender"):
+        return "diagnoses"
+    return "patients"
+
+
+IDENTIFYING = re.compile(r"name|dob|birth|address|phone|email|ssn|mrn|street|zip|chart|account|member", re.I)
+
+
+def merge_files(files: List[tuple], identified: bool = False, today: Optional[str] = None) -> (List[Patient], dict):
+    """files: [(filename, headers, rows)]. Each file is recognized (patients, labs, diagnoses, medications) and joined on
+    the patient's id. identified=True keeps name, MRN, date of birth and phone for the clinic's own view (a signed BAA);
+    otherwise a file carrying any of them is refused."""
+    import datetime as _dt
+    today_d = _dt.date.fromisoformat(today) if today else _dt.date.today()
+    people: Dict[str, Patient] = {}
+    report = {"files": [], "unmatched_labs": Counter()}
+
+    def get(pid: str) -> Patient:
+        if pid not in people:
+            people[pid] = Patient(id=pid, age=None, sex="")
+        return people[pid]
+
+    for name, headers, rows in files:
+        c = _cols(headers)
+        kind = file_kind(headers)
+        idc = _pick(c, *[x.replace(" ", "_") for x in ID_COLS])
+        bad = [h for h in headers if h and IDENTIFYING.search(h) and h != idc]
+        if not identified and (bad or (idc and IDENTIFYING.search(idc))):
+            raise ValueError(f"{name} has identifying columns ({', '.join(sorted(set(bad + ([idc] if idc and IDENTIFYING.search(idc) else []))))}). "
+                             "Upload a de-identified export (a study id per patient), or record the BAA and upload as real patients.")
+        if not idc:
+            raise ValueError(f"{name}: no patient id column (mrn, patient_id or id) to join the files on.")
+        idx = {h: i for i, h in enumerate(headers)}
+        val = lambda r, h: (str(r[idx[h]]).strip() if h and idx[h] < len(r) and r[idx[h]] is not None else "")
+        n = 0
+        if kind == "patients":
+            agec, sexc, dobc = _pick(c, "age"), _pick(c, "sex", "gender"), _pick(c, "dob", "date_of_birth", "birth_date", "birthdate")
+            condc, medc = _pick(c, "conditions", "diagnoses", "problems"), _pick(c, "meds", "medications")
+            first, last, full = _pick(c, "first_name", "first"), _pick(c, "last_name", "last"), _pick(c, "name", "patient_name", "full_name")
+            phone = _pick(c, "phone", "phone_number", "mobile")
+            for r in rows:
+                pid = val(r, idc)
+                if not pid:
+                    continue
+                p = get(pid)
+                n += 1
+                if agec and val(r, agec):
+                    p.age = int(float(val(r, agec)))
+                dob = val(r, dobc)
+                if dob:
+                    d = _parse_date(dob)
+                    if d:
+                        p.age = p.age if p.age is not None else today_d.year - d.year - ((today_d.month, today_d.day) < (d.month, d.day))
+                        if identified:
+                            p.display["dob"] = d.isoformat()
+                if sexc and val(r, sexc):
+                    p.sex = val(r, sexc)[:1].upper()
+                for k in ("pregnant", "smoker"):
+                    h = _pick(c, k)
+                    if h and val(r, h):
+                        p.facts[k] = val(r, h).lower() in ("1", "y", "yes", "true")
+                h = _pick(c, "symptom_days")
+                if h and val(r, h):
+                    p.facts["symptom_days"] = int(float(val(r, h)))
+                for k in LABS:
+                    h = _pick(c, k)
+                    if h and val(r, h):
+                        try:
+                            p.labs[k] = float(val(r, h))
+                        except ValueError:
+                            pass
+                if condc:
+                    p.conditions += [x.strip() for x in re.split(r"[;|]", val(r, condc)) if x.strip()]
+                if medc:
+                    p.meds += [clean_med(x) for x in re.split(r"[;|]", val(r, medc)) if x.strip()]
+                if identified:
+                    nm = val(r, full) or ", ".join(x for x in (val(r, last), val(r, first)) if x)
+                    if nm:
+                        p.display["name"] = nm
+                    p.display["mrn"] = pid
+                    if val(r, phone):
+                        p.display["phone"] = val(r, phone)
+        elif kind == "diagnoses":
+            codec = _pick(c, "icd10", "icd_10", "icd", "diagnosis_code", "dx_code", "code", "diagnosis", "dx", "problem")
+            for r in rows:
+                pid, code = val(r, idc), val(r, codec)
+                if pid and code:
+                    get(pid).conditions.append(code.split()[0])
+                    n += 1
+        elif kind == "medications":
+            medc = _pick(c, "medication_name", "medication", "drug", "med", "rx")
+            for r in rows:
+                pid, m = val(r, idc), val(r, medc)
+                if pid and m:
+                    get(pid).meds.append(clean_med(m))
+                    n += 1
+        else:  # labs
+            testc = _pick(c, "loinc", "test_name", "result_name", "test", "lab", "component", "analyte")
+            namec = _pick(c, "test_name", "result_name", "component", "analyte", "test", "lab")
+            valc = _pick(c, "result_value", "value", "result")
+            datec = _pick(c, "result_date", "collected", "collection_date", "date", "resulted")
+            latest: Dict[tuple, str] = {}
+            for r in rows:
+                pid = val(r, idc)
+                key = _lab_key(val(r, testc)) or _lab_key(val(r, namec))
+                if not pid:
+                    continue
+                if not key:
+                    report["unmatched_labs"][val(r, namec) or val(r, testc)] += 1
+                    continue
+                try:
+                    v = float(re.sub(r"[^0-9.\-]", "", val(r, valc)) or "x")
+                except ValueError:
+                    continue
+                d = val(r, datec)
+                if (pid, key) in latest and d and latest[(pid, key)] > d:
+                    continue
+                latest[(pid, key)] = d
+                get(pid).labs[key] = v
+                n += 1
+        report["files"].append({"file": name, "kind": kind, "rows": n})
+    for p in people.values():
+        p.conditions = sorted(set(p.conditions))
+        p.meds = sorted(set(p.meds))
+    report["unmatched_labs"] = [k for k, _ in report["unmatched_labs"].most_common(8) if k]
+    report["patients"] = len(people)
+    report["without_age"] = sum(1 for p in people.values() if p.age is None)
+    return list(people.values()), report
+
+
+_FORMS = r"\b(tablets?|tabs?|capsules?|caps?|oral|solution|suspension|injection|injectable|pen|inhaler|aerosol|cream|ointment|" \
+         r"extended release|er|xr|sr|dr|hcl|hydrochloride|sodium|potassium|calcium|po|sq|subq|iv|im|daily|bid|tid|qd)\b"
+
+
+def clean_med(m: str) -> str:
+    """'Metformin HCl 500 mg tablet (as prescribed)' -> 'metformin'; 'insulin glargine 100 unit/mL pen' -> 'insulin glargine'."""
+    t = (m or "").lower()
+    t = re.split(r"[(\[,;]|\s\d|^\d", t)[0]
+    t = re.sub(_FORMS, " ", t)
+    return _norm_med(re.sub(r"[^a-z' \-]", " ", t))
+
+
+def _parse_date(s: str):
+    import datetime as _dt
+    s = s.strip()[:10]
+    for fmt in ("%Y-%m-%d", "%m/%d/%Y", "%m/%d/%y", "%m-%d-%Y"):
+        try:
+            return _dt.datetime.strptime(s, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def read_table(name: str, data: bytes) -> (List[str], List[list]):
+    if (name or "").lower().endswith((".xlsx", ".xlsm")):
+        from openpyxl import load_workbook
+        ws = load_workbook(io.BytesIO(data), read_only=True, data_only=True).worksheets[0]
+        rows = [[("" if v is None else (v.date().isoformat() if hasattr(v, "date") and not isinstance(v, str) and hasattr(v, "hour") else v))
+                 for v in r] for r in ws.iter_rows(values_only=True)]
+    else:
+        rows = list(csv.reader(io.StringIO(data.decode("utf-8-sig"))))
+    rows = [r for r in rows if any(str(v).strip() for v in r)]
+    if not rows:
+        return [], []
+    return [str(h).strip() for h in rows[0]], [list(r) for r in rows[1:]]

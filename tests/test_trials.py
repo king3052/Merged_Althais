@@ -67,7 +67,7 @@ def test_medicine_program_interactions_and_symptom_window():
 def test_funnel_and_counts_add_up():
     pts = T.cohort()
     s = T.screen(T2D, pts)
-    assert sum(s["counts"].values()) == 300 and s["funnel"][0]["remaining"] == 300
+    assert s["counts"]["eligible"] + s["counts"]["review"] + s["counts"]["not_eligible"] == 300 and s["funnel"][0]["remaining"] == 300
     rem = [f["remaining"] for f in s["funnel"]]
     assert rem == sorted(rem, reverse=True)
     assert rem[-1] == s["counts"]["eligible"] + s["counts"]["review"]
@@ -96,7 +96,9 @@ def test_from_ctgov():
     texts = [c for c in prog["criteria"] if c["type"] == "text"]
     assert len(texts) == 1 and "other than metformin" in texts[0]["source"]
     s = T.screen(prog, T.cohort())
-    assert s["counts"]["eligible"] == 0 and s["counts"]["review"] > 0          # the text criterion keeps everyone in review
+    # a line only a person can judge is listed once to confirm at screening; it never decides a status or a score
+    assert len(s["confirm"]) == 1 and "other than metformin" in s["confirm"][0]["source"]
+    assert s["counts"]["eligible"] > 0 and all(r["confirm"] == 1 for r in s["rows"])
 
 
 def test_fetch_ctgov_rejects_bad_ids():
@@ -157,9 +159,9 @@ def test_page_and_api_access():
     s = c.get("/api/trials/summary").json()
     assert s["panel"]["patients"] == 300 and len(s["programs"]) == len(T.EXAMPLES)
     sc = c.get("/api/trials/screen/DEMO-T2D-01").json()
-    assert sum(sc["counts"].values()) == 300 and sc["patient_info"]["P0001"]["age"]
+    assert sc["counts"]["eligible"] + sc["counts"]["review"] + sc["counts"]["not_eligible"] == 300 and sc["patient_info"]["P0001"]["age"]
     csv_text = c.get("/api/trials/export/DEMO-T2D-01.csv").text
-    assert csv_text.startswith("patient_id,age,sex,status") and "not eligible" not in csv_text
+    assert csv_text.startswith("rank,patient_id,name,mrn") and ",not eligible," not in csv_text
 
 
 def test_import_upload_and_clinic_isolation():
@@ -173,9 +175,9 @@ def test_import_upload_and_clinic_isolation():
     assert other.get("/api/trials/screen/NCT09999901").status_code == 404
     # patients
     csv_ok = "id,age,sex,conditions,meds,a1c,egfr,bmi,pregnant\nA1,60,M,E11.9,metformin,8.1,75,31,no\nA2,50,F,I10,,,80,24,no\n"
-    assert c.post("/api/trials/patients", files={"file": ("p.csv", csv_ok)}, data={"basis": "real"}).status_code == 400
-    assert c.post("/api/trials/patients", files={"file": ("p.csv", "id,name,age\n1,Jo,5\n")}).status_code == 400
-    assert c.post("/api/trials/patients", files={"file": ("p.csv", csv_ok)}, data={"basis": "de_identified"}).json()["patients"] == 2
+    assert c.post("/api/trials/patients", files={"files": ("p.csv", csv_ok)}, data={"basis": "real"}).status_code == 400
+    assert c.post("/api/trials/patients", files={"files": ("p.csv", "id,name,age\n1,Jo,5\n")}).status_code == 400
+    assert c.post("/api/trials/patients", files={"files": ("p.csv", csv_ok)}, data={"basis": "de_identified"}).json()["patients"] == 2
     sc = c.get("/api/trials/screen/DEMO-T2D-01?panel=clinic").json()
     assert sc["panel"]["patients"] == 2 and sc["counts"]["eligible"] == 1
     assert other.get("/api/trials/screen/DEMO-T2D-01?panel=clinic").status_code == 404
@@ -185,3 +187,115 @@ def test_import_upload_and_clinic_isolation():
     assert c.post("/api/trials/programs", json={**prog, "id": "DEMO-T2D-01"}).status_code == 400
     assert c.post("/api/trials/programs", json={"id": "x", "title": "y", "criteria": [{"id": "a", "side": "sideways", "type": "age", "label": "z"}]}).status_code == 400
     assert c.delete("/api/trials/programs/MY-1").json()["deleted"] == 1
+
+
+def test_read_with_ai_only_for_the_clinics_own_studies(monkeypatch):
+    import trials_page as TP
+    seen = []
+
+    def fake_backend():
+        def call(prompt):
+            seen.append(prompt)
+            return json.dumps({"rules": [{"index": 0, "type": "med", "names": ["insulin", "glipizide"]}]})
+        return call
+    monkeypatch.setattr(TP, "_model_backend", fake_backend)
+    c = _client(org="Trial Clinic AI")
+    assert c.post("/api/trials/programs/DEMO-T2D-01/read-with-ai").status_code == 400
+    c.post("/api/trials/import", json={"study": STUDY})
+    r = c.post("/api/trials/programs/NCT09999901/read-with-ai").json()
+    assert r == {"read": 1, "left": 0}
+    assert "P0001" not in seen[0] and "Visit note" not in seen[0]
+    s = c.get("/api/trials/screen/NCT09999901").json()
+    assert any("auto-read" in (x["label"] or "") for x in s["criteria"]) and s["counts"]["eligible"] > 0
+
+
+# ── v2: protocols, ranking, merged exports, names under a BAA, the sponsor's log ──
+import pathlib
+DEMO = pathlib.Path(__file__).resolve().parent.parent / "static" / "demo"
+
+
+def test_protocol_pdf_reads_into_rules():
+    text = T.document_text("example-protocol.pdf", (DEMO / "example-protocol.pdf").read_bytes())
+    prog = T.from_protocol(text)
+    assert prog["id"] == "EXM-401-302" and prog["title"].startswith("A Phase 3, Randomized") and "Obesity" in prog["title"]
+    by = {c["label"]: c for c in prog["criteria"]}
+    assert by["Age 18-70"]["type"] == "age" and by["HbA1c 7–10%"]["max"] == 10.0 and by["eGFR < 45 (excluded)"]["side"] == "exclusion"
+    assert by["Not pregnant or breastfeeding"]["type"] == "fact"
+    alt = next(c for c in prog["criteria"] if "ALT" in c.get("source", ""))
+    assert alt["type"] == "text"                                    # "3 times the upper limit of normal" is never a number
+    assert not any("STUDY INTERVENTION" in c["label"] or c["label"].endswith(":") for c in prog["criteria"])
+    assert T.validate(prog) == []
+
+
+def test_docx_and_relative_limits():
+    import io, zipfile
+    xml = ('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+           '<w:p><w:r><w:t>Inclusion Criteria</w:t></w:r></w:p>'
+           '<w:p><w:pPr><w:numPr/></w:pPr><w:r><w:t>Body mass index of 30 kg/m2 or more</w:t></w:r></w:p>'
+           '<w:p><w:r><w:t>Exclusion Criteria</w:t></w:r></w:p>'
+           '<w:p><w:pPr><w:numPr/></w:pPr><w:r><w:t>Creatinine above 1.5 x ULN</w:t></w:r></w:p></w:body></w:document>')
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr("word/document.xml", xml)
+    prog = T.from_protocol(T.document_text("p.docx", b.getvalue()), title="Docx study")
+    assert [c["type"] for c in prog["criteria"]] == ["text", "text"] or prog["criteria"][1]["type"] == "text"
+    assert T.read_line("ALT > 2.5 x ULN", "exclusion", "x")["type"] == "text"
+
+
+def test_ranking_and_near_misses():
+    s = T.screen(T2D, T.cohort())
+    order = [T.RANK[r["status"]] for r in s["rows"]]
+    assert order == sorted(order)
+    rev = [r["score"] for r in s["rows"] if r["status"] == "review"]
+    assert rev == sorted(rev, reverse=True) and all(50 <= x < 100 for x in rev)
+    near = [r for r in s["rows"] if r["near"]]
+    assert near and s["counts"]["near"] == len(near)
+    for r in near:
+        failed = [c for c in r["criteria"] if c["result"] == "not_met"]
+        assert len(failed) == 1 and next(x for x in T2D["criteria"] if x["id"] == failed[0]["id"])["type"] == "lab"
+
+
+def test_merging_ehr_exports():
+    files = []
+    for n in ("ehr-patients.csv", "ehr-problems.csv", "ehr-medications.csv", "quest-labs.csv"):
+        h, rows = T.read_table(n, (DEMO / n).read_bytes())
+        files.append((n, h, rows))
+    with pytest.raises(ValueError, match="identifying"):
+        T.merge_files(files)
+    pts, rep = T.merge_files(files, identified=True, today="2026-12-15")
+    assert rep["patients"] == 120 and [f["kind"] for f in rep["files"]] == ["patients", "diagnoses", "medications", "labs"]
+    assert "Vitamin D, 25-Hydroxy" in rep["unmatched_labs"] and rep["without_age"] == 0
+    original = {p.display["mrn"]: p for p in T.cohort(n=120, seed=21)}
+    for p in pts[:30]:
+        o = original[p.id]
+        assert p.display["name"] == o.display["name"] and p.sex == o.sex and set(p.conditions) == set(o.conditions)
+        assert set(p.meds) == set(o.meds)
+        for k in ("a1c", "egfr", "bmi"):
+            if k in o.labs:
+                assert p.labs[k] == pytest.approx(o.labs[k])
+
+
+def test_app_protocol_names_and_exports():
+    from openpyxl import load_workbook
+    import io as _io
+    c = _client(org="Trial Clinic V2")
+    r = c.post("/api/trials/protocol", files={"file": ("example-protocol.pdf", (DEMO / "example-protocol.pdf").read_bytes())}, data={"ai": ""})
+    assert r.status_code == 200 and r.json()["id"] == "EXM-401-302" and r.json()["rules"] >= 8
+    assert c.post("/api/trials/protocol", data={"text": "hello"}).status_code == 400
+    # identified upload needs the BAA box, and then shows names
+    files = [("files", (n, (DEMO / n).read_bytes())) for n in ("ehr-patients.csv", "ehr-problems.csv", "ehr-medications.csv", "quest-labs.csv")]
+    assert c.post("/api/trials/patients", files=files, data={"basis": "de_identified"}).status_code == 400
+    up = c.post("/api/trials/patients", files=files, data={"basis": "real", "baa_signed": "yes"})
+    assert up.status_code == 200 and up.json()["patients"] == 120
+    sc = c.get("/api/trials/screen/EXM-401-302?panel=clinic").json()
+    first = sc["rows"][0]
+    assert sc["patient_info"][first["patient"]]["name"] and sc["counts"]["eligible"] + sc["counts"]["review"] > 0
+    assert sc["rows"][0]["score"] >= sc["rows"][-1]["score"]
+    lst = c.get("/api/trials/export/EXM-401-302.csv?panel=clinic").text
+    assert lst.startswith("rank,patient_id,name,mrn") and ", " in lst.splitlines()[1]
+    x = c.get("/api/trials/prescreen/EXM-401-302.xlsx?panel=clinic")
+    wb = load_workbook(_io.BytesIO(x.content))
+    blob = " ".join(str(v) for ws in wb.worksheets for row in ws.iter_rows(values_only=True) for v in row if v is not None)
+    names = {sc["patient_info"][r["patient"]]["name"] for r in sc["rows"]}
+    assert wb.sheetnames == ["Summary", "Funnel", "Pre-screening log"]
+    assert not any(n and n in blob for n in names) and "DEMO-2" not in blob          # no names or MRNs leave in the sponsor's log

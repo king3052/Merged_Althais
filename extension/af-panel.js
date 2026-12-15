@@ -26,7 +26,7 @@
       const s = await api("/api/autofill/records");
       $("afSet").textContent = "";
       for (const x of s.sets) { const o = new Option(x.title + " (" + x.count + ")", x.id); $("afSet").append(o); }
-      search();
+      await search();
     } catch (e) { msg(e.message, true); }
   }
   async function search() {
@@ -66,6 +66,22 @@
         (skipped.length ? " Left alone (already filled): " + skipped.map(name).join(", ") + "." : "") +
         (nomatch.length ? " No matching choice: " + nomatch.map(name).join(", ") + "." : "") +
         (p.saved ? "" : " These were matched by label; press Set up this page to check and save them."));
+    } catch (e) { msg(e.message, true); }
+  };
+
+  $("afCap").onclick = async () => {
+    msg("");
+    const p = await readPage(); if (!p) return;
+    const map = (p.saved && Object.keys(p.saved.fields).length) ? p.saved.fields : p.suggested;
+    if (!Object.keys(map).length) return msg("No fields on this page match yet. Press Set up this page.", true);
+    try {
+      const outs = await run((m) => globalThis.__althaisAutofill.capture(m), [map]);
+      const values = Object.assign({}, ...outs);
+      const r = await api("/api/autofill/capture", { method: "POST", body: JSON.stringify({ host: page.host, values }) });
+      await load();
+      $("afSet").value = r.set; $("afQ").value = ""; await search(); $("afRec").value = String(r.index);
+      msg((r.created ? "Captured " : "Updated ") + r.label + " (" + r.fields + " fields) in Captured from browser. Open the other system and press Fill this page." +
+        (p.saved ? "" : " These fields were matched by label; Set up this page to check them."));
     } catch (e) { msg(e.message, true); }
   };
 

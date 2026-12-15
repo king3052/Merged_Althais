@@ -45,7 +45,7 @@
     ['revenue', 'Revenue', '/v4/revenue/claims', [['claims', 'Claims', '/v4/revenue/claims'], ['tracker', 'Claim Tracker', '/v4/revenue/claim-tracker'], ['denials', 'Denials', '/v4/revenue/denials'], ['agentreview', 'Agent review', '/v4/revenue/review'], ['precheck', 'Check before sending', '/v4/revenue/precheck'], ['lostmoney', 'Lost Money', '/v4/revenue/lost-money'], ['assessment', 'Revenue Assessment', '/v4/revenue/assessment'], ['recovery', 'Recovery', '/v4/revenue/recovery'], ['clinicsetup', 'Clinic Setup', '/v4/revenue/clinic-setup'], ['rules', 'Payer rules', '/v4/revenue/payer-rules'], ['codenote', 'Code a Note', '/v4/revenue/code-a-note'], ['billing', 'Billing activation', '/v4/revenue/billing-activation'], ['connect', 'Connect EMR', '/v4/revenue/connect']]],
     ['intelligence', 'Intelligence', '/v4/intelligence', []],
     ['staff', 'Staff', '/v4/staff/team', []],
-    ['settings', 'Settings', '/v4/settings', (window.__ALTHAIS_USER__ || {}).role === 'admin' ? [['settings', 'Settings', '/v4/settings'], ['accesslog', 'Access log', '/v4/settings/access-log']] : []],
+    ['settings', 'Settings', '/v4/settings', (window.__ALTHAIS_USER__ || {}).role === 'admin' ? [['settings', 'Settings', '/v4/settings'], ['pilot', 'Pilot readiness', '/v4/settings/pilot'], ['accesslog', 'Access log', '/v4/settings/access-log']] : []],
   ];
   // a dental clinic's own sections (v4_preview.DENTAL_PAGES, static/v4/dental-*.js)
   if (window.D && D.DENTAL) NAV = [

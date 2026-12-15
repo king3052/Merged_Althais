@@ -1,0 +1,21 @@
+<!DOCTYPE html><html lang=en><head><meta charset=utf-8><title>Prior authorization request · Mock payer portal (synthetic)</title>
+<style>body{font:14px Georgia,serif;margin:0;background:#fff;color:#222}header{background:#0b6e4f;color:#fff;padding:12px 20px;font:600 15px system-ui}
+main{max-width:760px;margin:20px auto}fieldset{border:1px solid #cdd;margin:0 0 14px;padding:10px 16px}legend{font:600 13px system-ui;color:#0b6e4f}
+.r{display:grid;grid-template-columns:200px 1fr;gap:8px;align-items:center;margin:6px 0;font:13px system-ui}input,select{height:28px;border:1px solid #aab;padding:0 6px;font:inherit}
+button{background:#0b6e4f;color:#fff;border:0;padding:8px 16px;font:600 13px system-ui;cursor:pointer}.note{font:12px system-ui;color:#667}</style></head><body>
+<header>Mock Payer Portal · Prior authorization request <span style="font-weight:400;opacity:.85">(made-up test screen)</span></header>
+<main><form id=pa onsubmit="event.preventDefault();window.__submitted=(window.__submitted||0)+1">
+<fieldset><legend>Member</legend>
+<div class=r><span>Subscriber ID</span><input name=subscriberId aria-label="Subscriber ID"></div>
+<div class=r><span>Member first name</span><input name=mfirst aria-label="Member first name"></div>
+<div class=r><span>Member last name</span><input name=mlast aria-label="Member last name"></div>
+<div class=r><span>Patient DOB</span><input name=mdob type=date aria-label="Patient DOB"></div>
+<div class=r><span>Gender</span><select name=mgender aria-label="Gender"><option value="">Select</option><option value="FEMALE">Female</option><option value="MALE">Male</option></select></div>
+<div class=r><span>Group #</span><input name=grp aria-label="Group #"></div></fieldset>
+<fieldset><legend>Request</legend>
+<div class=r><span>Requesting NPI</span><input name=npi aria-label="Requesting NPI"></div>
+<div class=r><span>Primary ICD-10</span><input name=dx aria-label="Primary ICD-10"></div>
+<div class=r><span>Requested service date</span><input name=svc aria-label="Requested service date" placeholder="MM/DD/YYYY"></div>
+<div class=r><span>Reason for request</span><input name=reason aria-label="Reason for referral"></div></fieldset>
+<button type=submit id=send>Submit request</button> <span class=note>Nothing is sent: this is a test screen.</span>
+</form></main><script>document.getElementById('send').addEventListener('click',()=>{window.__clicked=(window.__clicked||0)+1})</script></body></html>

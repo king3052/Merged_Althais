@@ -34,6 +34,7 @@ PAGES = {
     "/v4/revenue/assessment": ("assessment", "Revenue Assessment"),  # assessment.py, likewise
     "/v4/emr/trials": ("trials", "Trial eligibility"),          # trials_page.py, likewise
     "/v4/emr/autofill": ("autofill", "Autofill"),               # autofill.py, likewise
+    "/v4/settings/pilot": ("pilot", "Pilot readiness"),         # pilot.py, likewise
     "/v4/revenue/clinic-setup": ("clinicsetup", "Clinic Setup"),  # clinic_setup.py, likewise
     "/v4/revenue/precheck": ("precheck", "Check before sending"),  # precheck.py, likewise
     "/v4/revenue/review": ("agentreview", "Agent review"),  # agent_review.py, likewise
