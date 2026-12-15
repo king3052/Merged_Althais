@@ -166,7 +166,8 @@ def api_screen(pid: str, request: Request, panel_: str = "sample", db=Depends(ge
     pts, basis = panel(db, org, which)
     out = T.screen(program(db, org, pid), pts)
     out["panel"] = {"which": which, "basis": basis, "patients": len(pts)}
-    out["patient_info"] = {p.id: {"age": p.age, "sex": p.sex} for p in pts}
+    out["patient_info"] = {p.id: {"age": p.age, "sex": p.sex, "name": p.display.get("name", ""), "mrn": p.display.get("mrn", ""),
+                                  "made_up": bool(p.display.get("made_up"))} for p in pts}
     return JSONResponse(out, headers=HEADERS)
 
 
@@ -278,49 +279,170 @@ def api_delete_program(pid: str, request: Request, db=Depends(get_db)):
 
 
 @router.post("/api/trials/patients")
-async def api_patients(file: UploadFile = File(...), basis: str = Form("synthetic"), baa_signed: str = Form(""),
-                       request: Request = None, db=Depends(get_db)):
+async def api_patients(request: Request, files: List[UploadFile] = File(...), basis: str = Form("synthetic"),
+                       baa_signed: str = Form(""), db=Depends(get_db)):
+    """One or more exports (EHR patients, problem list, medicines, lab results; CSV or .xlsx), joined on the patient id.
+    Names, MRNs and birth dates are kept only for real patients under a signed BAA, for the clinic's own view."""
     user, _ = _user(request, db)
     org = _org(user)
     if basis not in ("synthetic", "de_identified", "real"):
         raise HTTPException(status_code=400, detail="Say what kind of data this is.")
     if basis == "real" and baa_signed != "yes":
         raise HTTPException(status_code=400, detail="Real patient data needs a signed BAA between the clinic and Althais first.")
-    data = await file.read(MAX_CSV + 1)
-    if len(data) > MAX_CSV:
-        raise HTTPException(status_code=413, detail="Over 5 MB: split the file.")
+    tables, total = [], 0
+    for f in files[:8]:
+        data = await f.read(MAX_CSV + 1)
+        total += len(data)
+        if len(data) > MAX_CSV or total > 4 * MAX_CSV:
+            raise HTTPException(status_code=413, detail="Too large: up to 5 MB a file.")
+        try:
+            h, rows = T.read_table(f.filename or "", data)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"{f.filename}: couldn't read it ({str(e)[:100]}).")
+        tables.append((f.filename or "file", h, rows))
     try:
-        pts = T.from_csv(data.decode("utf-8-sig"))
-    except (ValueError, UnicodeDecodeError) as e:
+        pts, report = T.merge_files(tables, identified=(basis == "real"))
+    except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     if not pts:
-        raise HTTPException(status_code=400, detail="No patients in that file.")
+        raise HTTPException(status_code=400, detail="No patients in those files.")
     _scoped(db, org)
     for old in db.scalars(select(TrialStore).where(TrialStore.org_key == org, TrialStore.kind == "patients")):
         db.delete(old)
     db.add(TrialStore(org_key=org, kind="patients", key="panel", title=f"{len(pts)} patients", basis=basis,
                       sealed=_seal([p.to_dict() for p in pts]), created_by=user.email))
+    _audit(db, org, user.email, "trials.panel_uploaded", f"{len(pts)} patients, {basis}, {len(tables)} files")
     db.commit()
-    return {"patients": len(pts), "basis": basis}
+    return {"patients": len(pts), "basis": basis, "report": report}
+
+
+def _audit(db, org, who, what, detail):
+    try:
+        import agent_loop as al
+        al.audit(db, org, who, what, detail=detail)
+    except Exception:
+        pass
+
+
+@router.post("/api/trials/protocol")
+async def api_protocol(request: Request, file: Optional[UploadFile] = File(None), text_: str = Form("", alias="text"),
+                       title: str = Form(""), sponsor: str = Form(""), ai: str = Form(""), db=Depends(get_db)):
+    """A sponsor's protocol (PDF, .docx, text, or pasted): its inclusion and exclusion criteria become a program.
+    With ai=yes, the lines no rule could read go to the model as text (the protocol only: never a patient)."""
+    user, _ = _user(request, db)
+    org = _org(user)
+    if file is not None and file.filename:
+        data = await file.read(20 * 1024 * 1024 + 1)
+        if len(data) > 20 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Over 20 MB.")
+        try:
+            body = T.document_text(file.filename, data)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"Couldn't read that document ({type(e).__name__}).")
+    else:
+        body = text_
+    if len(body.strip()) < 40:
+        raise HTTPException(status_code=400, detail="Upload the protocol, or paste its eligibility section.")
+    try:
+        prog = T.from_protocol(body, title=title.strip(), sponsor=sponsor.strip())
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    if any(prog["id"] == e["id"] for e in T.EXAMPLES):
+        prog["id"] += "-1"
+    read_by_ai = 0
+    if ai == "yes":
+        before = sum(1 for c in prog["criteria"] if c["type"] == "text")
+        try:
+            prog["criteria"] = T.structure_lines_with_model(prog["criteria"], _model_backend())
+        except Exception:
+            pass
+        read_by_ai = before - sum(1 for c in prog["criteria"] if c["type"] == "text")
+    errs = T.validate(prog)
+    if errs:
+        raise HTTPException(status_code=400, detail="; ".join(errs))
+    _save_program(db, org, user.email, prog)
+    db.commit()
+    return {"id": prog["id"], "title": prog["title"], "criteria": len(prog["criteria"]), "read_by_ai": read_by_ai,
+            "rules": sum(1 for c in prog["criteria"] if c["type"] != "text"),
+            "review": sum(1 for c in prog["criteria"] if c["type"] == "text")}
 
 
 @router.get("/api/trials/export/{pid}.csv")
 def api_export(pid: str, request: Request, db=Depends(get_db)):
+    """The clinic's own list of candidates, most likely first: who to look at and what still needs checking."""
     user, _ = _user(request, db)
     org = _org(user)
     which = request.query_params.get("panel", "sample")
-    pts, _ = panel(db, org, which)
+    pts, basis = panel(db, org, which)
     s = T.screen(program(db, org, pid), pts)
     info = {p.id: p for p in pts}
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["patient_id", "age", "sex", "status", "needs_checking"])
+    w.writerow(["rank", "patient_id", "name", "mrn", "age", "sex", "status", "match_score", "still_to_check", "not_met"])
+    n = 0
     for r in s["rows"]:
-        if r["status"] in ("eligible", "review"):
+        if r["status"] in ("eligible", "review") or r["near"]:
             p = info[r["patient"]]
-            w.writerow([p.id, p.age, p.sex, r["status"].replace("_", " "), "; ".join(r["unknown"])])
+            n += 1
+            w.writerow([n, p.id, p.display.get("name", ""), p.display.get("mrn", ""), p.age, p.sex,
+                        "near miss" if r["near"] else r["status"].replace("_", " "), r["score"], "; ".join(r["unknown"]), "; ".join(r["failed"])])
+    _audit(db, org, user.email, "trials.list_exported", f"{pid}: {n} candidates")
+    db.commit()
     return PlainTextResponse(buf.getvalue(), media_type="text/csv",
                              headers={**HEADERS, "Content-Disposition": f'attachment; filename="{pid}-candidates.csv"'})
+
+
+@router.get("/api/trials/prescreen/{pid}.xlsx")
+def api_prescreen(pid: str, request: Request, db=Depends(get_db)):
+    """The pre-screening log a sponsor asks for: how many patients were screened, how many may qualify, and why the
+    rest didn't. No names, MRNs, birth dates or initials: screening numbers, age and sex only."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+    user, _ = _user(request, db)
+    org = _org(user)
+    which = request.query_params.get("panel", "sample")
+    pts, basis = panel(db, org, which)
+    prog = program(db, org, pid)
+    s = T.screen(prog, pts)
+    info = {p.id: p for p in pts}
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Summary"
+    bold = Font(bold=True)
+    rows = [("Study", prog.get("title")), ("Study id", prog.get("id")), ("Sponsor", prog.get("sponsor") or ""),
+            ("Prepared", dt.date.today().isoformat()), ("Patients screened", len(pts)),
+            ("May be eligible", s["counts"]["eligible"]), ("Need chart review", s["counts"]["review"]),
+            ("Not eligible", s["counts"]["not_eligible"]), ("", ""),
+            ("Note", "Screening by the clinic's records against the protocol's criteria. Every candidate is confirmed by "
+                     "the site's investigator before contact or consent. No patient identifiers in this file.")]
+    for i, (a, b) in enumerate(rows, 1):
+        ws.cell(row=i, column=1, value=a).font = bold
+        ws.cell(row=i, column=2, value=b)
+    ws.column_dimensions["A"].width, ws.column_dimensions["B"].width = 22, 80
+    fz = wb.create_sheet("Funnel")
+    fz.append(["Criterion", "Side", "Patients ruled out", "Unknown (needs chart review)", "Patients remaining"])
+    for c in fz[1]:
+        c.font = bold
+    for c, f in zip(s["criteria"], s["funnel"][1:]):
+        fz.append([c["label"], c["side"], c["fails"], c["unknown"], f["remaining"]])
+    fz.column_dimensions["A"].width = 60
+    lg = wb.create_sheet("Pre-screening log")
+    lg.append(["Screening #", "Age", "Sex", "Outcome", "Match score", "Reason not eligible", "Still to confirm"])
+    for c in lg[1]:
+        c.font = bold
+    for n, r in enumerate(s["rows"], 1):
+        p = info[r["patient"]]
+        out = {"eligible": "May be eligible", "review": "Needs chart review", "not_eligible": "Not eligible"}[r["status"]]
+        lg.append([f"S-{n:04d}", p.age, p.sex, out, r["score"], "; ".join(r["failed"]), "; ".join(r["unknown"])])
+    for col, wd in zip("ABCDEFG", (12, 6, 6, 20, 12, 60, 60)):
+        lg.column_dimensions[col].width = wd
+    out = io.BytesIO()
+    wb.save(out)
+    _audit(db, org, user.email, "trials.prescreen_exported", f"{pid}: {len(pts)} screened")
+    db.commit()
+    from fastapi.responses import Response
+    return Response(out.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={**HEADERS, "Content-Disposition": f'attachment; filename="{pid}-prescreening-log.xlsx"'})
 
 
 # ── page ──
@@ -354,7 +476,8 @@ main{display:grid;grid-template-columns:330px 1fr;gap:16px;padding:16px 22px;max
 .se{background:#2f9e68}.sr{background:#e0a52a}.sn{background:#cfd6de}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
 .panel h2{font-size:17px;margin:0 0 2px;font-weight:600}.note{font-size:12.5px;color:var(--ink2);background:var(--soft);border-radius:8px;padding:8px 10px;margin:10px 0}
-.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}.tile{border-radius:10px;padding:10px 12px;cursor:pointer;border:1px solid transparent}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}.tile.nr{background:#eef3fb;color:#1d5bb8}
+.mbar{display:inline-block;width:54px;height:6px;border-radius:3px;background:var(--soft);vertical-align:middle;overflow:hidden}.mbar i{display:block;height:6px}.tile{border-radius:10px;padding:10px 12px;cursor:pointer;border:1px solid transparent}
 .tile .v{font-size:26px;font-weight:600}.tile .k{font-size:12.5px}.tile.on{border-color:var(--ink)}
 .tile.e{background:var(--good-bg);color:var(--good)}.tile.r{background:var(--warn-bg);color:var(--warn)}.tile.n{background:var(--soft);color:var(--ink2)}
 h3{font-size:13.5px;margin:18px 0 6px;font-weight:600}
@@ -363,7 +486,7 @@ h3{font-size:13.5px;margin:18px 0 6px;font-weight:600}
 table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{text-align:left;padding:6px 6px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-weight:600;color:var(--ink2);font-size:12px}td.n{text-align:right}
 .st{font-size:11.5px;padding:1px 8px;border-radius:999px;white-space:nowrap}.st.eligible{background:var(--good-bg);color:var(--good)}.st.review{background:var(--warn-bg);color:var(--warn)}.st.not_eligible{background:var(--soft);color:var(--ink2)}
-.res{font-size:12px}.res.met{color:var(--good)}.res.not_met{color:var(--bad)}.res.unknown{color:var(--warn)}
+.res{font-size:12px}.res.met{color:var(--good)}.res.confirm{color:var(--ink2)}.res.not_met{color:var(--bad)}.res.unknown{color:var(--warn)}
 .src{font-size:11.5px;color:var(--muted)}.auto{font-size:10.5px;color:var(--accent)}
 tr.pat{cursor:pointer}tr.pat:hover{background:var(--soft)}tr.detail td{background:#fafbfc}
 .fine{font-size:12px;color:var(--muted)}dialog{border:1px solid var(--line);border-radius:12px;max-width:640px;width:92%}
@@ -372,18 +495,30 @@ textarea{width:100%;min-height:160px;font:12px ui-monospace,monospace;border:1px
 </style></head><body>
 <header><div><h1>Trial and medicine eligibility</h1><div class=sub>A screening list for clinicians: every match still needs a person to confirm it.</div></div>
 <div class=tools><label class=fine>Patients <select id=panelSel><option value=sample>Made-up panel (300)</option><option value=clinic>Your uploaded panel</option></select></label>
-<button onclick="openDlg('imp')">Add a ClinicalTrials.gov study</button><button onclick="openDlg('up')">Upload patients</button></div></header>
+<button class=primary onclick="openDlg('prot')">Upload a protocol</button><button onclick="openDlg('imp')">Add from ClinicalTrials.gov</button><button onclick="openDlg('up')">Upload patients</button></div></header>
 <main><div><div class=fine id=panelInfo style="margin-bottom:8px"></div><div class=list id=list></div></div>
 <div class=panel id=detail><p class=fine>Pick a program on the left.</p></div></main>
+<dialog id=prot><h3>Upload a sponsor's protocol</h3><p class=fine>PDF, Word (.docx) or text, or paste the eligibility section. Althais finds the
+inclusion and exclusion criteria and turns each into a rule; lines no rule can read are listed for a person to check.</p>
+<p class=fine>No protocol handy? Try the <a href="/static/demo/example-protocol.pdf" target=_blank>made-up example protocol (PDF)</a>.</p>
+<form id=protForm><p><input type=file name=file accept=.pdf,.docx,.txt,.md></p>
+<textarea name=text placeholder="Or paste: Inclusion Criteria … Exclusion Criteria …"></textarea>
+<p><input type=text name=title placeholder="Study title (optional)" style="width:60%"> <input type=text name=sponsor placeholder="Sponsor (optional)" style="width:35%"></p>
+<p class=fine><label><input type=checkbox name=ai value=yes checked> Read the lines rules can't with AI (only the protocol text is sent, never a patient)</label></p>
+<div class=err id=protErr></div><button class=primary type=submit>Read protocol</button> <button type=button onclick="prot.close()">Close</button></form></dialog>
 <dialog id=imp><h3>Add a study from ClinicalTrials.gov</h3><p class=fine>Only the study id is sent to ClinicalTrials.gov. Age, sex and the criteria lines
 that match a known pattern become rules; every other line is shown as "needs review".</p>
 <input type=text id=nct placeholder="NCT01234567" style="width:200px"> <button class=primary onclick=doImport()>Add</button>
 <p class=fine style="margin-top:12px">No internet from the server? Paste the study's JSON (ClinicalTrials.gov API v2) instead:</p>
 <textarea id=studyJson placeholder='{"protocolSection": {...}}'></textarea><div class=err id=impErr></div>
 <button onclick="doImport(true)">Add pasted study</button> <button onclick="imp.close()">Close</button></dialog>
-<dialog id=up><h3>Upload a de-identified patient panel</h3><p class=fine>CSV, one row per patient. Columns: id, age, sex, conditions (ICD-10, separated by ;),
-meds (separated by ;), a1c, egfr, bmi, sbp, ldl, alt, weight_kg, fev1_pct, pregnant, smoker, symptom_days. Files with names, birth dates,
-addresses, phone numbers or MRNs are refused.</p><form id=upForm><input type=file name=file accept=.csv required>
+<dialog id=up><h3>Upload patients</h3><p class=fine>Your EHR's exports, CSV or Excel, up to 8 files at once. They're joined on the patient id (MRN or id):
+<b>patients</b> (id, age or date of birth, sex), <b>problem list</b> (id + ICD-10 code), <b>medicines</b> (id + medication), <b>lab results</b>
+(id + test name or LOINC + value + date: the newest counts, e.g. a Quest export). One wide file also works (conditions and meds separated by ;).</p>
+<p class=fine>Names, MRNs and birth dates are kept only for <b>real patients with a signed BAA</b>, so your team knows who to call. Otherwise
+upload de-identified files: anything identifying is refused.</p><p class=fine>To try it: the made-up clinic's
+<a href="/static/demo/ehr-patients.csv">patients</a>, <a href="/static/demo/ehr-problems.csv">problem list</a>,
+<a href="/static/demo/ehr-medications.csv">medicines</a> and <a href="/static/demo/quest-labs.csv">lab results</a> (choose "Real" and tick the BAA box to see names: they're invented).</p><form id=upForm><input type=file name=files accept=.csv,.xlsx multiple required>
 <p class=fine><label><input type=radio name=basis value=synthetic checked> Made-up</label> <label><input type=radio name=basis value=de_identified> De-identified</label>
 <label><input type=radio name=basis value=real> Real (needs a signed BAA)</label> <label><input type=checkbox name=baa_signed value=yes> Our BAA with Althais is signed</label></p>
 <div class=err id=upErr></div><button class=primary type=submit>Upload</button> <button type=button onclick="up.close()">Close</button></form></dialog>
@@ -408,8 +543,10 @@ async function pick(id){sel=id;filter='all';document.querySelectorAll('.prog').f
 function render(){const D=$('#detail');D.textContent='';const p=data.program;
   D.append(el('h2',null,p.title));D.append(el('div','fine',[p.id,p.phase,p.sponsor,p.source].filter(Boolean).join(' · ')));
   if(p.note)D.append(el('div','note',p.note));
-  const tiles=el('div','tiles');for(const[k,cl,lab]of[['eligible','e','May be eligible'],['review','r','Need review'],['not_eligible','n','Not eligible']]){
-    const t=el('div','tile '+cl+(filter===k?' on':''));t.onclick=()=>{filter=filter===k?'all':k;render()};t.append(el('div','v',String(data.counts[k])));t.append(el('div','k',lab));tiles.append(t)}D.append(tiles);
+  const tiles=el('div','tiles');for(const[k,cl,lab]of[['eligible','e','May be eligible'],['review','r','Need chart review'],['near','nr','Near misses (one lab value)'],['not_eligible','n','Not eligible']]){
+    const t=el('div','tile '+cl+(filter===k?' on':''));t.onclick=()=>{filter=filter===k?'all':k;render()};t.append(el('div','v',String(data.counts[k]??0)));t.append(el('div','k',lab));tiles.append(t)}D.append(tiles);
+  const exp=el('div');exp.style.margin='4px 0 6px';const a1=el('a','btn','Candidate list (CSV)');a1.href='/api/trials/export/'+encodeURIComponent(p.id)+'.csv?'+panelQ();
+  const a2=el('a','btn','Pre-screening log for the sponsor (Excel, no identifiers)');a2.href='/api/trials/prescreen/'+encodeURIComponent(p.id)+'.xlsx?'+panelQ();a2.style.marginLeft='8px';exp.append(a1,a2);D.append(exp);
   D.append(el('h3',null,'Funnel: patients left after each criterion'));const F=el('div','funnel');const max=data.funnel[0].remaining||1;
   for(const f of data.funnel){const r=el('div','row');r.append(el('div','lbl',f.label));const b=el('div');const bar=el('div','bar');bar.style.width=Math.max(1,100*f.remaining/max)+'%';b.append(bar);r.append(b);r.append(el('div','n',String(f.remaining)));F.append(r)}D.append(F);
   const texts=data.criteria.filter(c=>c.type==='text').length;
@@ -418,22 +555,29 @@ function render(){const D=$('#detail');D.textContent='';const p=data.program;
     b.title='Only the protocol text is sent to the model, never a patient. New rules are marked for checking.';
     b.onclick=async()=>{b.disabled=true;b.textContent='Reading…';try{const r=await j('/api/trials/programs/'+encodeURIComponent(p.id)+'/read-with-ai',{method:'POST'});
       b.textContent=r.read+' read, '+r.left+' left for a person';pick(p.id)}catch(e){b.textContent=e.message}};h3.append(b)}
-  const ct=el('table');ct.innerHTML='<tr><th>Criterion</th><th>Side</th><th class=n>Rule out</th><th class=n>Unknown</th></tr>';
+  const ct=el('table');ct.innerHTML='<tr><th>Criterion</th><th>Side</th><th class=n>Rule out</th><th class=n>Unknown / to confirm</th></tr>';
   for(const c of data.criteria){const tr=el('tr');const td=el('td');td.append(el('div',null,c.label));if(c.type==='text')td.append(el('div','auto','Not a rule: needs a person'));else if((c.label||'').includes('auto-read'))td.append(el('div','auto','Read from the protocol text: check it'));
     if(c.source)td.append(el('div','src',c.source));tr.append(td);tr.append(el('td',null,c.side));tr.append(el('td','n',String(c.fails)));tr.append(el('td','n',String(c.unknown)));ct.append(tr)}D.append(ct);
-  const h=el('h3',null,'Patients ');const ex=el('a','btn','Export candidates (CSV)');ex.href='/api/trials/export/'+encodeURIComponent(p.id)+'.csv?'+panelQ();ex.style.marginLeft='8px';h.append(ex);D.append(h);
-  const q=el('input');q.type='text';q.placeholder='Find a patient id';q.oninput=()=>draw(q.value.trim().toUpperCase());D.append(q);
+  if(data.confirm&&data.confirm.length){const cb=el('div','note');cb.append(el('b',null,'To confirm at screening, for every candidate ('+data.confirm.length+'): '));
+    cb.append(document.createTextNode(data.confirm.map(c=>(c.side==='exclusion'?'not: ':'')+(c.source||c.label)).join(' · ')));D.append(cb)}
+  D.append(el('h3',null,'Patients, most likely first'));
+  const q=el('input');q.type='text';q.placeholder='Find by name, MRN or id';q.oninput=()=>draw(q.value.trim().toUpperCase());D.append(q);
   const pt=el('table');D.append(pt);
-  const order={eligible:0,review:1,not_eligible:2};const rows=[...data.rows].sort((a,b)=>order[a.status]-order[b.status]);let limit=50;
+  const rows=data.rows;let limit=50;
   const more=el('button',null,'Show more');more.style.marginTop='8px';more.onclick=()=>{limit+=100;draw(q.value.trim().toUpperCase())};
-  function draw(find){pt.textContent='';pt.insertAdjacentHTML('beforeend','<tr><th>Patient</th><th>Age</th><th>Sex</th><th>Status</th><th>Why</th></tr>');let n=0,hidden=0;
-    for(const r of rows){if(filter!=='all'&&r.status!==filter)continue;if(find&&!r.patient.includes(find))continue;if(++n>limit){hidden++;continue}
-      const info=data.patient_info[r.patient]||{};const tr=el('tr','pat');tr.append(el('td',null,r.patient));tr.append(el('td',null,String(info.age??'')));tr.append(el('td',null,info.sex||''));
-      const s=el('td');s.append(el('span','st '+r.status,{eligible:'May be eligible',review:'Needs review',not_eligible:'Not eligible'}[r.status]));tr.append(s);
-      tr.append(el('td','fine',r.status==='not_eligible'?r.failed.join('; '):r.status==='review'?'Check: '+r.unknown.join('; '):'All rules met'));
-      tr.onclick=()=>{const nx=tr.nextSibling;if(nx&&nx.classList.contains('detail')){nx.remove();return}const d=el('tr','detail');const td=el('td');td.colSpan=5;
-        for(const c of r.criteria){const line=el('div','res '+c.result,({met:'✓ ',not_met:'✗ ',unknown:'? '}[c.result])+c.label+(c.side==='exclusion'?' (exclusion)':''));td.append(line)}d.append(td);tr.after(d)};pt.append(tr)}
-    if(!n)pt.insertAdjacentHTML('beforeend','<tr><td colspan=5 class=fine>No patients here.</td></tr>');
+  const anyName=rows.some(r=>(data.patient_info[r.patient]||{}).name);
+  function draw(find){pt.textContent='';pt.insertAdjacentHTML('beforeend','<tr><th>#</th><th>Patient</th><th>Age</th><th>Sex</th><th>Match</th><th>Status</th><th>Why</th></tr>');let n=0,hidden=0,rank=0;
+    for(const r of rows){rank++;if(filter==='near'?!r.near:(filter!=='all'&&r.status!==filter))continue;const info=data.patient_info[r.patient]||{};
+      if(find&&!(r.patient+' '+(info.name||'')+' '+(info.mrn||'')).toUpperCase().includes(find))continue;if(++n>limit){hidden++;continue}
+      const tr=el('tr','pat');tr.append(el('td','fine',String(rank)));const nm=el('td');nm.append(el('div',null,info.name||r.patient));
+      if(info.name)nm.append(el('div','src',(info.mrn||r.patient)+(info.made_up?' · made-up':'')));tr.append(nm);
+      tr.append(el('td',null,String(info.age??'')));tr.append(el('td',null,info.sex||''));
+      const m=el('td');const bar=el('div','mbar');const fill=el('i');fill.style.width=r.score+'%';fill.className=r.status==='eligible'?'se':r.status==='review'?'sr':'sn';bar.append(fill);m.append(bar,el('span','fine',' '+r.score));tr.append(m);
+      const s=el('td');s.append(el('span','st '+r.status,{eligible:'May be eligible',review:'Needs review',not_eligible:r.near?'Near miss':'Not eligible'}[r.status]));tr.append(s);
+      tr.append(el('td','fine',r.status==='not_eligible'?r.failed.join('; '):r.status==='review'?'Missing from the record: '+r.unknown.join('; '):'Every rule met'+(r.confirm?' · confirm '+r.confirm+' protocol item'+(r.confirm>1?'s':''):'')));
+      tr.onclick=()=>{const nx=tr.nextSibling;if(nx&&nx.classList.contains('detail')){nx.remove();return}const d=el('tr','detail');const td=el('td');td.colSpan=7;
+        for(const c of r.criteria){const line=el('div','res '+c.result,({met:'✓ ',not_met:'✗ ',unknown:'? ',confirm:'• '}[c.result])+c.label+(c.side==='exclusion'?' (exclusion)':'')+(c.result==='confirm'?' (confirm at screening)':''));td.append(line)}d.append(td);tr.after(d)};pt.append(tr)}
+    if(!n)pt.insertAdjacentHTML('beforeend','<tr><td colspan=7 class=fine>No patients here.</td></tr>');
     more.textContent='Show more ('+hidden+' more)';more.style.display=hidden?'':'none'}
   D.append(more);draw('')}
 function openDlg(id){$('#'+id).showModal()}
@@ -441,7 +585,13 @@ async function doImport(pasted){$('#impErr').textContent='';let body;
   if(pasted){try{body={study:JSON.parse($('#studyJson').value)}}catch(_){ $('#impErr').textContent='That isn\\'t valid JSON.';return}}else body={nct:$('#nct').value};
   try{const r=await j('/api/trials/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});imp.close();sel=r.id;await loadList();pick(r.id)}catch(e){$('#impErr').textContent=e.message}}
 $('#upForm').addEventListener('submit',async ev=>{ev.preventDefault();$('#upErr').textContent='';
-  try{const r=await j('/api/trials/patients',{method:'POST',body:new FormData(ev.target)});up.close();$('#panelSel').value='clinic';sel=null;loadList()}catch(e){$('#upErr').textContent=e.message}});
+  try{const r=await j('/api/trials/patients',{method:'POST',body:new FormData(ev.target)});
+    const rep=r.report||{};$('#upErr').style.color='var(--good)';$('#upErr').textContent=r.patients+' patients from '+(rep.files||[]).map(f=>f.file+' ('+f.kind+', '+f.rows+')').join(', ')+
+      ((rep.unmatched_labs||[]).length?'. Labs not used: '+rep.unmatched_labs.join(', '):'')+'.';
+    setTimeout(()=>{up.close();$('#upErr').textContent='';$('#upErr').style.color=''},2500);$('#panelSel').value='clinic';sel=null;loadList()}catch(e){$('#upErr').style.color='';$('#upErr').textContent=e.message}});
+$('#protForm').addEventListener('submit',async ev=>{ev.preventDefault();$('#protErr').textContent='Reading…';
+  try{const r=await j('/api/trials/protocol',{method:'POST',body:new FormData(ev.target)});prot.close();$('#protErr').textContent='';sel=r.id;await loadList();pick(r.id)}
+  catch(e){$('#protErr').textContent=e.message}});
 $('#panelSel').onchange=()=>{const k=sel;sel=null;loadList().then(()=>k&&pick(k))};
 loadList();
 </script></body></html>"""
