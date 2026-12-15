@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang=en><head><meta charset=utf-8><title>Patient chart · Mock EMR (synthetic)</title>
+<style>body{font:14px system-ui,sans-serif;margin:0;background:#f3f5f7;color:#1c2733}header{background:#24445f;color:#fff;padding:10px 18px;font-weight:600}
+main{max-width:980px;margin:18px auto;display:grid;grid-template-columns:1fr 1fr;gap:16px}section{background:#fff;border:1px solid #d6dde4;border-radius:8px;padding:14px 18px}
+h2{font-size:14px;margin:0 0 10px;color:#24445f}label{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#4a5a6a;margin:6px 0;gap:10px}
+input,select{height:28px;border:1px solid #c5ced7;border-radius:4px;padding:0 6px;font:inherit;width:60%;background:#fbfcfd}.wide{grid-column:1/-1}
+.tag{font-size:11px;background:#fde7c7;color:#7a4b00;border-radius:4px;padding:2px 6px;margin-left:8px}</style></head><body>
+<header>Mock EMR · Patient chart <span class=tag>made-up test screen: no real patients</span></header>
+<main>
+<section><h2>Demographics</h2>
+<label for=f_first>First name <input id=f_first value="Rosa"></label>
+<label for=f_last>Last name <input id=f_last value="Ejemplo"></label>
+<label for=f_dob>Date of birth <input id=f_dob value="10/29/1967"></label>
+<label for=f_sex>Sex <select id=f_sex><option value="">—</option><option value="F" selected>Female</option><option value="M">Male</option></select></label>
+<label for=f_mrn>MRN <input id=f_mrn value="DEMO-3307"></label>
+<label for=f_phone>Phone <input id=f_phone value="555-0177"></label></section>
+<section><h2>Address</h2>
+<label for=a1>Street address <input id=a1 value="90 Placeholder Rd"></label>
+<label for=a2>City <input id=a2 value="Odessa"></label>
+<label for=a3>State <input id=a3 value="TX"></label>
+<label for=a4>ZIP <input id=a4 value="79762"></label></section>
+<section><h2>Primary insurance</h2>
+<label for=i1>Insurance <input id=i1 value="Blue Cross Blue Shield of Texas"></label>
+<label for=i2>Member ID <input id=i2 value="XQZ900003307"></label>
+<label for=i3>Group number <input id=i3 value="G-5521"></label></section>
+<section><h2>Today's visit</h2>
+<label for=v1>Date of service <input id=v1 value="12/15/2026"></label>
+<label for=v2>Rendering provider NPI <input id=v2 value="1111111112"></label>
+<label for=v3>Primary diagnosis (ICD-10) <input id=v3 value="I10"></label>
+<label for=v4>Reason for referral <input id=v4 value="Hypertension, uncontrolled, cannot afford valsartan"></label></section>
+<section class=wide><h2>Note</h2><p style="font-size:12px;color:#4a5a6a">Clinical notes would appear here. Capture reads only the fields it was set up for, never this text.</p></section>
+</main></body></html>

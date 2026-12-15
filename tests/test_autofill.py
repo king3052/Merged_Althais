@@ -141,3 +141,23 @@ def test_extension_token_reaches_the_same_clinic():
     assert ext.put("/api/autofill/profile", json={"host": "portal.example.com", "fields": {"dob": {"tag": "input", "name": "dob"}}}, headers=H).json()["saved"] == 1
     assert c.get("/api/autofill/profile?host=portal.example.com").json()["profile"]["fields"]["dob"]["name"] == "dob"
     assert ext.get("/api/autofill/records", headers={"Authorization": "Bearer 1.notarealtokennotarealtoken"}).status_code == 401
+
+
+def test_capture_needs_a_baa_or_test_mode_and_merges_records():
+    c = _client(role="admin", org="Capture Clinic")
+    vals = {"first_name": "Rosa", "last_name": "Ejemplo", "dob": "10/29/1967", "sex": "Female", "mrn": "DEMO-3307",
+            "member_id": "XQZ900003307", "not_a_field": "x", "ssn": "123-45-6789"}
+    r = c.post("/api/autofill/capture", json={"host": "emr.example.com", "values": vals})
+    assert r.status_code == 403 and "BAA" in r.json()["error"]
+    assert c.post("/api/clinic-setup/baa", json={"signedAt": "2026-12-01", "signer": "Dr. Owner"}).status_code == 200
+    r = c.post("/api/autofill/capture", json={"host": "emr.example.com", "values": vals}).json()
+    assert r["created"] is True and r["fields"] == 6 and r["label"].startswith("Ejemplo, Rosa")
+    rec = c.get(f"/api/autofill/record?set={r['set']}&index={r['index']}").json()["values"]
+    assert rec["dob"] == "1967-10-29" and rec["sex"] == "F" and "ssn" not in rec and "not_a_field" not in rec
+    # the same patient from another screen: merged, not duplicated
+    r2 = c.post("/api/autofill/capture", json={"host": "portal.example.com", "values": {"mrn": "DEMO-3307", "group_number": "G-5521"}}).json()
+    assert r2["created"] is False and r2["index"] == r["index"]
+    assert c.get(f"/api/autofill/record?set={r['set']}&index={r['index']}").json()["values"]["group_number"] == "G-5521"
+    assert c.post("/api/autofill/capture", json={"host": "x.example.com", "values": {"bogus": "1"}}).status_code == 400
+    sets = c.get("/api/autofill/records").json()["sets"]
+    assert any(s["title"] == "Captured from browser" and s["count"] == 1 for s in sets)
