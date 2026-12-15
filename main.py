@@ -219,6 +219,36 @@ async def staff_portal_only(request: Request, call_next):
     return await call_next(request)
 
 
+# ── The test site (test.althais.com) ──────────────────────────────────────────
+# A separate Cloud Run service with its own database (deploy/gcloud-test-setup.sh). TEST_SITE=1 there, and only there:
+# every page gets a banner so nobody mistakes it for the real app, search engines are told to stay out, and every clinic
+# is in test mode (clearinghouse.environment_for). Production never sets TEST_SITE, so none of this runs there.
+_TEST_BANNER = (b'<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#8a5300;color:#fff;'
+                b'font:600 12px/1.4 system-ui,sans-serif;text-align:center;padding:4px 8px;pointer-events:none">'
+                b'TEST SITE \xc2\xb7 made-up data only \xc2\xb7 nothing here reaches a payer or a real clinic</div>')
+
+
+@app.middleware("http")
+async def test_site(request: Request, call_next):
+    if not os.environ.get("TEST_SITE"):
+        return await call_next(request)
+    if request.url.path == "/robots.txt":
+        from fastapi.responses import PlainTextResponse
+        return PlainTextResponse("User-agent: *\nDisallow: /\n")
+    resp = await call_next(request)
+    resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+    if resp.headers.get("content-type", "").startswith("text/html"):
+        from starlette.responses import Response as _R
+        body = b"".join([c async for c in resp.body_iterator])
+        i = body.lower().rfind(b"</body>")
+        if i != -1:
+            body = body[:i] + _TEST_BANNER + body[i:]
+        out = _R(content=body, status_code=resp.status_code)
+        out.raw_headers = [(k, v) for k, v in resp.raw_headers if k.lower() != b"content-length"] + [(b"content-length", str(len(body)).encode())]
+        return out                          # raw headers: several Set-Cookie lines stay several
+    return resp
+
+
 @app.get("/api/health")
 def health():
     """For the host's health checks (Cloud Run, Railway): up, and the database answers. Says nothing about any clinic."""

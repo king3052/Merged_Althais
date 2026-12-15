@@ -1,0 +1,24 @@
+# Push to "mvp" (or any "test/..." branch) -> build -> test.althais.com. Used by the Cloud Build trigger "althais-test"
+# (deploy/gcloud-test-setup.sh). Its own Cloud Run service (althais-test) and its own database: the live app at
+# app.althais.com and its data are never touched. Pushes to main still deploy the live app (cloudbuild-deploy.yaml).
+steps:
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "deploy/Dockerfile", "-t", "us-central1-docker.pkg.dev/$PROJECT_ID/althais/app:test-$SHORT_SHA", "."]
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    args: ["push", "us-central1-docker.pkg.dev/$PROJECT_ID/althais/app:test-$SHORT_SHA"]
+  - id: deploy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    env:
+      - PROJECT_ID=$PROJECT_ID
+      - SKIP_BUILD=1
+      - TEST_SITE=1
+      - SERVICE=althais-test
+      - IMAGE=us-central1-docker.pkg.dev/$PROJECT_ID/althais/app:test-$SHORT_SHA
+    args: ["deploy/gcloud-deploy.sh"]
+images: ["us-central1-docker.pkg.dev/$PROJECT_ID/althais/app:test-$SHORT_SHA"]
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 1200s

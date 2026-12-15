@@ -4,6 +4,9 @@ Branch `mvp` on top of main: the overnight commits, plus three from the day afte
 Capture from this page, task-mining suggestions; sections marked **v2**). Everything runs on made-up data; nothing sends anything to a payer or an EHR
 on its own.
 
+**Where to try it:** pushing `mvp` deploys to **test.althais.com** (its own service and database; set up once with
+`deploy/gcloud-test-setup.sh`, see `docs/TEST_SITE.md`). The live app only changes when `main` changes.
+
 ## 1. Trial and medicine eligibility: `/trials` (EMR › Trial eligibility)
 
 - Pick a program on the left: 5 made-up trials, 2 medicine programs (an oral COVID antiviral screen, typical
