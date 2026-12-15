@@ -279,10 +279,18 @@ def test_leak_suite_ten_denial_follow_ups(pw, web, tmp_path):
     assert posts and all(b["auth"] == "Bearer test-device-token" for b in posts)
     events = [ev for b in posts for ev in json.loads(b["body"])["events"]]
     assert len(events) == before, "events were recorded with the switch off"
-    raw = "\n".join(b["body"] for b in posts)
     if os.environ.get("OBS_DUMP"): Path(os.environ["OBS_DUMP"]).write_text(json.dumps(events, indent=1))
 
-    # 1. not one made-up identifier, in any form
+    # 1. not one made-up identifier, in any form. The machine fields can't carry one: the time is a number and the two
+    # ids are random hex, checked by shape here. Everything else, every readable byte that was sent, is searched.
+    # (Searching the hex and the timestamps too made about one run in five fail by chance: "88126" turns up in random
+    # hex. A patient's details can't hide in a field that must be exactly 13 digits or 32 hex characters.)
+    for ev in events:
+        assert isinstance(ev["ts"], int) and 10**12 < ev["ts"] < 10**14
+        assert re.fullmatch(r"[0-9a-f]{32}", ev["user_hash"]) and re.fullmatch(r"[0-9a-f]{32}", ev["session_id"].replace("-", ""))
+    readable = [{k: v for k, v in ev.items() if k not in ("ts", "user_hash", "session_id")} for ev in events]
+    raw = "\n".join([json.dumps(readable)] + [
+        json.dumps({k: v for k, v in json.loads(b["body"]).items() if k != "events"}) for b in posts])
     assert _leaks(raw) == []
     # 2. exactly the schema, every time
     for ev in events:
