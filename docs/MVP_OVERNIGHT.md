@@ -1,6 +1,7 @@
 # The overnight MVP (Dec 15, 2026): what's built, how to try it, what's left
 
-Branch `mvp`, five commits on top of main. Everything runs on made-up data; nothing sends anything to a payer or an EHR
+Branch `mvp` on top of main: the overnight commits, plus three from the day after the Amity meeting (trials v2,
+Capture from this page, task-mining suggestions; sections marked **v2**). Everything runs on made-up data; nothing sends anything to a payer or an EHR
 on its own.
 
 ## 1. Trial and medicine eligibility: `/trials` (EMR › Trial eligibility)
@@ -17,6 +18,21 @@ on its own.
   phone numbers or MRNs are refused. Real data needs the BAA box.
 - Decisions are rules, not a model: every "eligible" is a screening result a clinician confirms.
 
+**v2 (the meeting's lead use case: read the sponsor's criteria, cross-reference all the clinic's data, rank patients):**
+- **Upload a protocol**: a sponsor's protocol or synopsis as PDF, Word or text. It finds the Inclusion and Exclusion
+  sections, joins wrapped lines, and turns each criterion into a rule or a "confirm at screening" item. Try it with
+  `/static/demo/example-protocol.pdf` (a made-up protocol, EXM-401-302). Limits written relative to normal
+  ("ALT > 3 x ULN") are kept as text, never guessed.
+- **Several exports at once**: patients, problem list, medication list and lab results (e.g. a Quest file) as separate
+  CSV/.xlsx files, joined on the patient id; the newest lab wins. It reports labs it couldn't match and patients without
+  an age. Demo files are linked in the dialog (120 made-up patients).
+- **Ranked**: every patient gets a match score (eligible 100; others by the share of rules met), sorted most to least
+  likely, with **near misses** (one lab away) as their own tile, and for each patient what's missing from the record.
+  Text-only criteria never decide anything: they're listed once as "to confirm at screening".
+- **Names and MRNs** show only for real data with the BAA recorded (or made-up names in demo data). The CSV export for
+  the clinic has rank, name, MRN; the **sponsor pre-screening log (.xlsx)** never has identifiers: counts, the funnel
+  and one row per pre-screened patient by number.
+
 ## 2. Autofill: `/autofill` (EMR › Autofill) and the extension (0.12.0)
 
 - **Web forms**: reload the Claim Check extension (chrome://extensions › reload), open its side panel › **Autofill**.
@@ -27,6 +43,17 @@ on its own.
 - **Excel**: upload a template you already use: a table (a header row) gets one row per patient; a form (labels with
   an empty cell beside them) gets the cells filled. Formatting and formulas are kept; nothing is stored.
 - **Record sets**: upload any CSV/.xlsx of patients; columns are matched to fields and you can correct each match.
+- **v2, Capture from this page**: on a patient's chart in one system, press **Capture from this page**; the fields the
+  setup knows (or matches by label) are read and saved as a record (encrypted, in "Captured from browser"; the same MRN
+  is merged, not duplicated). Then open the other system and press **Fill this page**. Try it:
+  `/static/mock-emr/patient.html` (a made-up chart) then `/static/mock-emr/portal.html` (a made-up payer portal whose
+  labels are all different: Subscriber ID, Primary ICD-10, a date picker, an uppercase gender list): 10 fields filled,
+  nothing submitted. Capturing is patient data, so it works only with the clinic's BAA recorded on Clinic Setup, or in
+  test mode.
+- **v2, What task mining saw being typed twice** (top of `/autofill`): from the clinic's recording, each kind of field
+  typed into more than one system in the same task, how often a week, in which tasks, which autofill fields it becomes,
+  and which sites still need **Set up this page** (orange). This is the meeting's "calibrate for 2-3 weeks, then
+  auto-populate" loop: mining finds the re-typing, autofill removes it.
 
 ## 3. Task mining: `/observe` (Workflow observation) and Kevin's Observer extension
 
@@ -57,6 +84,12 @@ on its own.
 
 ## Not built (and not needed to start)
 
-- Autofill for desktop (non-browser) EHRs, and reading values out of an EHR into Excel.
-- A live EHR connection for trial panels (today: a de-identified CSV export).
+- Autofill for desktop (non-browser) EHRs. (Web EHRs and portals: done, including reading values out with Capture.)
+- A live EHR connection for trial panels (today: the clinic's exports, uploaded).
+- Trial matching on notes (free text). Today it uses structured fields: diagnoses, medications, labs, age, sex.
+- Denial appeals that go out without a person approving them. Not planned: every payer action needs a person's OK
+  (that's the rule the product is built on, and what the meeting's "staff don't touch denials" has to mean in practice:
+  staff only approve).
+- Tuning MedGemma on clinic data. Not planned: no training on patient data. Prompting and rules on top of a BAA-covered
+  model instead.
 - AI chart review on real notes (built and evaluated on synthetic notes; waits for a clinic's BAA and the coder's labels).
