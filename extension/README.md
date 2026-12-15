@@ -6,7 +6,16 @@ A small Althais badge that sits on top of the clinic's EMR. Its card has three t
 - **Code note**: reads the visit note on screen (or the text you select) and suggests CPT and ICD-10 codes, each with the line from the note that supports it. **Fill into EMR** types the picked codes into empty code fields on the claim screen; **Use in claim** carries them to the next tab.
 - **Create claim**: builds a claim from the screen (codes, charges, patient, insurance) and lets the biller fix any field. **Preview and save draft** or **Preview and approve** first shows the whole claim laid out like the claim form (patient, insurance, provider, diagnoses A–L, services and total) with anything that would stop it; nothing is saved or approved until the biller confirms on that preview. Once started, the form follows the screen: open another claim and it refills for that claim. Approved claims go out with Althais's end-of-day batch to the clearinghouse, and Althais holds them, with the reason, if the clinic isn't ready to send yet.
 
-A side panel holds the full check breakdown, manual editing and settings.
+A side panel holds the full check breakdown, manual editing and settings, and **Autofill**:
+
+- **Autofill** fills a patient's details (name, date of birth, contact details, insurance, visit date, codes) into any web
+  form: a registration screen, a payer portal, a referral form. Pick a patient from a record set (the clinic's uploaded
+  spreadsheet, or the made-up demo set), press **Fill this page**. Fields are matched by their labels; **Set up this
+  page** shows every match, lets you fix one by pressing **Pick** and clicking the right field, and saves the setup for
+  that site (where each field is, never any values). Filled fields are outlined green; fields that already had something
+  are outlined amber and left alone unless **Replace what's already typed** is on. Autofill never presses Save, Submit or
+  any other button. Try it on `/static/mock-emr/register.html` (a made-up registration screen). Spreadsheets (record sets
+  and Excel templates to fill) are managed on the Althais **Autofill** page (`/autofill`).
 
 **Dental practices** get the same three tabs with dental rules. The badge reads the tooth, surface and quadrant of each procedure and catches what dental plans deny for: a filling code that doesn't match its surfaces, an occlusal surface on a front tooth, a front-tooth code on a molar, a missing tooth number or quadrant, an extraction and a filling on the same tooth, two exams or a cleaning with scaling and root planing at one visit, and crowns, root canals, scaling and root planing or surgical extractions that need X-rays, a perio chart or a narrative. Code note recognizes a dental note and suggests CDT codes with tooth and surfaces; Fill into EMR puts each code in a row with its tooth and surfaces; Create claim builds an ADA dental claim. Dental claims are held in Althais until its dental (837D) clearinghouse route is set up.
 

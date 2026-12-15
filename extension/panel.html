@@ -60,6 +60,17 @@
     </form>
   </details>
 
+  <details id="af" class="card">
+    <summary><b>Autofill</b><span>Fill a patient's details into this page</span></summary>
+    <label>Records<select id="afSet"></select></label>
+    <label>Patient<input id="afQ" placeholder="Search by name, date of birth or MRN" spellcheck="false"></label>
+    <select id="afRec" size="5" style="width:100%"></select>
+    <div class="row"><button id="afFill" class="btn pri" type="button">Fill this page</button><button id="afSetup" class="btn" type="button">Set up this page</button></div>
+    <label class="switch"><input type="checkbox" id="afOver"><span class="track"><span class="knob"></span></span><span class="sw-text"><b>Replace what's already typed</b><span>Off: fields that already have something are left alone</span></span></label>
+    <div id="afMap" hidden></div>
+    <p id="afMsg" class="msg"></p>
+    <p class="note">Autofill fills and outlines the fields (green: filled, amber: left alone). Check them, then use the page's own Save or Submit: Althais never presses it.</p>
+  </details>
   <details id="diag" class="card"><summary>Trouble reading a page?</summary>
     <p class="note">Builds a report of the page's layout: labels, column names and field names. Every value is masked, so no patient data is included. Send it to Althais so the reader can be tuned to this screen.</p>
     <button id="mkdiag" type="button" class="btn">Create page report</button>
@@ -67,7 +78,8 @@
     <button id="copydiag" type="button" class="btn" hidden>Copy report</button>
   </details>
 </main>
-<footer><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Checks send only codes, payer, date and charge, and save nothing. Patient details are read only when you press Create claim.</span></footer>
+<footer><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Checks send only codes, payer, date and charge, and save nothing. Patient details are read only when you press Create claim, and sent to this browser only when you press Fill this page.</span></footer>
 <script src="shared.js"></script>
 <script src="panel.js"></script>
+<script src="af-panel.js"></script>
 </body></html>

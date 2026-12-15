@@ -18,7 +18,7 @@
     const send = (action, extra = {}) => {
         if (!on || !pol)
             return;
-        const ev = { event_id: crypto.randomUUID(), ts: new Date().toISOString(), action, url: R.cleanUrl(location.href), source: "browser", ...extra };
+        const ev = { event_id: crypto.randomUUID(), ts: new Date().toISOString(), action, url: R.cleanUrl(location.href, hc()), source: "browser", ...extra };
         try {
             chrome.runtime.sendMessage({ t: "ev", ev }).catch(() => { });
         }
@@ -27,7 +27,9 @@
         } // extension reloaded
     };
     const hc = () => !!(pol && pol.healthcare_mode);
-    const label = (s) => R.scrub(s, hc() ? 40 : 80, hc());
+    // Healthcare mode keeps a label only if it's an interface word ("Save", "Denial worklist"); a patient's name on a
+    // schedule row or in a heading is never sent. Other industries: redacted text.
+    const label = (s) => hc() ? R.hcLabel(s) : R.scrub(s, 80, false);
     // ── accessible names ────────────────────────────────────────────────────────────────────────────────────────────
     const textOf = (el) => (el && el.innerText || el && el.textContent || "").trim();
     function fieldLabel(el) {
@@ -153,7 +155,7 @@
     // ── navigation, including single-page apps ──────────────────────────────────────────────────────────────────────
     let href = "", pageAt = Date.now();
     function nav() {
-        const now = R.cleanUrl(location.href);
+        const now = R.cleanUrl(location.href, hc());
         if (now === href)
             return;
         const prev = href;

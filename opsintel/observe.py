@@ -70,9 +70,32 @@ def scrub(text: str, limit: int = 120, healthcare: bool = False) -> str:
     return s[:limit]
 
 
-def page_template(path: str) -> str:
-    """'/shipments/48213/edit?x=1' -> '/shipments/:id/edit'. No query string, no fragment, no record ids."""
+# Healthcare mode: an allowlist, not a blocklist. A click, screen or field label is kept only if it is an interface word
+# on this list (or the clinic's own vocabulary); a path segment only if it is a route word. Anything else (a patient's
+# name on a schedule row, "Chart: Jane Doe", /patients/jane-doe) is dropped. Same lists as observer/src/sanitize.js and
+# extension-observe/src/redact.ts, which apply them in the browser first.
+HC_ROUTE_WORDS = frozenset(["account", "accounts", "activity", "add", "adjustments", "admin", "appeal", "appeals", "appointments", "archive", "attachments", "auth", "authorization", "authorizations", "batch", "batches", "benefits", "billing", "calendar", "cart", "charge", "charges", "chart", "charts", "check", "claim", "claim-status", "claims", "clearinghouse", "coding", "corrected", "coverage", "create", "dashboard", "denial", "denials", "detail", "details", "diagnoses", "documents", "edit", "eligibility", "encounter", "encounters", "era", "eras", "export", "facesheet", "files", "financial", "follow-up", "followup", "history", "home", "inbox", "index", "index.html", "insurance", "invoice", "invoices", "ledger", "list", "login", "messages", "new", "notes", "orders", "overview", "patient", "patients", "payer", "payers", "payment", "payments", "portal", "posting", "prior-auth", "procedures", "profile", "provider", "providers", "queue", "rejections", "remit", "remits", "remittance", "reports", "resubmit", "results", "review", "schedule", "scheduler", "search", "settings", "status", "statements", "submit", "submission", "submissions", "summary", "superbill", "tasks", "transactions", "upload", "view", "visit", "visits", "work", "worklist", "workqueue"])
+HC_WORDS = frozenset(["account", "add", "add note", "amount", "appeal", "appeals", "apply", "assign", "attach", "back", "billed amount", "cancel", "carc", "charge", "check eligibility", "check status", "claim", "claim detail", "claim details", "claim edit", "claim number", "claim status", "claim status results", "claims", "close", "copy", "copy member id", "corrected claim", "cpt", "dashboard", "date of service", "delete", "denial", "denial detail", "denial reason", "denial worklist", "denials", "details", "diagnosis", "done", "download", "edit", "edit claim", "eligibility", "eligibility check", "era", "export", "filter", "follow up", "follow-up", "frequency code", "go", "group number", "hcpcs", "home", "icd-10", "inbox", "insurance", "log in", "mark as worked", "member id", "modifier", "modifiers", "next", "notes", "npi", "ok", "open", "open claim", "paid amount", "patient chart", "payer", "payment posting", "payments", "place of service", "previous", "print", "procedure", "rarc", "reason", "refresh", "rejections", "remittance", "remittance advice", "reports", "resubmit", "resubmit claim", "save", "search", "search results", "send", "settings", "sign in", "sign out", "sort", "status", "submit", "subscriber id", "tasks", "units", "upload", "view", "view claim", "work queue", "worklist"])
+
+
+def _hc_norm(s: str) -> str:
+    s = re.sub(r"\(\d+\)|\[\d+\]", "", str(s or "")).replace("\u2026", "")
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9#&/ \-]+", " ", s.lower())).strip(" -#")
+
+
+def hc_label(raw: str, extra: frozenset = frozenset()) -> str:
+    """A label in healthcare mode: the interface word itself if it's on the allowlist, else ''."""
+    n = _hc_norm(raw)
+    return n if n and (n in HC_WORDS or n in extra) else ""
+
+
+def page_template(path: str, healthcare: bool = False) -> str:
+    """'/shipments/48213/edit?x=1' -> '/shipments/:id/edit'. No query string, no fragment, no record ids. In healthcare
+    mode any segment that isn't a known route word becomes ':x' (a name in a path, like /patients/jane-doe)."""
     p = (path or "/").split("?")[0].split("#")[0]
+    if healthcare:
+        segs = [(":id" if _ID_SEG.match(s) else s.lower() if s.lower() in HC_ROUTE_WORDS else ":x") for s in p.split("/") if s]
+        return ("/" + "/".join(segs))[:255]
     segs = [(":id" if _ID_SEG.match(s) else scrub(s, 40)) for s in p.split("/") if s]
     return ("/" + "/".join(segs))[:255]
 
@@ -330,7 +353,7 @@ def clean(ev: dict, p: m.OpsObsPolicy, cap: Dict[str, bool]) -> Tuple[Optional[d
         site = site_for(p, host, u.path or "/")
         if site is None:
             return None, "unapproved_site"
-        app, page = site["app"], page_template(u.path)
+        app, page = site["app"], page_template(u.path, hc)
     else:
         app = scrub(ev.get("app"), 96, hc)
         if not app:
@@ -338,7 +361,7 @@ def clean(ev: dict, p: m.OpsObsPolicy, cap: Dict[str, bool]) -> Tuple[Optional[d
         page = scrub(ev.get("window") or "", 120, hc) if not hc else ""
     privacy = ev.get("privacy") if ev.get("privacy") in PRIVACY else "internal"
     return {"event_id": eid, "session_id": scrub(ev.get("session_id") or "none", 64), "ts": ts, "app": app[:96], "host": host[:255],
-            "page": page, "action": action, "label": scrub(raw_label, 40 if hc else 120, hc),
+            "page": page, "action": action, "label": hc_label(raw_label) if hc else scrub(raw_label, 120),
             "field_kind": scrub(ev.get("field_kind") or "", 24), "duration_ms": max(0, min(int(ev.get("duration_ms") or 0), 86_400_000)),
             "source": source, "privacy": privacy, "meta": _meta(ev.get("meta"), hc)}, ""
 

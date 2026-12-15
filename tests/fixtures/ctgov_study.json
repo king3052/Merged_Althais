@@ -1,0 +1,11 @@
+{"protocolSection": {
+  "identificationModule": {"nctId": "NCT09999901", "briefTitle": "A Made-Up Study of Drug X in Adults With Type 2 Diabetes"},
+  "statusModule": {"overallStatus": "RECRUITING"},
+  "sponsorCollaboratorsModule": {"leadSponsor": {"name": "Example Pharma"}},
+  "conditionsModule": {"conditions": ["Type 2 Diabetes"]},
+  "designModule": {"phases": ["PHASE3"]},
+  "eligibilityModule": {
+    "sex": "ALL", "minimumAge": "18 Years", "maximumAge": "75 Years", "healthyVolunteers": false,
+    "eligibilityCriteria": "Inclusion Criteria:\n\n* Diagnosed with type 2 diabetes at least 180 days before screening\n* HbA1c between 7.0% and 10.5% (both inclusive)\n* Body mass index (BMI) >= 25.0 kg/m2\n* Male or female, aged 18 to 75 years\n\nExclusion Criteria:\n\n* Female who is pregnant, breastfeeding or intends to become pregnant\n* eGFR < 30 mL/min/1.73 m2\n* History of chronic or acute pancreatitis\n* Treatment with any medication for diabetes other than metformin within 90 days before screening\n* Personal or family history of medullary thyroid carcinoma or MEN2"
+  }
+}}

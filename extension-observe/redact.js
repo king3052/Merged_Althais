@@ -25,15 +25,29 @@ function althaisSensitive(label) {
     return ALTHAIS_SENSITIVE.test(label || "");
 }
 // "https://x.com/shipments/48213/edit?q=1#a" -> "https://x.com/shipments/:id/edit". No query, no fragment, no record ids.
-function althaisCleanUrl(href) {
+function althaisCleanUrl(href, healthcare = false) {
     try {
         const u = new URL(href);
-        const segs = u.pathname.split("/").filter(Boolean).map((s) => (ALTHAIS_ID_SEG.test(s) ? ":id" : althaisScrub(decodeURIComponent(s), 40)));
+        const segs = u.pathname.split("/").filter(Boolean).map((s) => (ALTHAIS_ID_SEG.test(s) ? ":id"
+            : healthcare ? (ALTHAIS_HC_ROUTES.has(s.toLowerCase()) ? s.toLowerCase() : ":x") : althaisScrub(decodeURIComponent(s), 40)));
         return `${u.protocol}//${u.host}/${segs.join("/")}`;
     }
     catch (e) {
         return "";
     }
+}
+// Healthcare mode: an allowlist. Labels are kept only if they're interface words; path segments only if they're route
+// words. Same lists as opsintel/observe.py (which applies them again) and observer/src/sanitize.js.
+const ALTHAIS_HC_ROUTES = new Set(["account", "accounts", "activity", "add", "adjustments", "admin", "appeal", "appeals", "appointments", "archive", "attachments", "auth", "authorization", "authorizations", "batch", "batches", "benefits", "billing", "calendar", "cart", "charge", "charges", "chart", "charts", "check", "claim", "claim-status", "claims", "clearinghouse", "coding", "corrected", "coverage", "create", "dashboard", "denial", "denials", "detail", "details", "diagnoses", "documents", "edit", "eligibility", "encounter", "encounters", "era", "eras", "export", "facesheet", "files", "financial", "follow-up", "followup", "history", "home", "inbox", "index", "index.html", "insurance", "invoice", "invoices", "ledger", "list", "login", "messages", "new", "notes", "orders", "overview", "patient", "patients", "payer", "payers", "payment", "payments", "portal", "posting", "prior-auth", "procedures", "profile", "provider", "providers", "queue", "rejections", "remit", "remits", "remittance", "reports", "resubmit", "results", "review", "schedule", "scheduler", "search", "settings", "status", "statements", "submit", "submission", "submissions", "summary", "superbill", "tasks", "transactions", "upload", "view", "visit", "visits", "work", "worklist", "workqueue"]);
+const ALTHAIS_HC_WORDS = new Set(["account", "add", "add note", "amount", "appeal", "appeals", "apply", "assign", "attach", "back", "billed amount", "cancel", "carc", "charge", "check eligibility", "check status", "claim", "claim detail", "claim details", "claim edit", "claim number", "claim status", "claim status results", "claims", "close", "copy", "copy member id", "corrected claim", "cpt", "dashboard", "date of service", "delete", "denial", "denial detail", "denial reason", "denial worklist", "denials", "details", "diagnosis", "done", "download", "edit", "edit claim", "eligibility", "eligibility check", "era", "export", "filter", "follow up", "follow-up", "frequency code", "go", "group number", "hcpcs", "home", "icd-10", "inbox", "insurance", "log in", "mark as worked", "member id", "modifier", "modifiers", "next", "notes", "npi", "ok", "open", "open claim", "paid amount", "patient chart", "payer", "payment posting", "payments", "place of service", "previous", "print", "procedure", "rarc", "reason", "refresh", "rejections", "remittance", "remittance advice", "reports", "resubmit", "resubmit claim", "save", "search", "search results", "send", "settings", "sign in", "sign out", "sort", "status", "submit", "subscriber id", "tasks", "units", "upload", "view", "view claim", "work queue", "worklist"]);
+function althaisHcNorm(s) {
+    return String(s == null ? "" : s).replace(/\(\d+\)|\[\d+\]/g, "").replace(/\u2026/g, "").toLowerCase()
+        .replace(/[^a-z0-9#&/ \-]+/g, " ").replace(/\s+/g, " ").replace(/^[\s\-#]+|[\s\-#]+$/g, "");
+}
+// The label to send in healthcare mode: the interface word itself, or "" (the event then says only what kind of element).
+function althaisHcLabel(text) {
+    const n = althaisHcNorm(text);
+    return n && ALTHAIS_HC_WORDS.has(n) ? n : "";
 }
 // The approved site an address falls under (longest match wins). Same rule as observe.site_for on the server.
 function althaisSiteFor(sites, href) {
@@ -76,4 +90,4 @@ function althaisOrigins(match) {
     const host = (i < 0 ? match : match.slice(0, i)).replace(/:\d+$/, "");
     return [`http://${host}/*`, `https://${host}/*`];
 }
-globalThis.AlthaisRedact = { scrub: althaisScrub, sensitive: althaisSensitive, cleanUrl: althaisCleanUrl, siteFor: althaisSiteFor, pattern: althaisPattern, origins: althaisOrigins };
+globalThis.AlthaisRedact = { scrub: althaisScrub, sensitive: althaisSensitive, cleanUrl: althaisCleanUrl, hcLabel: althaisHcLabel, siteFor: althaisSiteFor, pattern: althaisPattern, origins: althaisOrigins };
