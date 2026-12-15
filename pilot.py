@@ -56,7 +56,8 @@ def readiness(db, user) -> dict:
     cl = _safe(lambda: cs.checklist(db, org), [])
     baa = next((s for s in cl if s["key"] == "baa"), None)
     steps.append(_step("Paperwork", "baa", "BAA with Althais signed", baa and baa["done"],
-                       baa["how"] if baa else "Record the signed BAA on Clinic Setup.", link="/clinic-setup"))
+                       (baa["how"].replace("record it below", "record it on Clinic Setup") if baa else "Record the signed BAA on Clinic Setup."),
+                       link="/clinic-setup"))
     sandbox = _safe(lambda: al.is_sandbox(org), False)
     steps.append(_step("Paperwork", "live", "Out of test mode", not sandbox,
                        "In test mode: made-up data only, claims go to the sandbox. Althais switches the clinic to live once the BAA is signed."
