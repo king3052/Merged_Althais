@@ -1,0 +1,37 @@
+<!DOCTYPE html><html lang=en><head><meta charset=utf-8><title>New patient registration · Mock EMR (synthetic)</title>
+<style>body{font:14px system-ui,sans-serif;margin:0;background:#f3f5f7;color:#1c2733}header{background:#24445f;color:#fff;padding:10px 18px;font-weight:600}
+main{max-width:900px;margin:18px auto;background:#fff;border:1px solid #d6dde4;border-radius:8px;padding:18px 22px}h2{font-size:15px;margin:18px 0 8px;color:#24445f}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}label{display:flex;flex-direction:column;font-size:12px;color:#4a5a6a;gap:3px}
+input,select{height:30px;border:1px solid #c5ced7;border-radius:4px;padding:0 6px;font:inherit}table td{padding:4px 8px 4px 0;font-size:12px;color:#4a5a6a}
+button{margin-top:16px;height:34px;padding:0 16px;border-radius:4px;border:0;background:#24445f;color:#fff;font:inherit;cursor:pointer}
+.note{font-size:12px;color:#7a8794}</style></head><body>
+<header>Mock EMR · New patient registration <span style="font-weight:400;opacity:.8">(made-up test screen: no real patients)</span></header>
+<main><form id=reg onsubmit="event.preventDefault();window.__submitted=(window.__submitted||0)+1;document.getElementById('done').textContent='Saved (test screen)';">
+<h2>Patient</h2><div class=grid>
+<label for=pt_first>First name<input id=pt_first></label>
+<label>Last name<input name=lastName></label>
+<label>Date of birth<input id=pt_dob placeholder="MM/DD/YYYY"></label>
+<label>Sex<select id=pt_sex><option value="">Choose…</option><option value="1">Female</option><option value="2">Male</option><option value="9">Unknown</option></select></label>
+<input aria-label="Phone number" id=x83920193>
+<label>Email<input type=email name=email></label>
+</div>
+<h2>Address</h2><table><tr><td>Street</td><td><input name=addr_street></td></tr><tr><td>City</td><td><input name=addr_city></td></tr>
+<tr><td>State</td><td><input name=addr_state maxlength=2></td></tr><tr><td>ZIP code</td><td><input name=addr_zip></td></tr></table>
+<h2>Insurance</h2><div class=grid>
+<label>Insurance company<input id=ins_name></label>
+<label>Member ID<input id=ins_member value="KEEP-ME"></label>
+<label>Group #<input id=ins_group></label>
+<label>Relationship to subscriber<select id=ins_rel><option>Self</option><option>Spouse</option><option>Child</option><option>Other</option></select></label>
+<label>Effective date<input type=date id=ins_eff></label>
+<label>Visit date<input type=date id=visit_date></label>
+</div>
+<input type=hidden name=csrf value=abc><input type=password name=pin>
+<button type=submit id=save>Save patient</button> <span id=done class=note></span>
+</form></main>
+<script>
+// Behave like a React-controlled field: a plain el.value = x is ignored unless the native setter is used and an input
+// event fires (the way autofill sets values).
+(function(){const el=document.getElementById('ins_name');let state='';el.addEventListener('input',()=>{state=el.value});
+  el.addEventListener('blur',()=>{if(el.value!==state)el.value=state});})();
+document.getElementById('save').addEventListener('click',()=>{window.__clicked=(window.__clicked||0)+1});
+</script></body></html>

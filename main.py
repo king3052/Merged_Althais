@@ -154,6 +154,8 @@ dental_pages._templates = templates
 app.include_router(dental_pages.router)
 import lost_money   # Lost Money Report: 835/837/CSV files in, dollars the clinic is owed out (lost_money.py)
 app.include_router(lost_money.router)
+import autofill   # autofill: records into web forms (extension) and Excel templates (autofill.py)
+app.include_router(autofill.router)
 import trials_page   # trial and medicine eligibility dashboard (/trials, trials.py)
 app.include_router(trials_page.router)
 import assessment   # Clinic Revenue Assessment: verified dollars + estimated staff time, shareable (assessment.py)

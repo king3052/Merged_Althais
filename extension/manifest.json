@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Althais Claim Check",
-  "version": "0.11.0",
-  "description": "Checks each claim as you open it in your EMR and shows what to fix before you submit. Prototype.",
+  "version": "0.12.0",
+  "description": "Checks each claim as you open it in your EMR, and fills a patient's details into forms. Prototype.",
   "permissions": [
     "activeTab",
     "scripting",

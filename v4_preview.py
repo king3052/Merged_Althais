@@ -31,6 +31,9 @@ PAGES = {
     "/v4/revenue/payer-rules": ("rules", "Payer rules"),
     "/v4/revenue/lost-money": ("lostmoney", "Lost Money"),      # lost_money.py, shown in the app frame (static/v4/app14.js)
     "/v4/revenue/recovery": ("recovery", "Recovery"),           # recovery.py, likewise
+    "/v4/revenue/assessment": ("assessment", "Revenue Assessment"),  # assessment.py, likewise
+    "/v4/emr/trials": ("trials", "Trial eligibility"),          # trials_page.py, likewise
+    "/v4/emr/autofill": ("autofill", "Autofill"),               # autofill.py, likewise
     "/v4/revenue/clinic-setup": ("clinicsetup", "Clinic Setup"),  # clinic_setup.py, likewise
     "/v4/revenue/precheck": ("precheck", "Check before sending"),  # precheck.py, likewise
     "/v4/revenue/review": ("agentreview", "Agent review"),  # agent_review.py, likewise
