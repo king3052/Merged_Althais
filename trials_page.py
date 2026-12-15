@@ -228,6 +228,42 @@ async def api_save_program(request: Request, db=Depends(get_db)):
     return {"id": prog["id"]}
 
 
+def _model_backend():
+    """The production model (ai_client). It only ever receives protocol text, which is public: no patient data."""
+    import ai_client
+    client = ai_client.make_client(timeout=90)
+    model = "openai/gpt-oss-120b"      # the app's model name; on Vertex, ai_client maps it to the strong Gemini model
+
+    def call(prompt: str) -> str:
+        r = client.chat.completions.create(model=model, temperature=0, max_completion_tokens=4000,
+                                           messages=[{"role": "user", "content": prompt}])
+        return r.choices[0].message.content or ""
+    return call
+
+
+@router.post("/api/trials/programs/{pid}/read-with-ai")
+def api_read_with_ai(pid: str, request: Request, db=Depends(get_db)):
+    """Turn a study's remaining text criteria into rules with a model (protocol text only). Each new rule is marked
+    auto-read; anything that doesn't validate stays for a person."""
+    user, _ = _user(request, db)
+    org = _org(user)
+    prog = program(db, org, pid)
+    if not prog.get("own"):
+        raise HTTPException(status_code=400, detail="Built-in examples can't be changed.")
+    before = sum(1 for c in prog["criteria"] if c["type"] == "text")
+    if not before:
+        return {"read": 0, "left": 0}
+    try:
+        prog["criteria"] = T.structure_lines_with_model(prog["criteria"], _model_backend())
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"The model didn't answer ({type(e).__name__}). Try again later.")
+    prog.pop("own", None)
+    _save_program(db, org, user.email, prog)
+    db.commit()
+    left = sum(1 for c in prog["criteria"] if c["type"] == "text")
+    return {"read": before - left, "left": left}
+
+
 @router.delete("/api/trials/programs/{pid}")
 def api_delete_program(pid: str, request: Request, db=Depends(get_db)):
     user, _ = _user(request, db)
@@ -353,13 +389,13 @@ addresses, phone numbers or MRNs are refused.</p><form id=upForm><input type=fil
 <div class=err id=upErr></div><button class=primary type=submit>Upload</button> <button type=button onclick="up.close()">Close</button></form></dialog>
 <script>
 const $=s=>document.querySelector(s), el=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e};
-let sel=null, filter='all', data=null;
+let sel=null, filter='all', data=null, own=new Set();
 const panelQ=()=>'panel='+$('#panelSel').value;
 async function j(url,opt){const r=await fetch(url,opt);let b={};try{b=await r.json()}catch(_){}if(!r.ok)throw new Error(b.detail||('Error '+r.status));return b}
 async function loadList(){
   let s;try{s=await j('/api/trials/summary?'+panelQ())}catch(e){$('#panelInfo').textContent=e.message;$('#panelSel').value='sample';return loadList()}
   $('#panelInfo').textContent=s.panel.patients+' patients · '+({synthetic:'made-up',de_identified:'de-identified',real:'clinic data'}[s.panel.basis]||s.panel.basis);
-  const L=$('#list');L.textContent='';
+  const L=$('#list');L.textContent='';own=new Set(s.programs.filter(p=>p.own).map(p=>p.id));
   for(const p of s.programs){const d=el('div','prog'+(p.id===sel?' sel':''));d.onclick=()=>pick(p.id);
     const t=el('div','t');t.append(el('span','tag'+(p.kind==='medicine'?' med':''),p.kind==='medicine'?'Medicine':'Trial'));if(p.own)t.append(el('span','tag own','Yours'));t.append(document.createTextNode(p.title));d.append(t);
     const c=p.counts,tot=c.eligible+c.review+c.not_eligible||1;
@@ -376,7 +412,13 @@ function render(){const D=$('#detail');D.textContent='';const p=data.program;
     const t=el('div','tile '+cl+(filter===k?' on':''));t.onclick=()=>{filter=filter===k?'all':k;render()};t.append(el('div','v',String(data.counts[k])));t.append(el('div','k',lab));tiles.append(t)}D.append(tiles);
   D.append(el('h3',null,'Funnel: patients left after each criterion'));const F=el('div','funnel');const max=data.funnel[0].remaining||1;
   for(const f of data.funnel){const r=el('div','row');r.append(el('div','lbl',f.label));const b=el('div');const bar=el('div','bar');bar.style.width=Math.max(1,100*f.remaining/max)+'%';b.append(bar);r.append(b);r.append(el('div','n',String(f.remaining)));F.append(r)}D.append(F);
-  D.append(el('h3',null,'Criteria'));const ct=el('table');ct.innerHTML='<tr><th>Criterion</th><th>Side</th><th class=n>Rule out</th><th class=n>Unknown</th></tr>';
+  const texts=data.criteria.filter(c=>c.type==='text').length;
+  const h3=el('h3',null,'Criteria');D.append(h3);
+  if(texts&&own.has(p.id)){const b=el('button',null,'Read the '+texts+' text criteria with AI');b.style.marginLeft='8px';
+    b.title='Only the protocol text is sent to the model, never a patient. New rules are marked for checking.';
+    b.onclick=async()=>{b.disabled=true;b.textContent='Reading…';try{const r=await j('/api/trials/programs/'+encodeURIComponent(p.id)+'/read-with-ai',{method:'POST'});
+      b.textContent=r.read+' read, '+r.left+' left for a person';pick(p.id)}catch(e){b.textContent=e.message}};h3.append(b)}
+  const ct=el('table');ct.innerHTML='<tr><th>Criterion</th><th>Side</th><th class=n>Rule out</th><th class=n>Unknown</th></tr>';
   for(const c of data.criteria){const tr=el('tr');const td=el('td');td.append(el('div',null,c.label));if(c.type==='text')td.append(el('div','auto','Not a rule: needs a person'));else if((c.label||'').includes('auto-read'))td.append(el('div','auto','Read from the protocol text: check it'));
     if(c.source)td.append(el('div','src',c.source));tr.append(td);tr.append(el('td',null,c.side));tr.append(el('td','n',String(c.fails)));tr.append(el('td','n',String(c.unknown)));ct.append(tr)}D.append(ct);
   const h=el('h3',null,'Patients ');const ex=el('a','btn','Export candidates (CSV)');ex.href='/api/trials/export/'+encodeURIComponent(p.id)+'.csv?'+panelQ();ex.style.marginLeft='8px';h.append(ex);D.append(h);

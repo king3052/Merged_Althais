@@ -185,3 +185,23 @@ def test_import_upload_and_clinic_isolation():
     assert c.post("/api/trials/programs", json={**prog, "id": "DEMO-T2D-01"}).status_code == 400
     assert c.post("/api/trials/programs", json={"id": "x", "title": "y", "criteria": [{"id": "a", "side": "sideways", "type": "age", "label": "z"}]}).status_code == 400
     assert c.delete("/api/trials/programs/MY-1").json()["deleted"] == 1
+
+
+def test_read_with_ai_only_for_the_clinics_own_studies(monkeypatch):
+    import trials_page as TP
+    seen = []
+
+    def fake_backend():
+        def call(prompt):
+            seen.append(prompt)
+            return json.dumps({"rules": [{"index": 0, "type": "med", "names": ["insulin", "glipizide"]}]})
+        return call
+    monkeypatch.setattr(TP, "_model_backend", fake_backend)
+    c = _client(org="Trial Clinic AI")
+    assert c.post("/api/trials/programs/DEMO-T2D-01/read-with-ai").status_code == 400
+    c.post("/api/trials/import", json={"study": STUDY})
+    r = c.post("/api/trials/programs/NCT09999901/read-with-ai").json()
+    assert r == {"read": 1, "left": 0}
+    assert "P0001" not in seen[0] and "Visit note" not in seen[0]
+    s = c.get("/api/trials/screen/NCT09999901").json()
+    assert any("auto-read" in (x["label"] or "") for x in s["criteria"]) and s["counts"]["eligible"] > 0
