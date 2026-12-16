@@ -41,12 +41,13 @@
 
   var NAV = [
     ['overview', 'Overview', '/v4/overview', []],
-    ['emr', 'EMR', '/v4/emr/schedule', [['schedule', 'Schedule', '/v4/emr/schedule'], ['patients', 'Patients', '/v4/emr/patients'], ['chart', 'Patient chart', '/v4/emr/chart'], ['encounter', 'Encounter', '/v4/emr/encounter'], ['documents', 'Documents', '/v4/emr/documents'], ['inbox', 'Records inbox', '/v4/emr/inbox'], ['trials', 'Trial eligibility', '/v4/emr/trials'], ['autofill', 'Autofill', '/v4/emr/autofill']]],
+    ['emr', 'EMR', '/v4/emr/schedule', [['schedule', 'Schedule', '/v4/emr/schedule'], ['patients', 'Patients', '/v4/emr/patients'], ['chart', 'Patient chart', '/v4/emr/chart'], ['encounter', 'Encounter', '/v4/emr/encounter'], ['documents', 'Documents', '/v4/emr/documents'], ['inbox', 'Records inbox', '/v4/emr/inbox'], ['trials', 'Trial eligibility', '/v4/emr/trials'], ['autofill', 'Autofill', '/v4/emr/autofill'], ['observe', 'Task mining', '/v4/emr/task-mining']]],
     ['revenue', 'Revenue', '/v4/revenue/claims', [['claims', 'Claims', '/v4/revenue/claims'], ['tracker', 'Claim Tracker', '/v4/revenue/claim-tracker'], ['denials', 'Denials', '/v4/revenue/denials'], ['agentreview', 'Agent review', '/v4/revenue/review'], ['precheck', 'Check before sending', '/v4/revenue/precheck'], ['lostmoney', 'Lost Money', '/v4/revenue/lost-money'], ['assessment', 'Revenue Assessment', '/v4/revenue/assessment'], ['recovery', 'Recovery', '/v4/revenue/recovery'], ['clinicsetup', 'Clinic Setup', '/v4/revenue/clinic-setup'], ['rules', 'Payer rules', '/v4/revenue/payer-rules'], ['codenote', 'Code a Note', '/v4/revenue/code-a-note'], ['billing', 'Billing activation', '/v4/revenue/billing-activation'], ['connect', 'Connect EMR', '/v4/revenue/connect']]],
     ['intelligence', 'Intelligence', '/v4/intelligence', []],
     ['staff', 'Staff', '/v4/staff/team', []],
     ['settings', 'Settings', '/v4/settings', (window.__ALTHAIS_USER__ || {}).role === 'admin' ? [['settings', 'Settings', '/v4/settings'], ['pilot', 'Pilot readiness', '/v4/settings/pilot'], ['accesslog', 'Access log', '/v4/settings/access-log']] : []],
   ];
+  if ((window.__ALTHAIS_USER__ || {}).test_site) NAV.unshift(['start', 'Start here', '/v4/start', []]);   // test.althais.com only
   // a dental clinic's own sections (v4_preview.DENTAL_PAGES, static/v4/dental-*.js)
   if (window.D && D.DENTAL) NAV = [
     ['dtoday', 'Today', '/v4/dental/today', []],

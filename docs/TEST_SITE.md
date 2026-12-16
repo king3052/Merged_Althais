@@ -17,6 +17,8 @@ A second copy of the app for trying branches before they reach the live app. It 
 record it prints (where app.althais.com's record is). After that, every push to `mvp` updates the test site in about
 5 minutes (Cloud Build › History).
 
+**Start here:** on the test site the menu starts with **Start here** (`/v4/start`): one button loads a whole made-up clinic (task-mining recording, the example protocol, 120 patients with problems, medicines and Quest labs, and a record set for autofill), then four steps say where to go and tick off as you go. Pressing it again reloads; it never doubles anything.
+
 **Use it:** sign up fresh at test.althais.com (it has its own accounts; live logins don't work there). The browser
 extension already accepts `*.althais.com`: set its server to `https://test.althais.com`.
 

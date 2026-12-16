@@ -29,7 +29,8 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;p
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.code{font-family:ui-monospace,Menlo,monospace;font-size:16px;letter-spacing:.08em;background:var(--soft);padding:6px 10px;border-radius:8px}
 #map{overflow:auto}#map svg{display:block}.legend{display:flex;gap:14px;font-size:12px;color:var(--mut);margin-bottom:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .note{font-size:12px;color:var(--mut)}.msg{font-size:13px;margin-left:6px}
-</style></head><body>
+html.framed header .brand,html.framed header h1{display:none}html.framed header{padding-top:10px;padding-bottom:10px}
+</style><script>if(window.top!==window)document.documentElement.classList.add('framed')</script></head><body>
 <header><span class="brand">ALTHAIS</span><h1>Workflow observation</h1><span id="mode"></span><span style="flex:1"></span><a href="/ops">Operations</a><a href="/agent-review">Agent review</a></header>
 <main>
 <p class="lede">Where your billing team's time goes, from the screens and buttons they use: never what they type or what's on the screen. Repeated work is measured in hours a week, confirmed by the people who do it, and handed to an Althais teammate.</p>
@@ -67,7 +68,7 @@ function flowCard(w) {
     const app = (w.appsOf && w.appsOf[s]) || appOf(s);
     return (i ? '<span class="arrow">→</span>' : "") + '<span class="step" style="border-color:' + color(app) + '">' + esc(nameOf(s)) + "</span>";
   }).join("");
-  const rk = (w.rekeyed || []).map((r) => '<div class="flag"><b>' + esc(FT[r.fieldType] || r.fieldType) + "</b> is typed into more than one system in " + Math.round(r.share * 100) + "% of runs: re-keying an agent can take over. <a href=\"/autofill\" target=\"_top\">Autofill can fill it from one record</a>.</div>").join("");
+  const rk = (w.rekeyed || []).map((r) => '<div class="flag"><b>' + esc(FT[r.fieldType] || r.fieldType) + "</b> is typed into more than one system in " + Math.round(r.share * 100) + "% of runs: re-keying an agent can take over. <a href=\"/v4/emr/autofill\" target=\"_top\">Autofill can fill it from one record</a>.</div>").join("");
   const waits = (w.waits || []).slice(0, 2).map((x) => '<div class="flag">People wait on <b>' + esc(nameOf(x.screen)) + "</b> in " + Math.round(x.share * 100) + "% of runs.</div>").join("");
   const v = w.validations || { yes: 0, no: 0, notes: [] };
   const valid = w.validated ? '<span class="done">✓ Confirmed by the team (' + v.yes + ")</span>" : '<span class="note">' + (v.yes || v.no ? v.yes + " yes, " + v.no + " not quite" : "Not confirmed yet") + "</span>";

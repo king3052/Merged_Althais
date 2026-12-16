@@ -34,6 +34,8 @@ PAGES = {
     "/v4/revenue/assessment": ("assessment", "Revenue Assessment"),  # assessment.py, likewise
     "/v4/emr/trials": ("trials", "Trial eligibility"),          # trials_page.py, likewise
     "/v4/emr/autofill": ("autofill", "Autofill"),               # autofill.py, likewise
+    "/v4/emr/task-mining": ("observe", "Task mining"),          # observe_page.py (/observe), likewise
+    "/v4/start": ("start", "Start here"),                        # try_page.py (/try): the test site's guided demo
     "/v4/settings/pilot": ("pilot", "Pilot readiness"),         # pilot.py, likewise
     "/v4/revenue/clinic-setup": ("clinicsetup", "Clinic Setup"),  # clinic_setup.py, likewise
     "/v4/revenue/precheck": ("precheck", "Check before sending"),  # precheck.py, likewise
@@ -94,7 +96,7 @@ def allowed_pages(user, products: set) -> list:
         return area not in blocked and (tool == "*" or has_product(products, tool))
     from auth import ROLE_LEVELS
     biller = ROLE_LEVELS.get(getattr(user, "role", None) or "viewer", 0) >= ROLE_LEVELS["biller"]
-    return [k for k, _ in PAGES.values() if ok(k) and (biller or k not in ("lostmoney", "recovery", "clinicsetup", "precheck", "agentreview", "intelligence"))]
+    return [k for k, _ in PAGES.values() if ok(k) and (biller or k not in ("lostmoney", "recovery", "clinicsetup", "precheck", "agentreview", "intelligence", "observe"))]
 
 
 def _page(key: str, title: str):
