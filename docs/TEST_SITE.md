@@ -32,11 +32,10 @@ subdomain needs neither.
 
 ## Where things are
 
-- **Clinic tools** (Trial matching, Autofill, Task mining, Pilot readiness, and Start here on the test site) live in the
+- **Clinic tools** (Trial matching, Autofill, Task mining, and Start here on the test site) live in the
   **Ops console** (`/ops`), under *Clinic tools*. They're no longer in the EMR menu; their old `/v4/...` addresses
   redirect there. In the console they take its colors and its light/dark theme (`static/ops/embed.css`).
 - **Admin console** (`/admin`, Althais team only) is rebuilt in the Ops console's look (`admin_console.py`): Overview,
-  Clinics, Accounts, **Pilot** (the pilot clinics side by side: readiness checklist and MVP usage), Plans & tools,
+  Clinics, Accounts, Plans & tools,
   Settings, **System** (email, encryption, AI, alerts, clearinghouse, demo data) and Audit log. The previous page is at
-  `/admin/classic` (brand colors and the clinic palette are only there for now). Mark the two pilot clinics with
-  *In the pilot* on each clinic's page.
+  `/admin/classic` (brand colors and the clinic palette are only there for now).

@@ -49,7 +49,7 @@
       '<div>' + (h.records || 0).toLocaleString() + ' records</div>' +
       '<div>Policy&nbsp;' + (modes || '—') + '</div>' +
       '<div>Engine ' + (en.paused ? '<span class=err>stopped</span>' : (en.queue.running ? 'working' : 'idle')) + ' · ' + en.queue.queued + ' queued' + (en.queue.failed ? ' · <span class=err>' + en.queue.failed + ' failed</span>' : '') + '</div>' +
-      (en.last_event ? '<div class=muted>Last: ' + e(en.last_event.event.replace(/_/g, ' ')) + ' · ' + ago(en.last_event.at) + ' ago</div>' : '') + '</div>';
+      (en.last_event ? '<div class=muted>Last: ' + e(en.last_event.event.replace(/_/g, ' ')) + ' · ' + agoText(en.last_event.at) + '</div>' : '') + '</div>';
     var nums = '<div class=pf-nums>' +
       num('Identified opportunity', money(c.opportunities.estimated), c.opportunities.count + ' problems · ' + c.opportunities.verified_findings + ' verified', '#discovery') +
       num('Verified financial impact', money(c.impact.verified_savings), c.impact.records_fixed ? c.impact.records_fixed + ' records fixed, not yet paid' : 'nothing realized yet', '#impact') +
@@ -75,7 +75,7 @@
     return fs.length ? '<div class=pf-fl>' + fs.map(function (f) {
       var href = f.case ? '#engineering/' + f.case : (f.event.indexOf('model') === 0 ? '#models' : '#command');
       return '<a href="' + href + '" class="pf-fi ' + e(f.tone) + '"><i></i><div><b>' + e(f.title) + '</b>' + (f.simulated ? ' ' + syn(1, 'SIM') : '') +
-        '<div class=small>' + e(f.detail) + '</div><div class="small muted">' + (f.agent ? e(f.agent) + ' · ' : '') + ago(f.at) + ' ago</div></div></a>';
+        '<div class=small>' + e(f.detail) + '</div><div class="small muted">' + (f.agent ? e(f.agent) + ' · ' : '') + agoText(f.at) + '</div></div></a>';
     }).join('') + '</div>' : '<div class="muted small" style="padding:12px">No events yet.</div>';
   }
   function mapSVG(m) {
@@ -249,14 +249,14 @@
         kv([['In production', p ? '<a href="#models/' + p.id + '"><b>' + e(p.architecture) + ' v' + p.version + '</b></a>' : '<span class=muted>none: ' + e(t.baseline_label) + '</span>'],
           p && mm.f1 != null ? ['Held-out', 'F1 <b>' + f2(mm.f1) + '</b> · precision ' + f2(mm.precision) + ' · recall ' + f2(mm.recall) + ' · AUC ' + f2(mm.auc) + ' <span class=muted>(rule F1 ' + f2(mm.baseline.f1) + ')</span>'] : null,
           p && mm.mae != null ? ['Held-out', 'MAE <b>' + f2(mm.mae) + ' h</b> <span class=muted>(baseline ' + f2(mm.baseline.mae) + ' h)</span>'] : null,
-          ['Last run', lr ? '<a href="#engineering/run' + lr.id + '">#' + lr.id + '</a> · ' + e(lr.status.replace(/_/g, ' ')) + ' · ' + ago(lr.finished_at || lr.started_at) + ' ago<div class="small muted">' + e(lr.why) + '</div>' : '<span class=muted>never trained</span>'],
+          ['Last run', lr ? '<a href="#engineering/run' + lr.id + '">#' + lr.id + '</a> · ' + e(lr.status.replace(/_/g, ' ')) + ' · ' + agoText(lr.finished_at || lr.started_at) + '<div class="small muted">' + e(lr.why) + '</div>' : '<span class=muted>never trained</span>'],
           ['Versions', t.versions], ['Used by', t.agents.length ? t.agents.map(function (a) { return e(a.key.replace(/_/g, ' ')); }).join(', ') : '<span class=muted>no agent: a standalone model</span>']]) +
         (ME.role === 'admin' ? '<div class=row style="margin-top:10px"><button class="btn sm ghost" onclick="PF.train(\'' + e(t.task) + '\',this)">Train now</button></div>' : '') + '</div>';
     }).join('');
     var reg = r.models.map(function (x) {
       var mm = x.metrics;
       return '<tr onclick="location.hash=\'models/' + x.id + '\'"><td><b>' + e(x.task) + '</b> v' + x.version + '</td><td>' + e(x.architecture) + '</td><td><span class="tag ' + (x.status === 'production' ? 't-green' : 't-gray') + '">' + e(x.status) + '</span></td>' +
-        '<td class=r>' + x.n_train + ' / ' + x.n_test + '</td><td class=r>' + (mm.f1 != null ? f2(mm.f1) : mm.mae != null ? f2(mm.mae) + ' h' : '—') + '</td><td class=r>' + (mm.auc != null ? f2(mm.auc) : '—') + '</td><td class=r>' + (mm.latency_us_per_prediction != null ? mm.latency_us_per_prediction + ' µs' : '—') + '</td><td class=r>' + (mm.cost_per_1k_predictions_usd != null ? '$' + Number(mm.cost_per_1k_predictions_usd).toPrecision(2) : '—') + '</td><td class=muted>' + ago(x.created_at) + ' ago ' + syn(x.synthetic, 'SYN') + '</td></tr>';
+        '<td class=r>' + x.n_train + ' / ' + x.n_test + '</td><td class=r>' + (mm.f1 != null ? f2(mm.f1) : mm.mae != null ? f2(mm.mae) + ' h' : '—') + '</td><td class=r>' + (mm.auc != null ? f2(mm.auc) : '—') + '</td><td class=r>' + (mm.latency_us_per_prediction != null ? mm.latency_us_per_prediction + ' µs' : '—') + '</td><td class=r>' + (mm.cost_per_1k_predictions_usd != null ? '$' + Number(mm.cost_per_1k_predictions_usd).toPrecision(2) : '—') + '</td><td class=muted>' + agoText(x.created_at) + ' ' + syn(x.synthetic, 'SYN') + '</td></tr>';
     }).join('');
     var tr = r.trainers.map(function (t) { return '<div class="pf-trn ' + (t.available ? '' : 'off') + '"><b>' + e(t.label) + '</b><span class=small>' + (t.available ? 'available' : 'not available') + ' · ' + e(t.note) + '</span></div>'; }).join('');
     return header('Models', 'Specialized models Althais trained on your records: every candidate, its evaluation against the baseline, and what is in production.', '') +
@@ -289,7 +289,7 @@
       '</div><div>' +
       sec('Operations', kv([['Latency', (mm.latency_us_per_prediction != null ? mm.latency_us_per_prediction + ' µs / prediction' : '—')], ['Inference cost', mm.cost_per_1k_predictions_usd != null ? '$' + Number(mm.cost_per_1k_predictions_usd).toPrecision(2) + ' / 1k <span class=muted>(CPU estimate)</span>' : '—'], ['Training time', (mm.train_ms != null ? Math.round(mm.train_ms) + ' ms' : '—')], ['Artifact', (mm.params_size ? (mm.params_size / 1024).toFixed(1) + ' KB sealed parameters' : 'sealed parameters')], ['Endpoint', '<span class=mono>POST /api/ops/models/' + x.id + '/predict</span>'], ['Used by', d.agents.length ? d.agents.map(function (a) { return e(a.key.replace(/_/g, ' ')) + ' (' + e(a.status) + ')'; }).join(', ') : 'no agent'], ['Retraining', e(d.retrain.rule)]])) +
       sec('Try it', '<div class=pf-play id=pfplay>' + play + '</div><button class="btn sm" onclick="PF.predict(' + x.id + ',this)">Run inference</button><div id=pfpred class=small style="margin-top:8px"></div>') +
-      sec('Drift', drift) + sec('Versions <span class="small muted">' + (cls ? 'held-out F1' : 'held-out MAE') + '</span>', vers + d.versions.map(function (v) { return '<div class=small><a href="#models/' + v.id + '">v' + v.version + ' ' + e(v.architecture) + '</a> · ' + e(v.status) + ' · ' + ago(v.created_at) + ' ago</div>'; }).join('')) +
+      sec('Drift', drift) + sec('Versions <span class="small muted">' + (cls ? 'held-out F1' : 'held-out MAE') + '</span>', vers + d.versions.map(function (v) { return '<div class=small><a href="#models/' + v.id + '">v' + v.version + ' ' + e(v.architecture) + '</a> · ' + e(v.status) + ' · ' + agoText(v.created_at) + '</div>'; }).join('')) +
       '</div></div>';
   }
   async function predict(id, btn) {

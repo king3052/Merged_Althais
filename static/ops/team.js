@@ -79,12 +79,12 @@
       num('Active AI employees', M.employees.value, (M.employees.recommended ? M.employees.recommended + ' recommended · ' : '') + plural(M.employees.agents, 'agent') + ' working', '#employees', '', 'green') + '</div>';
     var b = h.briefing;
     var brief = '<div class=tm-brief>' +
-      bpart('Accomplished', b.accomplished, b.quiet ? 'Nothing completed in the last ' + b.hours + ' hours' + (b.last_activity ? '; last activity ' + ago(b.last_activity) + ' ago.' : '.') : 'Nothing completed.') +
+      bpart('Accomplished', b.accomplished, b.quiet ? 'Nothing completed in the last ' + b.hours + ' hours' + (b.last_activity ? '; last activity ' + since(b.last_activity) + '.' : '.') : 'Nothing completed.') +
       bpart('Discovered', b.discovered, 'No new problems.') + bpart('Investigating', b.investigating, 'No open investigations.') +
       bpart('Needs your attention', b.attention, 'Nothing is waiting for you.', true) + '</div>';
     var a = h.agent;
     var agentHTML = '<div class=tm-agent><div class=tm-agent-h><span class="tm-dot ' + (a.status === 'working' ? 'on' : a.status === 'paused' ? 'off' : '') + '"></span><b>Discovery Agent</b><span class=muted>' +
-      e(a.status === 'working' ? 'Running a cycle now' : a.status === 'paused' ? 'Paused' : 'Idle') + (a.last_run ? ' · last cycle ' + ago(a.last_run.finished_at || a.last_run.started_at) + ' ago' : '') +
+      e(a.status === 'working' ? 'Running a cycle now' : a.status === 'paused' ? 'Paused' : 'Idle') + (a.last_run ? ' · last cycle ' + since(a.last_run.finished_at || a.last_run.started_at) + '' : '') +
       ' · ' + plural(a.investigating, 'open investigation') + '</span><a class="small" href="#agent">Open</a></div>' +
       '<div class=tm-g3><div><div class=tm-k>Current investigation</div>' + (a.current ? '<a class=tm-link href="#agent/' + a.current.id + '">' + e(a.current.title) + '</a><div class="small muted">' + e(a.current.conclusion) + '</div>' : none('Nothing open.')) + '</div>' +
       '<div><div class=tm-k>Recent findings</div>' + (a.recent.length ? a.recent.map(function (r) { return '<a class=tm-row href="#opportunity/' + r.finding + '"><span>' + e(r.title) + '</span>' + (r.dollars ? '<b>' + money(r.dollars) + '</b>' : '') + '</a>'; }).join('') : none('None yet.')) + '</div>' +
@@ -120,7 +120,7 @@
     return items.length ? '<div class=pf-fl>' + items.map(function (f) {
       var href = f.case ? '#discovery/' + f.case : f.event === 'agent_run' || f.event === 'answered' ? '#agent' : '#advanced';
       return '<a href="' + href + '" class="pf-fi ' + e(f.tone || '') + '"><i></i><div><b>' + e(f.title) + '</b>' + (f.simulated ? ' <span class=syn>SIM</span>' : '') +
-        '<div class=small>' + e(f.detail || '') + '</div><div class="small muted">' + (f.agent ? e(f.agent) + ' · ' : '') + ago(f.at) + ' ago</div></div></a>';
+        '<div class=small>' + e(f.detail || '') + '</div><div class="small muted">' + (f.agent ? e(f.agent) + ' · ' : '') + since(f.at) + '</div></div></a>';
     }).join('') + '</div>' : none('Nothing has happened yet.');
   }
 
@@ -167,11 +167,11 @@
       '<div class=empty>The Discovery Agent isn&#39;t active yet.' + (ADMIN ? '<br><a class=btn href="#onboarding">Set up and activate</a>' : ' An administrator activates it during setup.') + '</div>';
     var ctl = ADMIN ? '<div class=tm-btns><button class="btn sm ghost" onclick="OpsTeam.agentDo(\'run\',this)">Run a cycle now</button><button class="btn sm ghost" onclick="OpsTeam.agentDo(\'' + (r.active ? 'pause' : 'resume') + '\',this)">' + (r.active ? 'Pause' : 'Resume') + '</button></div>' : '';
     var status = '<div class=pf-strip><div><span class="pd ' + (r.status === 'working' ? 'ok' : r.status === 'paused' ? 'bad' : 'ok') + '"></span>' + e(r.status === 'working' ? 'Running a cycle' : r.status === 'paused' ? 'Paused' : 'Idle, between cycles') + '</div>' +
-      (r.last_run ? '<div>Last cycle ' + ago(r.last_run.finished_at || r.last_run.started_at) + ' ago (' + e(r.last_run.trigger) + ')</div>' : '<div>No cycle yet</div>') +
+      (r.last_run ? '<div>Last cycle ' + since(r.last_run.finished_at || r.last_run.started_at) + ' (' + e(r.last_run.trigger) + ')</div>' : '<div>No cycle yet</div>') +
       '<div>Next: ' + e(r.upcoming[0] ? (r.upcoming[0].when ? dt(r.upcoming[0].when) : r.upcoming[0].why) : '—') + '</div><div>' + plural(r.queue.queued, 'job') + ' queued</div></div>';
     var open = r.questions.filter(function (q) { return q.status === 'open'; }), done = r.questions.filter(function (q) { return q.status !== 'open'; });
     var qs = open.length ? open.map(function (q) {
-      return '<div class=tm-qa id="q' + q.id + '"><div><span class="tag ' + (q.kind === 'demonstration' ? 't-purple' : 't-blue') + '">' + (q.kind === 'demonstration' ? 'demonstration requested' : 'question') + '</span> <span class="small muted">for ' + e(q.audience || 'the team') + ' · ' + ago(q.at) + ' ago</span></div>' +
+      return '<div class=tm-qa id="q' + q.id + '"><div><span class="tag ' + (q.kind === 'demonstration' ? 't-purple' : 't-blue') + '">' + (q.kind === 'demonstration' ? 'demonstration requested' : 'question') + '</span> <span class="small muted">for ' + e(q.audience || 'the team') + ' · ' + since(q.at) + '</span></div>' +
         '<div class=tm-qt>' + e(q.text) + '</div><div class="small muted">Why: ' + e(q.why) + '</div>' +
         (q.kind === 'demonstration' ? '<div class=tm-btns><a class="btn sm ghost" href="#observation">Set up an opt-in observation</a>' + (ADMIN ? '<button class="btn sm ghost" onclick="OpsTeam.qDismiss(' + q.id + ',this)">Not now</button>' : '') + '</div>' :
           '<div class=tm-ans><textarea id="qa' + q.id + '" rows=2 placeholder="Your answer becomes verified knowledge, attributed to you."></textarea><button class="btn sm" onclick="OpsTeam.answer(' + q.id + ',this)">Answer</button>' + (ADMIN ? '<button class="btn sm ghost" onclick="OpsTeam.qDismiss(' + q.id + ',this)">Dismiss</button>' : '') + '</div>') + '</div>';
@@ -180,11 +180,11 @@
     var mapped = steps.length ? '<div class=tm-chips>' + steps.map(function (s) { return '<span class="tag ' + (s.has_data ? 't-green' : 't-gray') + '" title="' + e(s.department) + '">' + e(s.label) + '</span>'; }).join('') + '</div><div class="small muted" style="margin-top:6px">' + u.process_steps.with_data + ' of ' + u.process_steps.total + ' process steps have records · ' + (u.workflows_observed ? plural(u.workflows_observed, 'observed session') : 'no observed sessions') + '</div>' : none('No process mapped yet.');
     var invs = r.investigations;
     var areas = invs.filter(function (i) { return i.kind === 'coverage' && i.status !== 'closed'; });
-    var known = kv([['Systems connected', u.systems.connected + (u.systems.synthetic ? ' (' + u.systems.synthetic + ' SYNTHETIC)' : '')], ['Records read', (u.records || 0).toLocaleString()],
+    var known = kv([['Systems connected', u.systems.connected + (u.systems.synthetic ? ' (' + u.systems.synthetic + ' SYNTHETIC)' : '')], ['Records read', (u.records || 0).toLocaleString() + (u.events ? '<span class="small muted"> · with ' + u.events.toLocaleString() + ' events and links</span>' : '')],
       ['Departments with data', u.departments.stated ? u.departments.with_data + ' of ' + u.departments.stated + ' named at setup' : 'none named at setup'], ['Verified facts', u.knowledge.verified + ' (+' + u.knowledge.inferred + ' inferred)'],
       ['Problems', u.findings.verified + ' verified, ' + u.findings.hypothesis + ' unconfirmed']]);
     return header('Discovery Agent', 'Continuously learns how ' + e(r.profile.name || 'the organization') + ' operates, investigates what costs it most, and recommends what to change. Every fact shows its source.', ctl) + status +
-      '<div class=tm-g2>' + panel('Current activity', r.current ? '<a class=tm-link href="#agent/' + r.current.id + '">' + e(r.current.title) + '</a> ' + ist(r.current.status) + '<p class=small>' + e(r.current.conclusion) + '</p>' + checks(r.current.checks.slice(0, 4)) : none('Nothing open right now.')) +
+      '<div class=tm-g2>' + panel('Current activity', r.current ? '<a class=tm-link href="#agent/' + r.current.id + '">' + e(r.current.title) + '</a> ' + ist(r.current.status) + '<p class=small>' + e(concl(r.current)) + '</p>' + checks(r.current.checks.slice(0, 4)) : none('Nothing open right now.')) +
       panel('Knowledge sources', r.sources.length ? r.sources.map(function (s) { return '<div class=tm-row><span>' + e(s.name) + ' <span class="small muted">' + e(s.kind) + '</span></span><span>' + (s.synthetic ? '<span class=syn>SYNTHETIC</span> ' : '') + (s.simulated ? '<span class=syn>SIMULATED</span> ' : '') + '<span class="pill ' + (s.health === 'ok' ? 'green' : s.health === 'new' ? 'gray' : 'red') + '">' + e(s.health) + '</span></span></div>'; }).join('') : none('No systems connected. <a href="#integrations">Connect one</a>.'), '<a class=small href="#integrations">Integrations</a>') + '</div>' +
       '<div class=tm-g2>' + panel('What Althais knows', known) + panel('What it doesn&#39;t know yet', u.unknown.length ? list(u.unknown.map(e)) : none('Nothing flagged.')) + '</div>' +
       sec('Questions awaiting answers' + (open.length ? ' <span class="pill orange">' + open.length + '</span>' : ''), qs) +
@@ -194,10 +194,13 @@
       sec('Investigation history', invs.length ? '<div class=tm-table>' + invs.map(function (i) { return '<a class=tm-tr href="#agent/' + i.id + '"><span><b>' + e(i.title) + '</b><span class="small muted">' + e(i.kind) + (i.department ? ' · ' + e(i.department) : '') + '</span></span><span class=small>' + e(trunc(i.conclusion, 110)) + '</span><span>' + (i.kind === 'finding' ? pct(i.confidence) : '') + '</span><span>' + ist(i.status) + '</span></a>'; }).join('') + '</div>' : none('No investigations yet.')) +
       sec('Cycles', r.runs.length ? '<div class=tm-table>' + r.runs.slice(0, 12).map(function (x) { var s = x.summary; return '<div class=tm-tr><span>' + dt(x.started_at) + '</span><span class=small>' + e(x.trigger) + '</span><span class=small>' + e(Object.keys(s).filter(function (k) { return s[k] && k !== 'error_text'; }).map(function (k) { return s[k] + ' ' + k.replace(/_/g, ' '); }).join(', ') || 'nothing new') + '</span><span>' + (x.status === 'failed' ? '<span class="pill red">failed</span>' : '<span class="pill gray">' + e(x.status) + '</span>') + '</span></div>'; }).join('') + '</div>' : none('No cycles yet.'));
   }
+  // an investigation's conclusion often opens with its own title ("Verified from the records: <title>. Waiting on..."):
+  // under the title, show only what it adds
+  function concl(i) { var c = String(i.conclusion || ''), t = String(i.title || ''); var k = c.indexOf(t); if (t && k >= 0 && k < 40) { var rest = c.slice(k + t.length).replace(/^[\s.:;,-]+/, ''); return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : c; } return c; }
   function checks(cs) { return cs.length ? '<div class=tm-checks>' + cs.map(function (c) { return '<div><span class=tm-k>' + e(c.check) + '</span> ' + basis(c.basis) + '<div>' + e(c.result) + '</div></div>'; }).join('') + '</div>' : ''; }
   async function investigation(id) {
     var i = await j('/api/ops/agent/investigations/' + encodeURIComponent(id));
-    return header(e(i.title), e(i.kind) + ' investigation · ' + (i.department ? e(i.department) + ' · ' : '') + 'updated ' + ago(i.updated_at) + ' ago', '<a class="btn ghost" href="#agent">Back</a>') +
+    return header(e(i.title), e(i.kind.charAt(0).toUpperCase() + i.kind.slice(1)) + ' investigation · ' + (i.department ? e(i.department) + ' · ' : '') + 'updated ' + since(i.updated_at) + '', '<a class="btn ghost" href="#agent">Back</a>') +
       '<div class=tm-g2>' + panel('Hypothesis', '<p>' + e(i.hypothesis || '—') + '</p>' + kv([['Status', ist(i.status)], ['Confidence', pct(i.confidence)], ['Process', e(i.process || '—')]])) +
       panel('Conclusion', '<p>' + e(i.conclusion) + '</p>' + (i.recommendation ? '<div class=tm-k>Recommendation</div><p>' + e(i.recommendation) + '</p>' : '') + (i.finding ? '<a class="btn sm ghost" href="#opportunity/' + i.finding + '">See the opportunity</a>' : '')) + '</div>' +
       sec('Checks run', checks(i.checks) || none('No checks.')) +
@@ -252,7 +255,7 @@
       sec('Problems it works on', x.problems.length ? oppTable(x.problems) : none('None assigned.')) +
       sec('Memory inherited from the Discovery Agent', x.memory.length ? x.memory.slice(0, 20).map(kitem).join('') : none('Nothing in its department yet.'), '<span class="small muted">only its department and organization-wide facts</span>');
   }
-  function kitem(k) { return '<div class=tm-kn><div>' + basis(k.basis) + ' <span class="tag">' + e(k.type) + '</span>' + (k.scope ? ' <span class="small muted">' + e(k.scope) + '</span>' : '') + (k.version > 1 ? ' <a class="small" href="javascript:void 0" onclick="OpsTeam.history(\'' + e(k.key) + '\',this)">v' + k.version + '</a>' : '') + '</div><div>' + e(k.text) + '</div><div class="small muted">Source: ' + e(k.sources.map(function (s) { return s.label; }).join('; ')) + ' · ' + ago(k.at) + ' ago</div></div>'; }
+  function kitem(k) { return '<div class=tm-kn><div>' + basis(k.basis) + ' <span class="tag">' + e(k.type) + '</span>' + (k.scope ? ' <span class="small muted">' + e(k.scope) + '</span>' : '') + (k.version > 1 ? ' <a class="small" href="javascript:void 0" onclick="OpsTeam.history(\'' + e(k.key) + '\',this)">v' + k.version + '</a>' : '') + '</div><div>' + e(k.text) + '</div><div class="small muted">Source: ' + e(k.sources.map(function (s) { return s.label; }).join('; ')) + ' · ' + since(k.at) + '</div></div>'; }
 
   // ══ Approvals ═══════════════════════════════════════════════════════════════════════════════════════════════
   async function approvals(arg) {
@@ -302,12 +305,12 @@
       fld('Size', '<input id=o_size value="' + e(p.size || '') + '" placeholder="e.g. 3 physicians, 14 staff">') +
       fld('Departments', '<input id=o_dep value="' + e((p.departments || []).join(', ')) + '" placeholder="Front desk, Billing, Clinical, Coding">', 'Comma-separated. The Discovery Agent asks about any department it has no data for.') +
       fld('Operational objectives', '<textarea id=o_obj rows=3 placeholder="One per line">' + e((p.objectives || []).join('\n')) + '</textarea>') +
-      fld('Primary software systems', '<textarea id=o_sys rows=3 placeholder="athenahealth — EHR&#10;Office Ally — clearinghouse">' + e(sys) + '</textarea>', 'One per line, “name — category”. Connecting them is the next step.') +
+      fld('Primary software systems', '<textarea id=o_sys rows=3 placeholder="eClinicalWorks — EHR&#10;Office Ally — clearinghouse">' + e(sys) + '</textarea>', 'One per line, “name — category”. Connecting them is the next step.') +
       '<div class=tm-btns><button class=btn onclick="OpsTeam.save1(this)">Save and continue</button></div>';
   }
   function step2(r, p) {
     var stated = (p.systems || []);
-    var con = r.connectors.map(function (c) { var state = c.health === 'failing' ? ['red', 'disconnected'] : c.simulated ? ['orange', 'simulated'] : ['green', 'connected']; return '<div class=tm-row><span><b>' + e(c.name) + '</b><span class="small muted"> · ' + e(c.kind) + ' · ' + e(c.industry) + (c.last_sync ? ' · synced ' + ago(c.last_sync) + ' ago' : ' · never synced') + '</span></span><span>' + (c.synthetic ? '<span class=syn>SYNTHETIC</span> ' : '') + '<span class="pill ' + state[0] + '">' + state[1] + '</span></span></div>'; }).join('');
+    var con = r.connectors.map(function (c) { var state = c.health === 'failing' ? ['red', 'disconnected'] : c.simulated ? ['orange', 'simulated'] : ['green', 'connected']; return '<div class=tm-row><span><b>' + e(c.name) + '</b><span class="small muted"> · ' + e(c.kind) + ' · ' + e(c.industry) + (c.last_sync ? ' · synced ' + since(c.last_sync) + '' : ' · never synced') + '</span></span><span>' + (c.synthetic ? '<span class=syn>SYNTHETIC</span> ' : '') + '<span class="pill ' + state[0] + '">' + state[1] + '</span></span></div>'; }).join('');
     var names = r.connectors.map(function (c) { return c.name.toLowerCase(); });
     var notyet = stated.filter(function (x) { return !names.some(function (n) { return n.indexOf(x.name.toLowerCase()) >= 0; }); }).map(function (x) { return '<div class=tm-row><span>' + e(x.name) + '<span class="small muted"> · ' + e(x.category || '') + '</span></span><span class="pill gray">not connected</span></div>'; }).join('');
     return '<h2>Connect systems</h2><p class="muted small">Althais connects read-only, through authorized APIs, approved exports or a read-only database user. Nothing is written back during discovery. OAuth connectors are not built yet; CSV, REST, webhook and database connections are.</p>' +
@@ -337,7 +340,7 @@
   function step5(r, p) {
     var u = r.assessment;
     if (!u) return '<h2>Initial assessment</h2>' + none('Activate the Discovery Agent first.');
-    return '<h2>Initial assessment</h2><div class=tm-g2><div><div class=tm-k>What Althais learned</div>' + kv([['Systems', String(u.systems.connected)], ['Records', (u.records || 0).toLocaleString()], ['Process steps with data', u.process_steps.with_data + ' of ' + u.process_steps.total],
+    return '<h2>Initial assessment</h2><div class=tm-g2><div><div class=tm-k>What Althais learned</div>' + kv([['Systems', String(u.systems.connected)], ['Records', (u.records || 0).toLocaleString() + (u.events ? ' <span class="small muted">· ' + u.events.toLocaleString() + ' events and links</span>' : '')], ['Process steps with data', u.process_steps.with_data + ' of ' + u.process_steps.total],
       ['Departments with data', u.departments.with_data + ' of ' + u.departments.stated], ['Problems found', u.findings.verified + ' verified, ' + u.findings.hypothesis + ' to confirm']]) + '</div>' +
       '<div><div class=tm-k>Still unknown</div>' + (list(u.unknown.map(e)) || none('Nothing flagged.')) + '</div></div>' +
       '<div class=tm-k style="margin-top:16px">Opportunities discovered</div>' + (r.opportunities.length ? oppTable(r.opportunities) : none('None yet: the first discovery may take a minute. Refresh shortly.')) +
@@ -359,7 +362,7 @@
     var filt = '<div class=tm-kf><input id=kq placeholder="Search what Althais knows" value="' + e(KQ) + '" onkeydown="if(event.key===\'Enter\')OpsTeam.kfind()"><select id=kt onchange="OpsTeam.kfind()"><option value="">All kinds</option>' +
       types.map(function (t) { return '<option value="' + e(t) + '"' + (t === KT ? ' selected' : '') + '>' + e(t) + ' (' + r.types[t] + ')</option>'; }).join('') + '</select><button class="btn sm ghost" onclick="OpsTeam.kfind()">Search</button></div>';
     return '<div class=tm>' + header('Organization', e(p.name || 'Your organization') + (p.industry ? ' · ' + e(p.industry) : '') + (p.size ? ' · ' + e(p.size) : '') + ' · what Althais knows, where it learned it, and what it doesn&#39;t know', '<a class="btn ghost" href="#intelligence">Graph explorer</a>') +
-      '<div class=tm-g2>' + panel('Known', kv([['Systems connected', String(u.systems.connected)], ['Records', (u.records || 0).toLocaleString()], ['Process steps with data', u.process_steps.with_data + ' of ' + u.process_steps.total],
+      '<div class=tm-g2>' + panel('Known', kv([['Systems connected', String(u.systems.connected)], ['Records', (u.records || 0).toLocaleString() + (u.events ? ' <span class="small muted">· ' + u.events.toLocaleString() + ' events and links</span>' : '')], ['Process steps with data', u.process_steps.with_data + ' of ' + u.process_steps.total],
         ['Departments with data', u.departments.stated ? u.departments.with_data + ' of ' + u.departments.stated : 'none named at setup'], ['Facts', u.knowledge.verified + ' verified, ' + u.knowledge.inferred + ' inferred']])) +
       panel('Unknown', list(u.unknown.map(e)) || none('Nothing flagged.')) + '</div>' +
       sec('How the organization connects', graph(r.map), '<span class="small muted">systems → processes → problems → solutions → tools → AI employees → outcomes</span>') +

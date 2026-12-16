@@ -32,7 +32,6 @@ PAGES = {
     "/v4/revenue/lost-money": ("lostmoney", "Lost Money"),      # lost_money.py, shown in the app frame (static/v4/app14.js)
     "/v4/revenue/recovery": ("recovery", "Recovery"),           # recovery.py, likewise
     "/v4/revenue/assessment": ("assessment", "Revenue Assessment"),  # assessment.py, likewise
-    "/v4/settings/pilot": ("pilot", "Pilot readiness"),         # pilot.py, likewise
     "/v4/revenue/clinic-setup": ("clinicsetup", "Clinic Setup"),  # clinic_setup.py, likewise
     "/v4/revenue/precheck": ("precheck", "Check before sending"),  # precheck.py, likewise
     "/v4/revenue/review": ("agentreview", "Agent review"),  # agent_review.py, likewise
@@ -145,3 +144,8 @@ if ENABLED:
 
     for _path, _to in _MOVED.items():
         router.add_api_route(_path, _moved(_to), methods=["GET"], include_in_schema=False)
+
+    # Pilot readiness was removed; a menu cached from before still links to it, so send that to Settings, not to a 404
+    async def _pilot_gone():
+        return RedirectResponse("/v4/settings", status_code=302)
+    router.add_api_route("/v4/settings/pilot", _pilot_gone, methods=["GET"], include_in_schema=False)

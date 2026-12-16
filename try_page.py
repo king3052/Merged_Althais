@@ -202,7 +202,6 @@ a.btn.p{background:var(--ink);color:var(--card);border-color:var(--ink)}a.btn:ho
 <span class=state></span><div class=row><a class="btn p" href="/static/mock-emr/patient.html" target=_blank>Made-up chart</a><a class=btn href="/static/mock-emr/portal.html" target=_blank>Made-up payer portal</a></div>
 <p class=fine id=extNote></p></section>
 </div>
-<p class=fine style="margin-top:18px">Pilot readiness (Clinic tools › Pilot readiness) shows what a real clinic still needs before the pilot: BAA, staff consent, files. On the test site most of it stays red, on purpose.</p>
 </main>
 <script>
 if(window.top!==window)document.documentElement.classList.add('framed');

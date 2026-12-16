@@ -23,7 +23,7 @@
     var on = !en.paused && en.mode !== 'observe';
     var state = en.paused ? '<span class="wf-live off red">Emergency stop on</span>' : on ? '<span class=wf-live>Operating</span>' : '<span class="wf-live off">Observe mode</span>';
     var q = en.queue || {};
-    var last = en.last_event ? 'Last: ' + e(en.last_event.event.replace(/_/g, ' ')) + ' · ' + ago(en.last_event.at) + ' ago' : 'No activity yet';
+    var last = en.last_event ? 'Last: ' + e(en.last_event.event.replace(/_/g, ' ')) + ' · ' + agoText(en.last_event.at) + '' : 'No activity yet';
     return '<div class=wf-strip>' + state + '<span class=wf-sep></span><span>Mode <b>' + e(MODE_TEXT[en.mode][0]) + '</b></span><span class=wf-sep></span>' +
       '<span>' + (q.running ? q.running + ' running · ' : '') + (q.queued || 0) + ' queued' + (q.failed ? ' · <span class=err>' + q.failed + ' failed</span>' : '') + '</span>' +
       '<span class=wf-sep></span><span class=muted>' + last + '</span><span style="margin-left:auto" class=row>' +
@@ -55,7 +55,7 @@
     return '<div class="find wf-case ' + (open ? 'open' : '') + '" id=f' + c.id + '>' +
       '<div class=find-h onclick="this.parentNode.classList.toggle(\'open\')">' + stagePill(c.stage) + '<span class=t>' + e(f.title) + '</span>' + syn(c.simulated) +
       '<span class="pill gray">' + e(f.industry) + '</span><span class=d title="estimated impact">' + (f.impact_dollars ? money(f.impact_dollars) : '—') + '</span></div>' +
-      '<div class=wf-sub><span class=wf-crumbs>' + crumbs + '</span><span class="small muted">' + ago(c.updated_at) + ' ago</span></div>' +
+      '<div class=wf-sub><span class=wf-crumbs>' + crumbs + '</span><span class="small muted">' + agoText(c.updated_at) + '</span></div>' +
       (c.waiting ? '<div class=wf-wait>' + e(c.waiting) + '</div>' : '') + approvals +
       '<div class=find-b><div class=kv>' +
       '<div>Inefficiency</div><div>' + e(f.title) + ' <span class="pill ' + (f.status === 'verified' ? 'green' : 'blue') + '">' + (f.status === 'verified' ? 'Verified' : 'Hypothesis') + '</span></div>' +

@@ -377,22 +377,28 @@ def refresh_knowledge(db: Session, org: str) -> Dict[str, int]:
 
 # ── investigations ────────────────────────────────────────────────────────────────────────────────────────────
 
+CHECK_NAMES = {"carc": "denial reason (CARC)", "code": "code", "payer": "payer", "provider": "provider"}
+
+
 def _checks(f: m.OpsFinding, b: dict) -> List[dict]:
     """Deterministic checks over the finding's own evidence. Each says what was computed and from how many rows."""
     out = [{"check": "Evidence", "result": f"{len(b.get('evidence', []))} records support this finding ({f.status}).", "basis": "verified" if f.status == "verified" else "inferred"}]
     det = [d for d in b.get("details", []) if isinstance(d, dict)]
+    total = len(b.get("evidence", []))
     if det:
         for k in ("payer", "provider", "code", "carc", "station", "supplier", "part"):
             vals = [str(d[k]) for d in det if d.get(k) not in (None, "")]
             if len(vals) >= 3:
                 top, n = Counter(vals).most_common(1)[0]
                 share = n / len(vals)
+                # a finding keeps the details of at most 200 of its records: say so, so "All 200" never reads against "202 records"
+                of = f" (of the {len(vals)} records with details kept)" if total > len(vals) else ""
                 if share >= 0.6 and len(set(vals)) > 1:
-                    out.append({"check": f"Concentration by {k}", "result": f"{n} of {len(vals)} ({share:.0%}) are {top}.", "basis": "verified"})
+                    out.append({"check": f"Concentration by {CHECK_NAMES.get(k, k)}", "result": f"{n} of {len(vals)} ({share:.0%}) are {top}{of}.", "basis": "verified"})
                 elif len(set(vals)) == 1:
-                    out.append({"check": f"Concentration by {k}", "result": f"All {len(vals)} are {top}.", "basis": "verified"})
+                    out.append({"check": f"Concentration by {CHECK_NAMES.get(k, k)}", "result": (f"Every one is {top}{of}." if of else f"All {len(vals)} are {top}."), "basis": "verified"})
                 else:
-                    out.append({"check": f"Concentration by {k}", "result": f"Spread across {len(set(vals))} values; the largest is {top} ({share:.0%}).", "basis": "verified"})
+                    out.append({"check": f"Concentration by {CHECK_NAMES.get(k, k)}", "result": f"Spread across {len(set(vals))} values; the largest is {top} ({share:.0%}){of}.", "basis": "verified"})
         dates = sorted(str(d.get("at") or d.get("dos") or "")[:10] for d in det if (d.get("at") or d.get("dos")))
         if len(dates) >= 6:
             mid = dates[len(dates) // 2]
@@ -753,6 +759,10 @@ def understanding(db: Session, org: str) -> dict:
     p = profile(db, org)
     cons = db.scalars(select(m.OpsConnector).where(m.OpsConnector.org_key == org)).all()
     recs = db.scalar(select(func.count()).select_from(m.OpsEntity).where(m.OpsEntity.org_key == org)) or 0
+    # a sync also stores each record's events (a denial, a payment) and links (claim -> patient); the briefing's "read"
+    # count includes them, so show them here too and the two numbers add up
+    evs = (db.scalar(select(func.count()).select_from(m.OpsEvent).where(m.OpsEvent.org_key == org)) or 0) + \
+          (db.scalar(select(func.count()).select_from(m.OpsRelation).where(m.OpsRelation.org_key == org)) or 0)
     stages, with_data = [], 0
     for ind in discovery.industries(db, org):
         if ind not in registry.names():
@@ -786,7 +796,7 @@ def understanding(db: Session, org: str) -> dict:
         unknown.append("Everything in the organization's systems: none is connected yet.")
     return {"systems": {"connected": len(cons), "synthetic": sum(1 for c in cons if c.synthetic), "simulated": sum(1 for c in cons if c.simulated),
                         "stated": len(_j(p.systems, [])) if p else 0},
-            "records": recs, "process_steps": {"total": len(stages), "with_data": with_data, "steps": stages},
+            "records": recs, "events": evs, "process_steps": {"total": len(stages), "with_data": with_data, "steps": stages},
             "departments": {"stated": len(depts), "with_data": sum(1 for d in depts if d.lower() in covered), "names": depts},
             "workflows_observed": obs, "questions": dict(q), "findings": {"verified": sum(1 for f in finds if f.status == "verified"), "hypothesis": len(hyp)},
             "knowledge": {"verified": know.get("verified", 0), "inferred": know.get("inferred", 0)}, "unknown": unknown}
@@ -1048,7 +1058,7 @@ def briefing(db: Session, org: str, hours: int = 24, ws: str = "") -> dict:
     sim = any(a.simulated for a in done)
     acc, disc, inv, att = [], [], [], []
     if syncs:
-        acc.append(f"Read {sum(s.created + s.updated for s in syncs):,} new or changed records in {len(syncs)} sync{'s' if len(syncs) != 1 else ''}.")
+        acc.append(f"Read {sum(s.created + s.updated for s in syncs):,} new or changed records, events and links in {len(syncs)} sync{'s' if len(syncs) != 1 else ''}.")
     if runs:
         acc.append(f"The Discovery Agent ran {len(runs)} cycle{'s' if len(runs) != 1 else ''}.")
     if done:
@@ -1058,8 +1068,16 @@ def briefing(db: Session, org: str, hours: int = 24, ws: str = "") -> dict:
         acc.append(f"{len(resolved)} problem{'s' if len(resolved) != 1 else ''} verified resolved in the records.")
     for f in new[:4]:
         disc.append(f"{f.title}" + (f" (est. ${f.impact_dollars:,.0f})" if f.impact_dollars else ""))
-    for i in sorted(invs, key=lambda x: x.updated_at or m.now(), reverse=True)[:4]:
-        inv.append(f"{i.title}: {'waiting on answers' if i.status == 'needs_input' else 'monitoring the outcome' if i.status == 'monitoring' else 'open'}.")
+    state = lambda i: 'waiting on answers' if i.status == 'needs_input' else 'monitoring the outcome' if i.status == 'monitoring' else 'open'
+    shown = {f.title for f in new[:4]}
+    recent = sorted(invs, key=lambda x: x.updated_at or m.now(), reverse=True)
+    fresh = [i for i in recent if i.title in shown]           # just listed under Discovered: say where they stand, don't list them twice
+    if fresh:
+        st = Counter(state(i) for i in fresh)
+        inv.append(("The problem above" if len(fresh) == 1 else f"The {len(fresh)} problems above") + ": "
+                   + ((("all " if len(fresh) > 1 else "") + next(iter(st))) if len(st) == 1 else "; ".join(f"{n} {k}" for k, n in st.most_common())) + ".")
+    for i in [i for i in recent if i.title not in shown][:4]:
+        inv.append(f"{i.title}: {state(i)}.")
     if ap["actions"]:
         att.append(f"{len(ap['actions'])} change{'s' if len(ap['actions']) != 1 else ''} waiting for approval.")
     if ap["hires"]:

@@ -767,7 +767,7 @@ def split_protocol(text: str) -> Dict[str, List[str]]:
 def from_protocol(text: str, title: str = "", sponsor: str = "", pid: str = "") -> dict:
     lines = split_protocol(text)
     if not lines["inclusion"] and not lines["exclusion"]:
-        raise ValueError("Couldn't find 'Inclusion criteria' or 'Exclusion criteria' headings in that document.")
+        raise ValueError("Couldn't find 'Inclusion criteria' or 'Exclusion criteria' headings in that document. If it's the full protocol, check it has them; if it's a scanned PDF (a picture of text), paste the eligibility section instead.")
     crit: List[dict] = []
     for side in ("inclusion", "exclusion"):
         for i, line in enumerate(lines[side], 1):
@@ -808,7 +808,8 @@ LAB_NAMES = [  # lab name or LOINC code -> lab key. Most recent result wins.
     (r"\bweight\b|29463-7", "weight_kg"),
     (r"fev1.*(pred|%)|20150-9", "fev1_pct"),
 ]
-ID_COLS = ["mrn", "patient_id", "patient id", "patientid", "id", "chart", "account", "person_id", "member"]
+ID_COLS = ["mrn", "patient_id", "patient id", "patientid", "patient_number", "patient_no", "patient_num", "pt_id", "pt",
+           "medical_record_number", "record_number", "id", "chart", "chart_number", "account", "acct", "person_id", "member"]
 
 
 def _lab_key(name: str) -> Optional[str]:
@@ -981,24 +982,23 @@ def clean_med(m: str) -> str:
 
 def _parse_date(s: str):
     import datetime as _dt
-    s = s.strip()[:10]
-    for fmt in ("%Y-%m-%d", "%m/%d/%Y", "%m/%d/%y", "%m-%d-%Y"):
-        try:
-            return _dt.datetime.strptime(s, fmt).date()
-        except ValueError:
-            continue
+    s = str(s).strip()
+    # what EHR and lab exports write: 1955-03-04, 03/04/1955, 3/4/55, 03-04-1955, 19550304, 4-Mar-1955, Mar 4, 1955,
+    # and any of them with a time after it
+    for cand in (s, s[:10], s.split(" ")[0], s.split("T")[0]):
+        for fmt in ("%Y-%m-%d", "%m/%d/%Y", "%m/%d/%y", "%m-%d-%Y", "%Y%m%d", "%d-%b-%Y", "%d-%b-%y", "%d %b %Y", "%b %d, %Y", "%B %d, %Y", "%Y/%m/%d"):
+            try:
+                d = _dt.datetime.strptime(cand.strip(), fmt).date()
+            except ValueError:
+                continue
+            if d.year > _dt.date.today().year + 1 and fmt.endswith("%y"):
+                d = d.replace(year=d.year - 100)          # 3/4/55 is 1955, not 2055
+            return d
     return None
 
 
 def read_table(name: str, data: bytes) -> (List[str], List[list]):
-    if (name or "").lower().endswith((".xlsx", ".xlsm")):
-        from openpyxl import load_workbook
-        ws = load_workbook(io.BytesIO(data), read_only=True, data_only=True).worksheets[0]
-        rows = [[("" if v is None else (v.date().isoformat() if hasattr(v, "date") and not isinstance(v, str) and hasattr(v, "hour") else v))
-                 for v in r] for r in ws.iter_rows(values_only=True)]
-    else:
-        rows = list(csv.reader(io.StringIO(data.decode("utf-8-sig"))))
-    rows = [r for r in rows if any(str(v).strip() for v in r)]
-    if not rows:
-        return [], []
-    return [str(h).strip() for h in rows[0]], [list(r) for r in rows[1:]]
+    """Headers and rows from a clinic's export: CSV/TSV/semicolon text in any common encoding, or .xlsx, with report
+    titles above the column names skipped (tables.py)."""
+    import tables
+    return tables.read(name, data)

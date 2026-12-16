@@ -173,10 +173,15 @@ def api_screen(pid: str, request: Request, panel_: str = "sample", db=Depends(ge
 
 @router.get("/api/trials/summary")
 def api_summary(request: Request, db=Depends(get_db)):
-    """Counts for every program against a panel: the dashboard's first view."""
+    """Counts for every program against a panel: the dashboard's first view. panel=auto: the clinic's uploaded patients if
+    it has any, else the made-up sample (the page's first load, so a new clinic doesn't start on an error)."""
     user, _ = _user(request, db)
     org = _org(user)
     which = request.query_params.get("panel", "sample")
+    if which == "auto":
+        _scoped(db, org)
+        has = org and db.scalar(select(TrialStore.id).where(TrialStore.org_key == org, TrialStore.kind == "patients").limit(1))
+        which = "clinic" if has else "sample"
     pts, basis = panel(db, org, which)
     out = []
     for p in programs(db, org):
@@ -278,6 +283,21 @@ def api_delete_program(pid: str, request: Request, db=Depends(get_db)):
     return {"deleted": n}
 
 
+@router.delete("/api/trials/patients")
+def api_delete_patients(request: Request, db=Depends(get_db)):
+    """Remove the clinic's uploaded patients (every copy Althais keeps of them). The made-up sample panel stays."""
+    user, _ = _user(request, db)
+    org = _org(user)
+    _scoped(db, org)
+    n = 0
+    for r in db.scalars(select(TrialStore).where(TrialStore.org_key == org, TrialStore.kind == "patients")):
+        db.delete(r)
+        n += 1
+    _audit(db, org, user.email, "trials.patients_deleted", f"{n} uploaded panel(s) removed")
+    db.commit()
+    return {"deleted": n}
+
+
 @router.post("/api/trials/patients")
 async def api_patients(request: Request, files: List[UploadFile] = File(...), basis: str = Form("synthetic"),
                        baa_signed: str = Form(""), db=Depends(get_db)):
@@ -297,8 +317,10 @@ async def api_patients(request: Request, files: List[UploadFile] = File(...), ba
             raise HTTPException(status_code=413, detail="Too large: up to 5 MB a file.")
         try:
             h, rows = T.read_table(f.filename or "", data)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=f"{f.filename}: {e}")
         except Exception as e:
-            raise HTTPException(status_code=400, detail=f"{f.filename}: couldn't read it ({str(e)[:100]}).")
+            raise HTTPException(status_code=400, detail=f"{f.filename}: couldn't read it ({type(e).__name__}). Save it as CSV or .xlsx and try again.")
         tables.append((f.filename or "file", h, rows))
     try:
         pts, report = T.merge_files(tables, identified=(basis == "real"))
@@ -492,7 +514,8 @@ tr.pat{cursor:pointer}tr.pat:hover{background:var(--soft)}tr.detail td{backgroun
 .fine{font-size:12px;color:var(--muted)}dialog{border:1px solid var(--line);border-radius:12px;max-width:640px;width:92%}
 textarea{width:100%;min-height:160px;font:12px ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;padding:8px}
 .err{color:var(--bad);font-size:12.5px;min-height:18px}
-</style></head><body>
+
+.linkish{background:none;border:0;padding:0;color:#b4322a;text-decoration:underline;cursor:pointer;font:inherit;font-size:12px}</style></head><body>
 <header><div><h1>Trial and medicine eligibility</h1><div class=sub>A screening list for clinicians: every match still needs a person to confirm it.</div></div>
 <div class=tools><label class=fine>Patients <select id=panelSel><option value=sample>Made-up panel (300)</option><option value=clinic selected>Your uploaded panel</option></select></label>
 <button class=primary onclick="openDlg('prot')">Upload a protocol</button><button onclick="openDlg('imp')">Add from ClinicalTrials.gov</button><button onclick="openDlg('up')">Upload patients</button></div></header>
@@ -528,8 +551,13 @@ let sel=null, filter='all', data=null, own=new Set();
 const panelQ=()=>'panel='+$('#panelSel').value;
 async function j(url,opt){const r=await fetch(url,opt);let b={};try{b=await r.json()}catch(_){}if(!r.ok)throw new Error(b.detail||('Error '+r.status));return b}
 async function loadList(){
-  let s;try{s=await j('/api/trials/summary?'+panelQ())}catch(e){$('#panelInfo').textContent=e.message;$('#panelSel').value='sample';return loadList()}
+  const first=!window.__trialsLoaded;window.__trialsLoaded=true;
+  let s;try{s=await j('/api/trials/summary?'+(first?'panel=auto':panelQ()))}catch(e){$('#panelInfo').textContent=e.message;$('#panelSel').value='sample';return loadList()}
+  if(first)$('#panelSel').value=s.panel.which;
   $('#panelInfo').textContent=s.panel.patients+' patients · '+({synthetic:'made-up',de_identified:'de-identified',real:'clinic data'}[s.panel.basis]||s.panel.basis);
+  if($('#panelSel').value==='clinic'){const x=document.createElement('button');x.className='linkish';x.textContent='Remove uploaded patients';x.style.marginLeft='8px';
+   x.onclick=async()=>{if(!confirm('Remove the '+s.panel.patients+' uploaded patients from Althais? The made-up sample panel stays. This can\u2019t be undone.'))return;
+    try{await j('/api/trials/patients',{method:'DELETE'});$('#panelSel').value='sample';loadList()}catch(e){alert(e.message)}};$('#panelInfo').append(' · ',x)}
   const L=$('#list');L.textContent='';own=new Set(s.programs.filter(p=>p.own).map(p=>p.id));
   for(const p of s.programs){const d=el('div','prog'+(p.id===sel?' sel':''));d.onclick=()=>pick(p.id);
     const t=el('div','t');t.append(el('span','tag'+(p.kind==='medicine'?' med':''),p.kind==='medicine'?'Medicine':'Trial'));if(p.own)t.append(el('span','tag own','Yours'));t.append(document.createTextNode(p.title));d.append(t);

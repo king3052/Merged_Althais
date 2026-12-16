@@ -514,6 +514,7 @@ const $=id=>document.getElementById(id);
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=v=>{v=Number(v||0);if(!v)return'$0';return Math.abs(v)>=1000?'$'+(v/1000).toFixed(v>=100000?0:1).replace(/\.0$/,'')+'K':'$'+v.toLocaleString(undefined,{maximumFractionDigits:v>=100?0:2})};
 const ago=iso=>{if(!iso)return'';const s=(Date.now()-new Date(iso))/1000;return s<60?'now':s<3600?Math.round(s/60)+'m':s<86400?Math.round(s/3600)+'h':Math.round(s/86400)+'d'};
+const agoText=iso=>{const a=ago(iso);return a==='now'?'just now':a+' ago'};   // "5m ago", and "just now", never "now ago"
 async function j(u,o){const r=await fetch(u,Object.assign({credentials:'same-origin',headers:{'Content-Type':'application/json'}},o||{}));const b=await r.json().catch(()=>({}));if(!r.ok)throw new Error(b.error||b.detail||('HTTP '+r.status));return b}
 const post=(u,b)=>j(u,{method:'POST',body:JSON.stringify(b||{})});
 const ADMIN=ME.role==='admin';
@@ -531,7 +532,7 @@ const I={signout:'<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l4-4-4
  sliders:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx=16 cy=7 r=2 /><circle cx=10 cy=17 r=2 />',x:'<path d="M6 6l12 12M18 6 6 18"/>'};
 const ico=(k,s=18)=>`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round>${I[k]}</svg>`;
 const NAV=[['Workspace',[...(ME.test_site?[['start','Start here']]:[]),['command','Command Center'],['agent','Discovery Agent'],['employees','AI Employees'],['ask','Ask Althais'],['approvals','Approvals']]],
- ['Clinic tools',[['trials','Trial matching'],['autofill','Autofill'],['taskmining','Task mining'],...(ADMIN?[['pilot','Pilot readiness']]:[])]],
+ ['Clinic tools',[['trials','Trial matching'],['autofill','Autofill'],['taskmining','Task mining']]],
  ['Intelligence',[['organization','Organization'],['workflows','Workflows'],['impact','Impact']]],
  ['Configuration',[['integrations','Integrations'],['governance','Governance'],['advanced','Advanced Engineering']]]];
 // routes kept outside the sidebar (reached from Advanced Engineering and from links): their titles, and the nav item they belong to
@@ -542,12 +543,12 @@ Object.assign(I,{command:'<rect x=3.5 y=3.5 width=7 height=7 rx=1.5 /><rect x=13
  workforce:I.agents,agent:I.discovery,employees:'<circle cx=9 cy=8 r=3 /><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx=17 cy=9 r=2.3 /><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/>',
  approvals:'<rect x=4 y=4.5 width=16 height=16 rx=2.5 /><path d="m8.5 12.5 2.5 2.5 4.5-5"/>',organization:'<circle cx=12 cy=5.5 r=2.2 /><circle cx=5.5 cy=18 r=2.2 /><circle cx=18.5 cy=18 r=2.2 /><path d="M12 7.7v4.3M12 12l-5 4.2M12 12l5 4.2"/>',
  advanced:'<path d="M14.5 5.5a4 4 0 0 0-5.2 5.2L4 16v4h4l5.3-5.3a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.4-.6-.6-2.4z"/>',observation:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx=12 cy=12 r=3 />',governance:'<path d="M12 3.5 19.5 6v5.5c0 4.5-3.2 8-7.5 9-4.3-1-7.5-4.5-7.5-9V6z"/><path d="m9 12 2 2 4-4"/>'});
-// Clinic tools: the server-drawn pages (try_page.py, trials_page.py, autofill.py, observe_page.py, pilot.py), shown in a
+// Clinic tools: the server-drawn pages (try_page.py, trials_page.py, autofill.py, observe_page.py), shown in a
 // frame that takes this console's colors and theme (static/ops/embed.css)
 Object.assign(I,{start:'<path d="M8 5.5v13l10-6.5z"/>',trials:'<path d="M9.5 3.5h5M10.5 3.5v5.2L5.3 18a1.8 1.8 0 0 0 1.6 2.5h10.2a1.8 1.8 0 0 0 1.6-2.5l-5.2-9.3V3.5"/><path d="M7.5 14.5h9"/>',
  autofill:'<rect x=3.5 y=5.5 width=17 height=13 rx=2 /><path d="M7 10h6M7 14h10"/><path d="m15.5 8.5 1.5 1.5 3-3"/>',
- taskmining:'<path d="M3.5 12h3l2.5-6 4 12 2.5-6h5"/>',pilot:'<path d="M5.5 21V4M5.5 4.5h11l-2 4 2 4h-11"/>'});
-const TOOLS={start:'/try',trials:'/trials',autofill:'/autofill',taskmining:'/observe',pilot:'/pilot'};
+ taskmining:'<path d="M3.5 12h3l2.5-6 4 12 2.5-6h5"/>'});
+const TOOLS={start:'/try',trials:'/trials',autofill:'/autofill',taskmining:'/observe'};
 function darkNow(){const t=document.documentElement.getAttribute('data-theme');return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches}
 function skin(f){try{const d=f.contentDocument;if(!d||!d.documentElement)return;const h=d.documentElement;
  if(!d.getElementById('ops-embed')){const l=d.createElement('link');l.id='ops-embed';l.rel='stylesheet';l.href='/static/ops/embed.css?v=1';(d.head||h).appendChild(l)}
@@ -595,7 +596,7 @@ async function althais(b){b.disabled=true;try{const r=await post('/api/ops/conne
 function header(title,lead,btn){return `<div class=head><div><h1>${title}</h1><p class=lead>${lead}</p></div>${btn||''}</div>`}
 async function vIntelligence(){return header('Intelligence','How Althais understands, engineers, executes and keeps improving this organization&#39;s operations: its intelligence architecture, knowledge graph, business process, where value is lost, and which agents and models act where.','')+'<div class=iw id=intel></div>'}
 async function vAsk(){return '<div class=cb id=chat></div>'}
-const VIEWS={start:()=>toolView('start'),trials:()=>toolView('trials'),autofill:()=>toolView('autofill'),taskmining:()=>toolView('taskmining'),pilot:()=>toolView('pilot'),
+const VIEWS={start:()=>toolView('start'),trials:()=>toolView('trials'),autofill:()=>toolView('autofill'),taskmining:()=>toolView('taskmining'),
  command:()=>OpsTeam.home(),agent:a=>OpsTeam.agent(a),employees:a=>OpsTeam.employees(a),approvals:a=>OpsTeam.approvals(a),onboarding:a=>OpsTeam.onboarding(a),
  organization:()=>OpsTeam.organization(),opportunity:a=>OpsTeam.opportunity(a),advanced:()=>OpsTeam.advanced(),console:()=>PF.command(),
  discovery:a=>PF.discovery(a),ask:vAsk,engineering:a=>PF.engineering(a),models:a=>PF.models(a),workforce:()=>OpsWF.agents(),
