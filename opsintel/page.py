@@ -43,7 +43,8 @@ a{color:inherit;text-decoration:none}button{font:inherit;cursor:pointer}
 .side .foot a{color:var(--ink2);text-decoration:underline;text-underline-offset:2px}
 .app.collapsed .side{width:64px}.app.collapsed .side .lbl,.app.collapsed .side .sec,.app.collapsed .side .alist,.app.collapsed .side .foot,.app.collapsed .logo span,.app.collapsed .nav .badge{display:none}
 .main{flex:1;min-width:0;margin:10px 10px 10px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:auto;box-shadow:var(--shadow)}
-.view{padding:38px 32px 60px;max-width:1240px}
+.view{padding:38px 32px 60px;max-width:1240px}.view.tool{padding:0;max-width:none;height:100%}
+.toolframe{display:block;width:100%;height:100%;border:0;border-radius:14px;background:var(--panel)}
 .head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:26px}
 h1{font-size:33px;font-weight:400;letter-spacing:-.02em;margin:0 0 8px}.lead{color:var(--ink2);font-size:15.5px;margin:0}
 .btn{display:inline-flex;align-items:center;gap:9px;background:var(--btn);color:var(--btn-ink);border:1px solid var(--btn);border-radius:8px;height:38px;padding:0 16px;font-size:15px;font-weight:500;white-space:nowrap}
@@ -529,7 +530,8 @@ const I={signout:'<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l4-4-4
  sun:'<circle cx=12 cy=12 r=4 /><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',monitor:'<rect x=3.5 y=4.5 width=17 height=11.5 rx=2 /><path d="M8.5 20h7M12 16v4"/>',
  sliders:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx=16 cy=7 r=2 /><circle cx=10 cy=17 r=2 />',x:'<path d="M6 6l12 12M18 6 6 18"/>'};
 const ico=(k,s=18)=>`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round>${I[k]}</svg>`;
-const NAV=[['Workspace',[['command','Command Center'],['agent','Discovery Agent'],['employees','AI Employees'],['ask','Ask Althais'],['approvals','Approvals']]],
+const NAV=[['Workspace',[...(ME.test_site?[['start','Start here']]:[]),['command','Command Center'],['agent','Discovery Agent'],['employees','AI Employees'],['ask','Ask Althais'],['approvals','Approvals']]],
+ ['Clinic tools',[['trials','Trial matching'],['autofill','Autofill'],['taskmining','Task mining'],...(ADMIN?[['pilot','Pilot readiness']]:[])]],
  ['Intelligence',[['organization','Organization'],['workflows','Workflows'],['impact','Impact']]],
  ['Configuration',[['integrations','Integrations'],['governance','Governance'],['advanced','Advanced Engineering']]]];
 // routes kept outside the sidebar (reached from Advanced Engineering and from links): their titles, and the nav item they belong to
@@ -540,6 +542,18 @@ Object.assign(I,{command:'<rect x=3.5 y=3.5 width=7 height=7 rx=1.5 /><rect x=13
  workforce:I.agents,agent:I.discovery,employees:'<circle cx=9 cy=8 r=3 /><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx=17 cy=9 r=2.3 /><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/>',
  approvals:'<rect x=4 y=4.5 width=16 height=16 rx=2.5 /><path d="m8.5 12.5 2.5 2.5 4.5-5"/>',organization:'<circle cx=12 cy=5.5 r=2.2 /><circle cx=5.5 cy=18 r=2.2 /><circle cx=18.5 cy=18 r=2.2 /><path d="M12 7.7v4.3M12 12l-5 4.2M12 12l5 4.2"/>',
  advanced:'<path d="M14.5 5.5a4 4 0 0 0-5.2 5.2L4 16v4h4l5.3-5.3a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.4-.6-.6-2.4z"/>',observation:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx=12 cy=12 r=3 />',governance:'<path d="M12 3.5 19.5 6v5.5c0 4.5-3.2 8-7.5 9-4.3-1-7.5-4.5-7.5-9V6z"/><path d="m9 12 2 2 4-4"/>'});
+// Clinic tools: the server-drawn pages (try_page.py, trials_page.py, autofill.py, observe_page.py, pilot.py), shown in a
+// frame that takes this console's colors and theme (static/ops/embed.css)
+Object.assign(I,{start:'<path d="M8 5.5v13l10-6.5z"/>',trials:'<path d="M9.5 3.5h5M10.5 3.5v5.2L5.3 18a1.8 1.8 0 0 0 1.6 2.5h10.2a1.8 1.8 0 0 0 1.6-2.5l-5.2-9.3V3.5"/><path d="M7.5 14.5h9"/>',
+ autofill:'<rect x=3.5 y=5.5 width=17 height=13 rx=2 /><path d="M7 10h6M7 14h10"/><path d="m15.5 8.5 1.5 1.5 3-3"/>',
+ taskmining:'<path d="M3.5 12h3l2.5-6 4 12 2.5-6h5"/>',pilot:'<path d="M5.5 21V4M5.5 4.5h11l-2 4 2 4h-11"/>'});
+const TOOLS={start:'/try',trials:'/trials',autofill:'/autofill',taskmining:'/observe',pilot:'/pilot'};
+function darkNow(){const t=document.documentElement.getAttribute('data-theme');return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches}
+function skin(f){try{const d=f.contentDocument;if(!d||!d.documentElement)return;const h=d.documentElement;
+ if(!d.getElementById('ops-embed')){const l=d.createElement('link');l.id='ops-embed';l.rel='stylesheet';l.href='/static/ops/embed.css?v=1';(d.head||h).appendChild(l)}
+ h.classList.add('in-ops');h.classList.toggle('dark',darkNow())}catch(x){}}
+function toolView(k){return `<iframe class=toolframe id=toolframe title="${e(TITLES[k]||k)}" src="${TOOLS[k]}"></iframe>`}
+setInterval(()=>{const f=document.getElementById('toolframe');if(f)skin(f)},600);
 window.WS='';window.WSLIST=[];
 try{window.WS=localStorage.getItem('althais-ws')||''}catch(x){}
 async function loadWS(){try{const r=await j('/api/ops/workspaces');window.WSLIST=r.workspaces;const con=r.workspaces.filter(w=>w.connected);
@@ -581,18 +595,20 @@ async function althais(b){b.disabled=true;try{const r=await post('/api/ops/conne
 function header(title,lead,btn){return `<div class=head><div><h1>${title}</h1><p class=lead>${lead}</p></div>${btn||''}</div>`}
 async function vIntelligence(){return header('Intelligence','How Althais understands, engineers, executes and keeps improving this organization&#39;s operations: its intelligence architecture, knowledge graph, business process, where value is lost, and which agents and models act where.','')+'<div class=iw id=intel></div>'}
 async function vAsk(){return '<div class=cb id=chat></div>'}
-const VIEWS={command:()=>OpsTeam.home(),agent:a=>OpsTeam.agent(a),employees:a=>OpsTeam.employees(a),approvals:a=>OpsTeam.approvals(a),onboarding:a=>OpsTeam.onboarding(a),
+const VIEWS={start:()=>toolView('start'),trials:()=>toolView('trials'),autofill:()=>toolView('autofill'),taskmining:()=>toolView('taskmining'),pilot:()=>toolView('pilot'),
+ command:()=>OpsTeam.home(),agent:a=>OpsTeam.agent(a),employees:a=>OpsTeam.employees(a),approvals:a=>OpsTeam.approvals(a),onboarding:a=>OpsTeam.onboarding(a),
  organization:()=>OpsTeam.organization(),opportunity:a=>OpsTeam.opportunity(a),advanced:()=>OpsTeam.advanced(),console:()=>PF.command(),
  discovery:a=>PF.discovery(a),ask:vAsk,engineering:a=>PF.engineering(a),models:a=>PF.models(a),workforce:()=>OpsWF.agents(),
  intelligence:vIntelligence,workflows:()=>PF.workflows(),impact:()=>PF.impact(),integrations:()=>PF.integrations(),observation:()=>OpsObserve.page(),governance:()=>PF.governance()};
-const ALIAS={overview:'command',chat:'ask',agents:'workforce',permissions:'governance',team:'employees'};
+const ALIAS={overview:'command',chat:'ask',agents:'workforce',permissions:'governance',team:'employees','task-mining':'taskmining',observe:'taskmining'};
 const TITLES=Object.assign(Object.fromEntries(NAV.flatMap(g=>g[1])),Object.fromEntries(Object.entries(HIDDEN).map(([k,v])=>[k,v[0]])));
 let ROUTE_N=0;
 async function route(){let [k,arg]=(location.hash.slice(1)||'command').split('/');if(ALIAS[k]){location.replace('#'+ALIAS[k]+(arg?'/'+arg:''));return}
  const key=VIEWS[k]?k:'command',n=++ROUTE_N;refreshChrome(key);document.title=(TITLES[key]||'Althais')+' · Althais';
- $('view').classList.toggle('wide',['intelligence','command','engineering','console','organization','agent'].includes(key));$('view').classList.toggle('full',key==='ask');
+ $('view').classList.toggle('wide',['intelligence','command','engineering','console','organization','agent'].includes(key));$('view').classList.toggle('full',key==='ask');$('view').classList.toggle('tool',!!TOOLS[key]);
  try{const html=await VIEWS[key](arg);if(n!==ROUTE_N)return;$('view').innerHTML=html;
-  if(key==='intelligence'&&window.OpsIntel)OpsIntel.mount($('intel'),window.WS);if(key==='ask'&&window.OpsChat)OpsChat.mount($('chat'),arg)}
+  if(key==='intelligence'&&window.OpsIntel)OpsIntel.mount($('intel'),window.WS);if(key==='ask'&&window.OpsChat)OpsChat.mount($('chat'),arg);
+  if(TOOLS[key]){const f=$('toolframe');f.addEventListener('load',()=>skin(f));skin(f)}}
  catch(x){if(n===ROUTE_N)$('view').innerHTML=header(TITLES[key]||'','','')+'<div class="empty err">'+e(x.message)+'</div>'}}
 window.addEventListener('hashchange',()=>{route();document.querySelector('.main').scrollTop=0});
 window.addEventListener('DOMContentLoaded',async()=>{await loadWS();route()});

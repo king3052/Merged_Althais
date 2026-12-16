@@ -1,4 +1,4 @@
-"""Start here (/try, shown in the app as /v4/start): the test site's guided tour of the MVP.
+"""Start here (/try, shown in the Ops console as /ops#start): the test site's guided tour of the MVP.
 
 One button loads a whole made-up clinic: the task-mining recording, the example sponsor protocol, 120 made-up patients
 (EHR, problem list, medicines, Quest labs) for trial matching, and the same patients as an autofill record set. Then
@@ -148,7 +148,7 @@ def page(request: Request, db=Depends(_db)):
     from auth import current_user
     from fastapi.responses import RedirectResponse
     if not current_user(request, db):
-        return RedirectResponse("/login?next=/v4/start", status_code=302)
+        return RedirectResponse("/login?next=/ops", status_code=302)
     return HTMLResponse(PAGE, headers=HEADERS)
 
 
@@ -187,22 +187,22 @@ a.btn.p{background:var(--ink);color:var(--card);border-color:var(--ink)}a.btn:ho
 <section class=step id=s-trials><h2><span class=num>2</span>Match patients to a trial</h2>
 <p class=what>The sponsor's criteria, checked against every patient's record, most likely first.</p>
 <ul class=look><li>It opens on the uploaded protocol, <b>EXM-401-302</b> (marked "Yours")</li><li>The tiles: may be eligible, chart review, <b>near misses</b> (one lab away)</li><li>The ranked list: each patient's match and what's missing from the record</li><li>Download the <b>sponsor's log</b>: no names or MRNs in it</li></ul>
-<span class=state></span><div class=row><a class="btn p" href="/v4/emr/trials" target=_top>Open Trial eligibility</a><a class=btn href="/static/demo/example-protocol.pdf" target=_blank>See the protocol (PDF)</a></div></section>
+<span class=state></span><div class=row><a class="btn p" href="/ops#trials" target=_top>Open Trial matching</a><a class=btn href="/static/demo/example-protocol.pdf" target=_blank>See the protocol (PDF)</a></div></section>
 <section class=step id=s-mining><h2><span class=num>3</span>See where staff time goes</h2>
 <p class=what>From the screens billers agreed to record: repeated tasks, hours a week, and the same field typed into two systems.</p>
 <ul class=look><li>Hours a week per task, most first</li><li>The yellow note: <b>Member ID typed twice</b> in every run</li><li>The process map: every screen and what came next</li></ul>
-<span class=state></span><div class=row><a class="btn p" href="/v4/emr/task-mining" target=_top>Open Task mining</a></div></section>
+<span class=state></span><div class=row><a class="btn p" href="/ops#taskmining" target=_top>Open Task mining</a></div></section>
 <section class=step id=s-autofill><h2><span class=num>4</span>Stop the re-typing</h2>
 <p class=what>Task mining's finding, turned into setups: which fields, which sites. Then fill a spreadsheet from the records.</p>
 <ul class=look><li>Top of the page: <b>what was typed twice</b> and which sites still need setting up</li><li>Record sets: <b>Demo clinic patients</b></li><li>Fill an Excel template: try the <b>example referral log</b> with records "Demo clinic patients"</li></ul>
-<span class=state></span><div class=row><a class="btn p" href="/v4/emr/autofill" target=_top>Open Autofill</a><a class=btn href="/static/demo/referral-log-template.xlsx" download>Example template (.xlsx)</a></div></section>
+<span class=state></span><div class=row><a class="btn p" href="/ops#autofill" target=_top>Open Autofill</a><a class=btn href="/static/demo/referral-log-template.xlsx" download>Example template (.xlsx)</a></div></section>
 <section class=step id=s-capture><h2><span class=num>5</span>Chart → payer portal, in the browser</h2>
 <p class=what>With the Althais extension: read a patient off the EHR chart, then fill a payer portal whose labels are all different.</p>
 <ul class=look><li>Extension › Autofill › server <code id=host></code>, then pair</li><li>On the <b>made-up chart</b>: <i>Capture from this page</i></li><li>On the <b>made-up portal</b>: <i>Fill this page</i>. About 10 fields fill; nothing is submitted</li></ul>
 <span class=state></span><div class=row><a class="btn p" href="/static/mock-emr/patient.html" target=_blank>Made-up chart</a><a class=btn href="/static/mock-emr/portal.html" target=_blank>Made-up payer portal</a></div>
 <p class=fine id=extNote></p></section>
 </div>
-<p class=fine style="margin-top:18px">Pilot readiness (Settings › Pilot readiness) shows what a real clinic still needs before the pilot: BAA, staff consent, files. On the test site most of it stays red, on purpose.</p>
+<p class=fine style="margin-top:18px">Pilot readiness (Clinic tools › Pilot readiness) shows what a real clinic still needs before the pilot: BAA, staff consent, files. On the test site most of it stays red, on purpose.</p>
 </main>
 <script>
 if(window.top!==window)document.documentElement.classList.add('framed');

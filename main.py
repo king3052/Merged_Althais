@@ -160,6 +160,8 @@ import autofill   # autofill: records into web forms (extension) and Excel templ
 app.include_router(autofill.router)
 import trials_page   # trial and medicine eligibility dashboard (/trials, trials.py)
 app.include_router(trials_page.router)
+import admin_console   # the Althais admin console's data for its Pilot page (/api/admin/pilot)
+app.include_router(admin_console.router)
 import try_page   # Start here (/try): the test site's one-click demo clinic and guided tour
 app.include_router(try_page.router)
 import assessment   # Clinic Revenue Assessment: verified dollars + estimated staff time, shareable (assessment.py)
@@ -227,8 +229,8 @@ async def staff_portal_only(request: Request, call_next):
 # is in test mode (clearinghouse.environment_for). Production never sets TEST_SITE, so none of this runs there.
 _TEST_BANNER = rb"""<script>(function(){if(window.top!==window)return;var b=document.createElement('div');b.id='althais-test-bar';
 b.setAttribute('role','note');b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#7a4a00;color:#fff;font:600 12px/1.4 system-ui,sans-serif;display:flex;gap:14px;justify-content:center;align-items:center;padding:5px 10px';
-b.innerHTML='<span>TEST SITE \u00b7 made-up data only \u00b7 nothing here reaches a payer or a real clinic</span><a href="/v4/start" style="color:#fff;background:rgba(255,255,255,.18);border-radius:99px;padding:1px 10px;text-decoration:none">Start here \u2192</a>';
-document.body.appendChild(b);document.body.style.paddingBottom=(parseInt(getComputedStyle(document.body).paddingBottom)||0)+30+'px'})()</script>"""
+b.innerHTML='<span>TEST SITE \u00b7 made-up data only \u00b7 nothing here reaches a payer or a real clinic</span><a href="/ops#start" style="color:#fff;background:rgba(255,255,255,.18);border-radius:99px;padding:1px 10px;text-decoration:none">Start here \u2192</a>';
+document.body.appendChild(b);var a=document.querySelector('body>.app');if(a)a.style.height='calc(100dvh - 30px)';document.body.style.paddingBottom=(parseInt(getComputedStyle(document.body).paddingBottom)||0)+30+'px'})()</script>"""
 
 
 @app.middleware("http")
@@ -478,7 +480,16 @@ async def admin_login_page(request: Request):
 
 @app.get("/admin")
 async def admin_page(request: Request):
-    # Not an admin → bounce to admin login
+    # Not an admin → bounce to admin login. The console itself is admin_console.py (the Ops console's look).
+    if not current_admin(request):
+        return RedirectResponse(url="/admin/login", status_code=302)
+    import admin_console
+    return HTMLResponse(admin_console.PAGE, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/admin/classic")
+async def admin_classic_page(request: Request):
+    # The previous admin page, kept while the new console settles in: brand colors, the clinic palette, coding feedback
     if not current_admin(request):
         return RedirectResponse(url="/admin/login", status_code=302)
     return templates.TemplateResponse(request, "admin_dashboard.html", {})

@@ -31,7 +31,7 @@ def test_load_the_demo_clinic_twice_and_see_every_part(monkeypatch):
     # autofill and task mining see each other
     assert any(x["fieldType"] == "member_id" for x in c.get("/api/autofill/suggestions").json()["fields"])
     # the test site's nav gets Start here; the page sits in the app frame
-    assert '"test_site": true' in c.get("/v4/start").text
+    assert '"test_site": true' in c.get("/ops").text and c.get("/v4/start", follow_redirects=False).headers["location"] == "/ops#start"
 
 
 def test_only_admins_load_it(monkeypatch):
@@ -42,4 +42,4 @@ def test_only_admins_load_it(monkeypatch):
 
 def test_live_site_nav_has_no_start_here():
     c = _client(role="admin", org="Live Nav Clinic")
-    assert '"test_site": false' in c.get("/v4/overview").text
+    assert '"test_site": false' in c.get("/ops").text

@@ -799,7 +799,7 @@ table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}th,td{
 </style></head><body>
 <header><h1>Autofill</h1><p>Type a patient's details once; Althais fills them into your EHR, payer portals and spreadsheets.</p></header>
 <main>
-<section class=wide id=mined><h2>What task mining saw being typed twice</h2><p class=lede>From the screens your staff agreed to record on <a href="/v4/emr/task-mining" target=_top>Task mining</a>: fields typed into more than one system in the same task. No values are ever recorded, only which kind of field it was.</p><div id=minedBody class=fine>Loading…</div></section>
+<section class=wide id=mined><h2>What task mining saw being typed twice</h2><p class=lede>From the screens your staff agreed to record on <a href="/ops#taskmining" target=_top>Task mining</a>: fields typed into more than one system in the same task. No values are ever recorded, only which kind of field it was.</p><div id=minedBody class=fine>Loading…</div></section>
 <section class=wide><div class=steps3>
 <div><span class=n>1</span><b>Records</b><span>Upload a patient spreadsheet (any column names), or capture a patient from a chart.</span></div>
 <div><span class=n>2</span><b>Web forms</b><span>In the extension: <i>Set up this page</i> once, then <i>Fill</i>. Or <i>Capture</i> on a chart, <i>Fill</i> in the portal.</span></div>
@@ -844,7 +844,7 @@ $('#xlForm').onsubmit=async ev=>{ev.preventDefault();$('#xlErr').textContent='';
   if(!r.ok){let b={};try{b=await r.json()}catch(_){}$('#xlErr').textContent=b.error||'Error';return}
   const blob=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(r.headers.get('Content-Disposition')||'').split('filename=')[1]?.replace(/"/g,'')||'filled.xlsx';a.click()};
 async function mined(){const B=$('#minedBody');let m;try{m=await j('/api/autofill/suggestions')}catch(e){B.textContent=e.message;return}
-  B.textContent='';if(!m.fields.length){B.innerHTML=m.steps?'Nothing re-typed across systems yet in '+m.steps.toLocaleString()+' recorded steps.':'No task mining yet. Once staff record a few days on <a href="/v4/emr/task-mining" target=_top>Task mining</a>, the fields they type twice show up here.';return}
+  B.textContent='';if(!m.fields.length){B.innerHTML=m.steps?'Nothing re-typed across systems yet in '+m.steps.toLocaleString()+' recorded steps.':'No task mining yet. Once staff record a few days on <a href="/ops#taskmining" target=_top>Task mining</a>, the fields they type twice show up here.';return}
   const per=m.fields.reduce((a,x)=>a+(x.fields.length?x.perWeek:0),0);
   B.insertAdjacentHTML('beforeend','<div class=row><span class=big>'+Math.round(per)+'</span> times a week a field autofill knows is typed again into a second system, across '+m.workflows+' recorded task'+(m.workflows==1?'':'s')+'.</div>');
   const T=el('table');T.insertAdjacentHTML('beforeend','<tr><th>Typed twice</th><th>A week</th><th>In</th><th>Autofill fields</th><th>Sites</th></tr>');

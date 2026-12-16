@@ -25,10 +25,6 @@
   V.pages.lostmoney = framed('lostmoney', '/lost-money');
   V.pages.recovery = framed('recovery', '/recovery');
   V.pages.assessment = framed('assessment', '/assessment');
-  V.pages.trials = framed('trials', '/trials');
-  V.pages.autofill = framed('autofill', '/autofill');
-  V.pages.observe = framed('observe', '/observe');
-  V.pages.start = framed('start', '/try');
   V.pages.pilot = framed('pilot', '/pilot');
   V.pages.clinicsetup = framed('clinicsetup', '/clinic-setup');
   V.pages.precheck = framed('precheck', '/precheck');
