@@ -5,7 +5,7 @@ main{max-width:900px;margin:18px auto;background:#fff;border:1px solid #d6dde4;b
 input,select{height:30px;border:1px solid #c5ced7;border-radius:4px;padding:0 6px;font:inherit}table td{padding:4px 8px 4px 0;font-size:12px;color:#4a5a6a}
 button{margin-top:16px;height:34px;padding:0 16px;border-radius:4px;border:0;background:#24445f;color:#fff;font:inherit;cursor:pointer}
 .note{font-size:12px;color:#7a8794}</style></head><body>
-<header>Mock EMR · New patient registration <span style="font-weight:400;opacity:.8">(made-up test screen: no real patients)</span></header>
+<header style="display:flex;align-items:center;gap:10px">Mock EMR · New patient registration <span style="font-weight:400;opacity:.8">(made-up test screen: no real patients)</span><nav style="margin-left:auto;display:flex;gap:16px;font-weight:400;font-size:13px"><a href="index.html" style="color:#fff;text-decoration:none;opacity:.78;">Claims</a><a href="patient.html" style="color:#fff;text-decoration:none;opacity:.78;">Patient chart</a><a href="register.html" style="color:#fff;text-decoration:none;opacity:1;border-bottom:2px solid #fff;padding-bottom:2px">Registration</a><a href="portal.html" target="_blank" rel="noopener" style="color:#fff;text-decoration:none;opacity:.78">Payer portal ↗</a></nav></header>
 <main><form id=reg onsubmit="event.preventDefault();window.__submitted=(window.__submitted||0)+1;document.getElementById('done').textContent='Saved (test screen)';">
 <h2>Patient</h2><div class=grid>
 <label for=pt_first>First name<input id=pt_first></label>
