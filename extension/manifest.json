@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Althais Claim Check",
-  "version": "0.12.0",
-  "description": "Checks each claim as you open it in your EMR, and fills a patient's details into forms. Prototype.",
+  "name": "Althais",
+  "version": "0.13.0",
+  "description": "Works on top of your EMR: checks each claim as you open it, and fills a patient's details into any form. Prototype.",
   "permissions": [
     "activeTab",
     "scripting",
@@ -26,7 +26,7 @@
     "default_path": "panel.html"
   },
   "action": {
-    "default_title": "Althais Claim Check",
+    "default_title": "Althais",
     "default_icon": {
       "16": "icon16.png",
       "32": "icon32.png"

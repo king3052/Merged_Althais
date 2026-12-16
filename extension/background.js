@@ -182,6 +182,58 @@ async function post(path, body) {
   if (!r.ok) { const err = new Error(j.error || j.detail || "Althais returned an error (" + r.status + ")."); err.data = j; throw err; }
   return j;
 }
+// ---------- Autofill, for the on-page overlay's Autofill tab (the side panel has its own copy in af-panel.js) ----------
+async function apiCall(path, method, body) {
+  const cfg = await get(["server", "token"]);
+  if (!cfg.token) throw new Error("Connect this browser to Althais first (Revenue › Connect EMR › Browser Extension).");
+  const base = (cfg.server || S.DEFAULT_SERVER).replace(/\/+$/, "");
+  let r;
+  try { r = await fetch(base + path, { method: method || "GET", headers: { Authorization: "Bearer " + cfg.token, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }); }
+  catch (e) { throw new Error("Couldn't reach Althais. Check your connection."); }
+  let j = {};
+  try { j = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(j.error || j.detail || "Althais returned an error (" + r.status + ").");
+  return j;
+}
+const qs = (o) => Object.entries(o).map(([k, v]) => k + "=" + encodeURIComponent(v == null ? "" : v)).join("&");
+const AF_ORDER = ["dob", "first_name", "last_name", "member_id", "group_number", "provider_npi", "prior_auth", "dos", "mrn",
+  "diagnosis_2", "diagnosis_1", "cpt_2", "cpt_1", "subscriber_relationship", "referral_reason", "zip", "city", "state", "email",
+  "phone", "address1", "payer", "provider_name", "sex", "charge"];
+let afMeta = null;
+async function afFields() { if (!afMeta) afMeta = await apiCall("/api/autofill/fields"); return afMeta; }
+async function afRun(tabId, func, args) {
+  const res = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func, args: args || [] });
+  return res.map((r) => r.result).filter((x) => x != null);
+}
+async function afRead(tabId) {
+  try { await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ["autofill.js"] }); }
+  catch (e) { throw new Error("Althais can't reach this page yet: open the side panel, press Read page and choose Allow."); }
+  const f = await afFields();
+  const order = AF_ORDER.filter((k) => f.patterns[k]);
+  const scans = await afRun(tabId, (p, o) => globalThis.__althaisAutofill.scan(p, o), [f.patterns, order]);
+  const top = scans.find((x) => x.top) || scans[0];
+  if (!top) throw new Error("Couldn't read this page.");
+  const saved = (await apiCall("/api/autofill/profile?" + qs({ host: top.host, path: top.path }))).profile;
+  const map = saved && Object.keys(saved.fields).length ? saved.fields : Object.assign({}, ...scans.map((x) => x.suggested));
+  if (!Object.keys(map).length) throw new Error("No fields on this page match yet. Set this page up once in the side panel (Autofill › Set up this page).");
+  return { host: top.host, map, saved: !!saved, label: (k) => ((f.fields.find((x) => x.key === k) || {}).label || k) };
+}
+async function afFill(tabId, set, index, over) {
+  if (index === "" || index == null) throw new Error("Pick a patient first.");
+  const p = await afRead(tabId);
+  const r = await apiCall("/api/autofill/record?" + qs({ set, index, host: p.host }));
+  const outs = await afRun(tabId, (m, v, o) => globalThis.__althaisAutofill.fill(m, v, o), [p.map, r.values, !!over]);
+  const sum = (k) => [...new Set(outs.flatMap((x) => x[k]))];
+  const filled = sum("filled"), skipped = sum("skipped").filter((k) => !filled.includes(k)), nomatch = sum("nomatch");
+  return { label: r.label, filled: filled.length, skipped: skipped.map(p.label), nomatch: nomatch.map(p.label), saved: p.saved };
+}
+async function afCapture(tabId) {
+  const p = await afRead(tabId);
+  const outs = await afRun(tabId, (m) => globalThis.__althaisAutofill.capture(m), [p.map]);
+  const r = await apiCall("/api/autofill/capture", "POST", { host: p.host, values: Object.assign({}, ...outs) });
+  return Object.assign(r, { saved: p.saved });
+}
+
 async function codeNote(tabId) {
   const notes = await ask(tabId, { t: "note" });
   const pick = notes.filter((n) => n && n.text).sort((a, b) => (b.score || 0) - (a.score || 0))[0];
@@ -219,6 +271,10 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (m.t === "claimPrefill" && tabId != null) return respond(claimPrefill(tabId), reply);
   if (m.t === "claimAction" && tabId != null) return respond(post("/api/extension/claim", { action: m.action, claim: m.claim }), reply);
   if (m.t === "fill" && tabId != null) return respond(fillAll(tabId, m.cpt || [], m.icd || []), reply);
+  if (m.t === "afSets") return respond(apiCall("/api/autofill/records"), reply);
+  if (m.t === "afSearch") return respond(apiCall("/api/autofill/records?" + qs({ set: m.set, q: m.q || "" })), reply);
+  if (m.t === "afFill" && tabId != null) return respond(afFill(tabId, m.set, m.index, m.over), reply);
+  if (m.t === "afCapture" && tabId != null) return respond(afCapture(tabId), reply);
   if (m.t === "pair") {
     (async () => {
       const server = String(m.server || "").replace(/\/+$/, "");

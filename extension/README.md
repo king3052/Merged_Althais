@@ -1,12 +1,19 @@
 # Althais for EMRs (browser extension prototype)
 
-A small Althais badge that sits on top of the clinic's EMR. Its card has three tabs:
+A small Althais capsule that floats on top of the clinic's EMR, in the bottom-right corner (drag it, and it glides to the
+nearer bottom corner; the side is remembered per site; Alt+Shift+A hides or shows it). It's drawn in the Althais app's own
+look (warm neutrals, ink, Inter; light and dark follow the computer), inside an isolated shadow root, so the EMR's styles
+never touch it and it never touches the EMR's. A colored dot on the capsule shows the check result. Its card has four tabs:
 
 - **Check**: checks each claim as the biller opens it. Shows **Ready to submit**, **Worth a look** or **Fix first**, outlines the fields to fix, and warns if someone presses the EMR's Submit button while the claim still has problems.
+- **Autofill**: pick a patient (search by name, date of birth or MRN) and press **Fill this page**, or press **Capture from
+  this page** on a chart to save the patient on screen. The patient picked is remembered, so capture on the chart, open the
+  payer portal, press Fill. It never presses the site's own Save or Submit. With no claim on screen, the card opens here.
 - **Code note**: reads the visit note on screen (or the text you select) and suggests CPT and ICD-10 codes, each with the line from the note that supports it. **Fill into EMR** types the picked codes into empty code fields on the claim screen; **Use in claim** carries them to the next tab.
-- **Create claim**: builds a claim from the screen (codes, charges, patient, insurance) and lets the biller fix any field. **Preview and save draft** or **Preview and approve** first shows the whole claim laid out like the claim form (patient, insurance, provider, diagnoses A–L, services and total) with anything that would stop it; nothing is saved or approved until the biller confirms on that preview. Once started, the form follows the screen: open another claim and it refills for that claim. Approved claims go out with Althais's end-of-day batch to the clearinghouse, and Althais holds them, with the reason, if the clinic isn't ready to send yet.
+- **New claim**: builds a claim from the screen (codes, charges, patient, insurance) and lets the biller fix any field. **Preview and save draft** or **Preview and approve** first shows the whole claim laid out like the claim form (patient, insurance, provider, diagnoses A–L, services and total) with anything that would stop it; nothing is saved or approved until the biller confirms on that preview. Once started, the form follows the screen: open another claim and it refills for that claim. Approved claims go out with Althais's end-of-day batch to the clearinghouse, and Althais holds them, with the reason, if the clinic isn't ready to send yet.
 
-A side panel holds the full check breakdown, manual editing and settings, and **Autofill**:
+A side panel holds the full check breakdown, manual editing and settings, and Autofill's setup (**Set up this page**, to
+check and save which field is which on a site):
 
 - **Autofill** fills a patient's details (name, date of birth, contact details, insurance, visit date, codes) into any web
   form: a registration screen, a payer portal, a referral form. Pick a patient from a record set (the clinic's uploaded
