@@ -514,6 +514,7 @@ const $=id=>document.getElementById(id);
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=v=>{v=Number(v||0);if(!v)return'$0';return Math.abs(v)>=1000?'$'+(v/1000).toFixed(v>=100000?0:1).replace(/\.0$/,'')+'K':'$'+v.toLocaleString(undefined,{maximumFractionDigits:v>=100?0:2})};
 const ago=iso=>{if(!iso)return'';const s=(Date.now()-new Date(iso))/1000;return s<60?'now':s<3600?Math.round(s/60)+'m':s<86400?Math.round(s/3600)+'h':Math.round(s/86400)+'d'};
+const agoText=iso=>{const a=ago(iso);return a==='now'?'just now':a+' ago'};   // "5m ago", and "just now", never "now ago"
 async function j(u,o){const r=await fetch(u,Object.assign({credentials:'same-origin',headers:{'Content-Type':'application/json'}},o||{}));const b=await r.json().catch(()=>({}));if(!r.ok)throw new Error(b.error||b.detail||('HTTP '+r.status));return b}
 const post=(u,b)=>j(u,{method:'POST',body:JSON.stringify(b||{})});
 const ADMIN=ME.role==='admin';

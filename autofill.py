@@ -136,19 +136,11 @@ def _date(v) -> str:
 
 
 def read_table(name: str, data: bytes) -> Tuple[List[str], List[List[str]]]:
-    """Headers and rows from a CSV or .xlsx (first sheet; the header row is the first row with 2+ non-empty cells)."""
-    if name.lower().endswith((".xlsx", ".xlsm")):
-        from openpyxl import load_workbook
-        ws = load_workbook(io.BytesIO(data), read_only=True, data_only=True).worksheets[0]
-        rows = [[("" if v is None else v) for v in r] for r in ws.iter_rows(values_only=True)]
-    else:
-        rows = list(csv.reader(io.StringIO(data.decode("utf-8-sig"))))
-    start = next((i for i, r in enumerate(rows[:20]) if sum(1 for v in r if str(v).strip()) >= 2), None)
-    if start is None:
-        raise ValueError("Couldn't find a header row (a row with at least two column names).")
-    headers = [_clean(h) for h in rows[start]]
-    body = [r for r in rows[start + 1:] if any(str(v).strip() for v in r)]
-    return headers, body
+    """Headers and rows from a CSV/TSV/semicolon text file (any common encoding) or .xlsx; report titles above the
+    column names are skipped (tables.py)."""
+    import tables
+    headers, body = tables.read(name, data, min_columns=2)
+    return [_clean(h) for h in headers], body
 
 
 def guess_columns(headers: List[str]) -> Dict[str, str]:

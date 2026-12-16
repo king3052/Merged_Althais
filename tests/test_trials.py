@@ -299,3 +299,15 @@ def test_app_protocol_names_and_exports():
     names = {sc["patient_info"][r["patient"]]["name"] for r in sc["rows"]}
     assert wb.sheetnames == ["Summary", "Funnel", "Pre-screening log"]
     assert not any(n and n in blob for n in names) and "DEMO-2" not in blob          # no names or MRNs leave in the sponsor's log
+
+
+def test_clinic_can_remove_its_uploaded_patients_and_first_load_never_errors():
+    c = _client(org="Trial Remove Clinic")
+    assert c.get("/api/trials/summary?panel=auto").json()["panel"]["which"] == "sample"
+    demo = pathlib.Path(__file__).resolve().parent.parent / "static" / "demo"
+    files = [("files", (n, (demo / n).read_bytes(), "text/csv")) for n in ("ehr-patients.csv", "quest-labs.csv")]
+    assert c.post("/api/trials/patients", data={"basis": "real", "baa_signed": "yes"}, files=files).status_code == 200
+    assert c.get("/api/trials/summary?panel=auto").json()["panel"]["which"] == "clinic"
+    assert c.delete("/api/trials/patients").json()["deleted"] == 1
+    assert c.get("/api/trials/summary?panel=clinic").status_code == 404
+    assert c.get("/api/trials/summary?panel=auto").json()["panel"] == {"which": "sample", "basis": "synthetic", "patients": 300}

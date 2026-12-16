@@ -141,6 +141,12 @@ def test_briefing_and_approvals_come_from_rows():
         b = da.briefing(db, org)
         assert any("Discovery Agent ran" in x for x in b["accomplished"]) and b["discovered"]
         assert any("question" in x for x in b["attention"])
+        # a problem just listed under Discovered isn't listed again under Investigating: it says where they stand
+        titles = [x.split(" (est.")[0] for x in b["discovered"]]
+        assert not any(x.startswith(t + ":") for t in titles for x in b["investigating"])
+        assert any(x.startswith("The ") and "problem" in x for x in b["investigating"])
+        u = da.understanding(db, org)
+        assert u["events"] > 0 and u["records"] > 0
         ap = da.approvals(db, org)
         assert ap["actions"] == []                                     # observe mode: nothing is prepared to change
         assert any(h["role"] == "insurance_verification" for h in ap["hires"])
@@ -244,3 +250,22 @@ def test_a_retired_statement_that_comes_back_gets_a_new_version():
         row, new = da.remember(db, org, "problem:1", "problem", "x", "back again")
         assert new and row.version == 2 and row.current == 1
         db.rollback()
+
+
+def test_checks_never_read_all_200_against_202_records():
+    """A finding keeps the details of at most 200 records; its checks say so instead of 'All 200' under '202 records'."""
+    from types import SimpleNamespace
+    from opsintel import discovery_agent as da
+    f = SimpleNamespace(status="verified")
+    b = {"evidence": list(range(202)), "details": [{"code": "99213", "carc": "97"}] * 200}
+    out = {c["check"]: c["result"] for c in da._checks(f, b)}
+    assert out["Evidence"].startswith("202 records")
+    assert out["Concentration by code"] == "Every one is 99213 (of the 200 records with details kept)."
+    assert out["Concentration by denial reason (CARC)"].startswith("Every one is 97")
+    small = {c["check"]: c["result"] for c in da._checks(f, {"evidence": [1, 2, 3], "details": [{"code": "99213"}] * 3})}
+    assert small["Concentration by code"] == "All 3 are 99213."
+
+
+def test_p_values_read_like_people_write_them():
+    from opsintel.adapters.healthcare import _pfmt
+    assert _pfmt(0.0) == "p < 0.0001" and _pfmt(0.0123) == "p = 0.0123" and _pfmt(0.00001, bare=True) == "< 0.0001"

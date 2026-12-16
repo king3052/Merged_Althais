@@ -53,12 +53,12 @@
         (p.status !== 'terminated' ? '<button class="btn ghost" onclick="OpsObserve.status(\'terminated\',this)">End observation</button>' : '') : '') + '</div>';
 
     var nums = '<div class=pf-nums>' + num('Enrolled employees', n(t.enrolled), t.observing + ' observing now', 'green') + num('Approved applications', n(p.sites.length), t.apps_seen + ' with events') +
-      num('Events collected', n(t.events), n(t.last_24h) + ' in the last 24 hours', 'purple') + num('Last event', t.last_event_at ? ago(t.last_event_at) + ' ago' : '—', t.last_event_at ? dt(t.last_event_at) : 'nothing collected yet') +
+      num('Events collected', n(t.events), n(t.last_24h) + ' in the last 24 hours', 'purple') + num('Last event', t.last_event_at ? agoText(t.last_event_at) + '' : '—', t.last_event_at ? dt(t.last_event_at) : 'nothing collected yet') +
       num('Retention', p.retention_days + ' days', 'older events are deleted') + '</div>';
 
     var siteRows = p.sites.map(function (s, i) {
       var seen = D.apps.filter(function (a) { return a.app === s.app; })[0];
-      return '<tr><td><b>' + e(s.app) + '</b>' + (/synthetic/i.test(s.app + s.match) ? ' <span class=syn>SYNTHETIC</span>' : '') + '</td><td class=mono>' + e(s.match) + '</td><td class=r>' + (seen ? n(seen.events) : '0') + '</td><td>' + (seen ? ago(seen.last_at) + ' ago' : '—') + '</td>' +
+      return '<tr><td><b>' + e(s.app) + '</b>' + (/synthetic/i.test(s.app + s.match) ? ' <span class=syn>SYNTHETIC</span>' : '') + '</td><td class=mono>' + e(s.match) + '</td><td class=r>' + (seen ? n(seen.events) : '0') + '</td><td>' + (seen ? agoText(seen.last_at) + '' : '—') + '</td>' +
         (ed ? '<td class=r><button class="btn sm ghost" onclick="OpsObserve.removeSite(' + i + ',this)">Remove</button></td>' : '') + '</tr>';
     }).join('');
     var host = D.server.replace(/^https?:\/\//, '');
@@ -81,7 +81,7 @@
     var people = D.enrollments.map(function (x) {
       var s = ST[x.status] || ['gray', x.status];
       return '<tr><td class=mono>' + e(x.pid) + '</td>' + (ed ? '<td>' + e(x.label) + '</td>' : '') + '<td>' + e(x.client) + '</td><td><span class="tag t-' + s[0] + '">' + s[1] + (x.paused_by ? ' by ' + e(x.paused_by) : '') + '</span></td>' +
-        '<td>' + dt(x.enrolled_at) + '</td><td>' + (x.last_seen_at ? ago(x.last_seen_at) + ' ago' : '—') + '</td><td class=r>' + n(x.events) + '</td>' +
+        '<td>' + dt(x.enrolled_at) + '</td><td>' + (x.last_seen_at ? agoText(x.last_seen_at) + '' : '—') + '</td><td class=r>' + n(x.events) + '</td>' +
         (ed ? '<td class=r>' + (x.status === 'active' ? '<button class="btn sm ghost" onclick="OpsObserve.enr(' + x.id + ',\'pause\',this)">Pause</button>' : '') +
           (x.status === 'paused' && x.paused_by === 'admin' ? '<button class="btn sm ghost" onclick="OpsObserve.enr(' + x.id + ',\'resume\',this)">Resume</button>' : '') +
           (x.status !== 'revoked' ? '<button class="btn sm ghost" onclick="OpsObserve.enr(' + x.id + ',\'revoke\',this)">Revoke</button>' : '') + '</td>' : '') + '</tr>';

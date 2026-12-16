@@ -34,6 +34,13 @@ OUTLIER_P = 0.01
 OUTLIER_MIN_GAP = 0.10
 
 
+def _pfmt(p: float, bare: bool = False) -> str:
+    """A p-value as people read it: "p < 0.0001" rather than "p = 0.0000"."""
+    if p < 0.0001:
+        return "< 0.0001" if bare else "p < 0.0001"
+    return f"{p:.4f}" if bare else f"p = {p:.4f}"
+
+
 def _f(v) -> float:
     try:
         return float(str(v).replace("$", "").replace(",", "") or 0)
@@ -378,9 +385,9 @@ def provider_denial_outlier(g: GraphView) -> List[Finding]:
             rule="provider_denial_outlier", status="hypothesis",
             title=f"{prov}: {r1:.0%} of lines denied vs {r2:.0%} for other providers",
             cause="Hypothesis, not a confirmed cause: a statistical difference in denial rates (two-proportion z-test, "
-                  f"p = {p:.4f}). It may reflect documentation or coding habits, or a different mix of patients and payers.",
+                  f"{_pfmt(p)}). It may reflect documentation or coding habits, or a different mix of patients and payers.",
             frequency=x1, confidence=round(min(0.8, 1 - p), 2), evidence=[f"claim:{c}" for c in denied],
-            impact=ImpactEstimate(dollars=0.0, method="not added", inputs={"lines": n1, "denied": x1, "others_lines": n2, "others_denied": x2, "p_value": round(p, 5)},
+            impact=ImpactEstimate(dollars=0.0, method="not added", inputs={"lines": n1, "denied": x1, "others_lines": n2, "others_denied": x2, "p_value": _pfmt(p, bare=True) if p < 0.0001 else round(p, 5)},
                                   assumptions=["These denials' dollars are already counted in the denial findings, so none are added here."]),
             intervention="Review a sample of this provider's denied claims with them; if a habit explains it, feed the corrections back to coding.",
             agent_template="provider_coding_feedback", difficulty="medium", risk="low"))

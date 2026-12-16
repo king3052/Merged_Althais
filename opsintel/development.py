@@ -71,7 +71,7 @@ def plan(db: Session, org: str, finding: m.OpsFinding, body: dict, agent: Option
                      "permission": a.permission, "outcome": a.outcome} for a in acts],
         "systems": {"reads": reads, "writes": writes},
         "approach": approach, "approach_why": why, "train_task": train_task,
-        "llm": "Not needed: no step needs free text, and any model call would go only through agent_model's gateway.",
+        "llm": "Not needed: no step needs free text, and any model call would go only through Althais's model gateway (BAA-covered, logged).",
         "criteria": criteria, "declared_validation": t.validation if t else [],
         "permissions_needed": sorted({a.permission for a in acts} | set(t.permissions if t else [])),
         "adapter_label": ad.label,
