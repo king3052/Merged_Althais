@@ -57,7 +57,7 @@ function fill(fields) {
 }
 const read = { lineMods: [], mods: "" };
 
-// Reads every frame of the tab (athenaOne and other EMRs put claim screens inside frames), then merges what each frame found.
+// Reads every frame of the tab (many EMRs put claim screens inside frames), then merges what each frame found.
 async function scan(diag, quiet) {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   if (!tab || !/^https?:/.test(tab.url || "")) throw new Error("Open your EMR claim page in this tab first.");
@@ -396,10 +396,10 @@ async function status() {
 $("fetch").onclick = async () => {
   const f = $("form"), box = $("result");
   if (!cfg.token) { $("settings").hidden = false; say("setmsg", "Paste your pairing token first.", true); return; }
-  busy("Fetching from athenahealth…");
+  busy("Fetching from your EMR…");
   try {
     const j = await api("/api/extension/lookup", { method: "POST", body: JSON.stringify({ claim_id: f.claim_id.value }) });
-    fill(j.fields); showResult(j); say("readmsg", "Codes came from your athenahealth connection, not the screen.");
+    fill(j.fields); showResult(j); say("readmsg", "Codes came from your EMR connection, not the screen.");
   } catch (e) { fail(e); }
 };
 

@@ -49,10 +49,10 @@ Dental: open `/static/mock-dental/index.html`. Seven synthetic dental claims eac
 To try the other tabs: open claim 50002 (no diagnosis), switch the mock EMR to **Visit note**, and press **Code note › Code this note**. Switch back to **Claim** and press **Fill into EMR**: the diagnosis goes into the first empty row and the badge turns to Ready to submit. Then **Use in claim** to build the claim, and **Approve for sending**.
 
 ## How it works
-- `content.js` runs in each frame of a site you allowed (EMRs like athenaOne put claim screens inside frames). It notices page changes, reads the page with `parse.js` when asked, outlines fields, and draws the badge in an isolated layer that can't change the EMR's styling.
+- `content.js` runs in each frame of a site you allowed (many EMRs put claim screens inside frames). It notices page changes, reads the page with `parse.js` when asked, outlines fields, and draws the badge in an isolated layer that can't change the EMR's styling.
 - `background.js` merges what every frame found, asks Althais to check it (only when the claim changed), and sends the result to the page, the toolbar badge and the side panel.
 - `pair.js` runs only on Althais's own pages and handles the one-click connection.
-- `panel.html` / `panel.js` is the side panel: full results, manual edits, Fetch by claim ID (athenahealth), the page report, and settings, including turning the on-page overlay off.
+- `panel.html` / `panel.js` is the side panel: full results, manual edits, Fetch by claim ID (from a connected EMR), the page report, and settings, including turning the on-page overlay off.
 
 ## What it does and doesn't do
 - Reads only sites you allowed, plus Althais's own test screens.
@@ -67,7 +67,7 @@ To try the other tabs: open claim 50002 (no diagnosis), switch the mock EMR to *
 ## Before real patient data
 Test on sandbox or test data only until the practice has a signed agreement with Althais (and Althais has its own agreements with the services it uses). Drawing on an EMR's screens and typing into them should also be cleared against that vendor's terms for third-party tools before a clinic uses it.
 
-**Don't use Create claim for clinics whose EMR sends claims itself** (athenaOne, Tebra and similar): the payer would get the claim twice. For those clinics, use Code note and Fill into EMR, then submit from the EMR.
+**Don't use Create claim for clinics whose EMR sends claims itself**: the payer would get the claim twice. For those clinics, use Code note and Fill into EMR, then submit from the EMR.
 
 ## Money checks (0.9.0)
 

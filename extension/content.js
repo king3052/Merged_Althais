@@ -351,6 +351,10 @@
       .hide{border:0;background:none;color:var(--mut);font-size:12px;padding:0}.hide:hover{color:var(--fg);text-decoration:underline}
       .wrap .card[data-view=code] .hd b,.wrap .card[data-view=claim] .hd b,.wrap .card[data-view=fill] .hd b,.wrap .pane b{color:var(--fg)}
       .wrap .card[data-view=code] .hd .ic,.wrap .card[data-view=claim] .hd .ic,.wrap .card[data-view=fill] .hd .ic{background:var(--soft);color:var(--fg2)}
+      .card::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--ag,transparent);z-index:2;pointer-events:none}
+      .wrap.clean .card{--ag:var(--grn)} .wrap.review .card{--ag:var(--amb)} .wrap.fix .card{--ag:var(--red)}
+      .wrap .card[data-view=fill]{--ag:#378add} .wrap .card[data-view=code]{--ag:#1d9e75} .wrap .card[data-view=claim]{--ag:#d4537e}
+      .wrap .card[data-view=code] .hd .ic,.wrap .card[data-view=claim] .hd .ic,.wrap .card[data-view=fill] .hd .ic{background:color-mix(in srgb,var(--ag) 14%,transparent);color:var(--ag)}
       .tabs{display:flex;gap:2px;margin:0 14px 10px;padding:3px;border-radius:10px;background:var(--soft);border:1px solid var(--line2)}
       .tabs button{flex:1;border:0;background:none;padding:6px 6px;border-radius:7px;font-weight:500;font-size:12.5px;color:var(--fg2);white-space:nowrap;transition:background .15s,color .15s}
       .tabs button:hover{color:var(--fg)}
@@ -506,7 +510,10 @@
       review: '<svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5v.5"/></svg>',
       fix: '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>',
       idle: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></svg>',
-      fill: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M7 10h6M7 14h4"/><path d="M15 14.5l1.6 1.6 3-3.2"/></svg>',
+      // Same symbols as the Ops console's agents (static/ops/agents.js): Autofill, Medical Coding Employee, Claims Employee.
+      fill: '<svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>',
+      code: '<svg viewBox="0 0 24 24"><path d="M8 4H7a2 2 0 0 0-2 2v4l-1.5 2L5 14v4a2 2 0 0 0 2 2h1M16 4h1a2 2 0 0 1 2 2v4l1.5 2-1.5 2v4a2 2 0 0 1-2 2h-1"/></svg>',
+      claim: '<svg viewBox="0 0 24 24"><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5M9 13h6M9 16.5h4"/></svg>',
     };
     const TITLE = { clean: "Ready to submit", review: "Worth a look", fix: "Fix before submitting" };
     const CLOSE = '<button class="x" id="close" type="button" aria-label="Minimize"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>';
@@ -692,7 +699,7 @@
           '<p class="note2">Fill into EMR types the picked codes into empty code fields on the claim screen. Check them and save in your EMR as usual.</p>';
         }
       }
-      frame("Code this note", cs.res && cs.label ? "For claim " + cs.label : "Suggestions from the visit note", b);
+      frame("Code this note", cs.res && cs.label ? "For claim " + cs.label : "Suggestions from the visit note", b, "code");
       const go = root.getElementById("cn");
       if (go) go.onclick = async () => {
         cs.busy = true; cs.err = ""; cs.done = ""; render(true);
@@ -817,7 +824,7 @@
       if (ks.busy) b = '<p class="lede"><span class="spin2"></span>Working…</p>';
       else if (!ks.form) {
         b = '<p class="lede">Builds a claim from this visit: codes and charges from the claim screen, patient and insurance details from the page. You review every field, then save it to Althais or approve it for Althais to send.</p>' +
-          '<div class="warnbox">Only for clinics where Althais sends the claims. If your EMR sends claims itself (athenaOne, Tebra), submit there, or the payer gets the claim twice.</div>' +
+          '<div class="warnbox">Only for clinics where Althais sends the claims. If your EMR sends claims itself, submit there, or the payer gets the claim twice.</div>' +
           (ks.err ? '<p class="bad" role="alert">' + esc(ks.err) + "</p>" : "") +
           '<div class="row"><button class="btn pri" id="ks" type="button">Start claim from this screen</button></div>' +
           '<p class="note2">This reads the patient\'s name, date of birth and insurance ID from the page, because a claim can\'t be sent without them. After you start one, the form follows you as you open other claims. Use test patients until your practice has a signed agreement with Althais.</p>';
@@ -843,7 +850,7 @@
           '<p class="note2">You\'ll see the whole claim before anything is saved or approved. Approved claims go out with Althais\'s end-of-day batch, and you can follow them in Claim Tracker.</p>';
       }
       const title = ks.preview ? (ks.done ? (ks.preview.action === "queue" ? "Claim approved" : "Draft saved") : "Review the claim") : "Create claim";
-      frame(title, ks.form && ks.form.claimId ? "Claim " + ks.form.claimId : "For clinics Althais bills for", b);
+      frame(title, ks.form && ks.form.claimId ? "Claim " + ks.form.claimId : "For clinics Althais bills for", b, "claim");
       const pane = card.querySelector(".pane");
       if (pane && ks.form && !ks.preview) pane.addEventListener("input", () => { ks.dirty = true; });
       const on = (id, fn) => { const el = root.getElementById(id); if (el) el.onclick = fn; };
