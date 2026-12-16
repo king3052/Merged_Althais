@@ -450,6 +450,12 @@ svg.focus .pf-mn:not(.on){opacity:.28}svg.focus .pf-me:not(.on){opacity:.08}svg.
 .tm-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.head .tm-btns{margin-top:0}.tm-chips{display:flex;flex-wrap:wrap;gap:6px}
 .tm-checks{display:grid;gap:8px;margin-top:8px;font-size:13.5px}.tm-checks>div{border-left:2px solid var(--line);padding-left:10px}
 .tm-emps{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}.tm-emp{display:flex;flex-direction:column;gap:5px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:14px}
+.ag-card{box-shadow:inset 0 3px 0 var(--ag,var(--line))}
+.ag-card.working{animation:agp 1.6s ease-in-out infinite}@keyframes agp{50%{box-shadow:inset 0 3px 0 color-mix(in srgb,var(--ag) 30%,transparent)}}
+.ag-m{flex:none;display:inline-block;background:var(--ink);-webkit-mask:url(/static/landing/img/althais-mark-ink.png) center/contain no-repeat;mask:url(/static/landing/img/althais-mark-ink.png) center/contain no-repeat}
+.ag-g{flex:none;vertical-align:-2px}.ag-r{display:inline-flex;align-items:center;gap:5px}.ag-n{display:inline-flex;align-items:center;gap:7px}
+.ag-h{display:flex;align-items:center;gap:10px}.ag-h .ag-t{display:flex;flex-direction:column;min-width:0}
+@media (prefers-reduced-motion:reduce){.ag-card.working{animation:none}}
 .tm-emp:hover{background:var(--card)}.tm-emp.off{opacity:.65}.tm-emp-h{display:flex;justify-content:space-between;align-items:center;gap:10px}.tm-emp-s{margin-top:auto;padding-top:6px;color:var(--ink2)}
 .tm-kn{border-bottom:1px solid var(--line2);padding:10px 0;font-size:13.5px}.tm-kn>div{margin-bottom:3px}.tm-hist{margin-top:8px;padding-left:10px;border-left:2px solid var(--line)}.tm-hist>div{margin-bottom:6px}
 .tm-kf{display:flex;gap:8px;margin-bottom:8px}.tm-act{margin-bottom:6px}.tm-kf select{flex:0 0 200px}
@@ -496,7 +502,7 @@ svg.focus .pf-mn:not(.on){opacity:.28}svg.focus .pf-me:not(.on){opacity:.08}svg.
  .oa-ff{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.oa-ff .btn.sm{flex:none;min-width:44px}
  #oa-feed{max-height:none}
 }
-</style><script src="/static/ops/graph.js" defer></script><script src="/static/ops/intelligence.js" defer></script><script src="/static/ops/chat.js" defer></script><script src="/static/ops/workforce.js" defer></script><script src="/static/ops/platform.js" defer></script><script src="/static/ops/observe.js" defer></script><script src="/static/ops/team.js" defer></script><script src="/static/ops/pwa.js" defer></script></head><body>
+</style><script src="/static/ops/graph.js" defer></script><script src="/static/ops/intelligence.js" defer></script><script src="/static/ops/chat.js" defer></script><script src="/static/ops/workforce.js" defer></script><script src="/static/ops/platform.js" defer></script><script src="/static/ops/observe.js" defer></script><script src="/static/ops/agents.js" defer></script><script src="/static/ops/team.js" defer></script><script src="/static/ops/pwa.js" defer></script></head><body>
 <div class=app id=app>
 <aside class=side>
   <div class=brand><a class=logo href="#command" aria-label="Althais"><i aria-hidden=true></i><span>ALTHAIS</span></a><button class=icon-btn id=collapse title="Collapse sidebar" aria-label="Collapse sidebar">
