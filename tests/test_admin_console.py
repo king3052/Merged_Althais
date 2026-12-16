@@ -36,3 +36,9 @@ def test_join_althais_page_is_the_public_signup_again():
     import main
     r = TestClient(main.app).get("/pilot", follow_redirects=False)
     assert r.status_code == 200 and "login" not in r.headers.get("location", "")
+
+
+def test_old_pilot_readiness_link_lands_on_settings():
+    c = _client(role="admin", org="Old Pilot Link Clinic")
+    r = c.get("/v4/settings/pilot", follow_redirects=False)
+    assert r.status_code == 302 and r.headers["location"] == "/v4/settings"

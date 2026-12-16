@@ -144,3 +144,8 @@ if ENABLED:
 
     for _path, _to in _MOVED.items():
         router.add_api_route(_path, _moved(_to), methods=["GET"], include_in_schema=False)
+
+    # Pilot readiness was removed; a menu cached from before still links to it, so send that to Settings, not to a 404
+    async def _pilot_gone():
+        return RedirectResponse("/v4/settings", status_code=302)
+    router.add_api_route("/v4/settings/pilot", _pilot_gone, methods=["GET"], include_in_schema=False)
