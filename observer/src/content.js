@@ -63,6 +63,13 @@
   document.addEventListener("submit", (e) => emit("form_submit", e.target), true);
 
   // Screen changes: page loads, history changes and heading changes in single-page apps.
+  // A single-page app changes screen from its own click handler (history.pushState, which fires no event, and a new
+  // heading), so look again just after each click, submit and Enter, not only on the once-a-second check: someone who
+  // opens a tab and moves on within a second still has that screen recorded. Only a changed screen is ever sent.
+  const soon = () => { for (const ms of [0, 120, 450]) setTimeout(screen, ms); };
+  document.addEventListener("click", soon, true);
+  document.addEventListener("submit", soon, true);
+  document.addEventListener("keydown", (e) => { if (e.key === "Enter") soon(); }, true);
   window.addEventListener("popstate", screen);
   window.addEventListener("hashchange", screen);
   setInterval(screen, 1000);

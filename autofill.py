@@ -793,21 +793,25 @@ table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}th,td{
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
 .pill{display:inline-block;background:var(--soft);border-radius:99px;padding:1px 8px;margin:1px 3px 1px 0;font-size:12px;color:var(--ink2)}.pill.todo{background:#fff4e0;color:#8a5300}.pill.done{background:var(--good-bg);color:var(--good)}
 .big{font-size:20px;font-weight:600;color:var(--ink)}
+.steps3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.steps3>div{display:grid;grid-template-columns:28px 1fr;column-gap:10px;align-items:start}
+.steps3 .n{grid-row:span 2;width:26px;height:26px;border-radius:50%;background:var(--soft);display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;color:var(--ink2)}
+.steps3 b{font-size:14px}.steps3 span:last-child{color:var(--ink2);font-size:13px}@media(max-width:760px){.steps3{grid-template-columns:1fr}}
 </style></head><body>
-<header><h1>Autofill</h1><p>Type a patient's details once; Althais fills them into your EHR, payer portals and spreadsheets. It fills and outlines the fields, and a person always presses the site's own Save or Submit.</p></header>
+<header><h1>Autofill</h1><p>Type a patient's details once; Althais fills them into your EHR, payer portals and spreadsheets.</p></header>
 <main>
-<section class=wide><h2>How it works</h2><div class=flow>
-<div><b>1. Records</b>Upload a spreadsheet of patients (any column names), or use the made-up demo set. Stored encrypted for your clinic.</div>
-<div><b>2. Web forms</b>In the Althais browser extension, open Autofill on any page, press <i>Set up this page</i> once (it suggests the matches; you fix any by clicking the field), then <i>Fill</i>. Or press <i>Capture from this page</i> on a patient's chart, then <i>Fill</i> in the portal. It never presses a button for you.</div>
-<div><b>3. Excel</b>Upload a template you already use (a log, a payer form, a referral sheet) and download it filled: one row per patient for a table, or the cells next to each label for a form.</div></div></section>
-<section class=wide id=mined><h2>What task mining saw being typed twice</h2><p class=lede>From the screens your staff agreed to record on <a href="/observe">Task mining</a>: fields typed into more than one system in the same task. No values are ever recorded, only which kind of field it was.</p><div id=minedBody class=fine>Loading…</div></section>
+<section class=wide id=mined><h2>What task mining saw being typed twice</h2><p class=lede>From the screens your staff agreed to record on <a href="/ops#taskmining" target=_top>Task mining</a>: fields typed into more than one system in the same task. No values are ever recorded, only which kind of field it was.</p><div id=minedBody class=fine>Loading…</div></section>
+<section class=wide><div class=steps3>
+<div><span class=n>1</span><b>Records</b><span>Upload a patient spreadsheet (any column names), or capture a patient from a chart.</span></div>
+<div><span class=n>2</span><b>Web forms</b><span>In the extension: <i>Set up this page</i> once, then <i>Fill</i>. Or <i>Capture</i> on a chart, <i>Fill</i> in the portal.</span></div>
+<div><span class=n>3</span><b>Excel</b><span>Upload a template you already use; download it filled.</span></div></div>
+<p class=fine style="margin:10px 0 0">It fills and outlines the fields. A person always presses the site's own Save or Submit.</p></section>
 <section><h2>Record sets</h2><p class=lede>The patients autofill can use.</p><table id=sets></table>
 <h2 style="margin-top:16px">Add a spreadsheet</h2><form id=upForm><div class=row><input type=file name=file accept=.csv,.xlsx required> <input type=text name=title placeholder="Name, e.g. December registrations"></div>
 <div id=cols class=fine></div>
 <p class=fine><label><input type=radio name=basis value=synthetic checked> Made-up</label> <label><input type=radio name=basis value=de_identified> De-identified</label>
 <label><input type=radio name=basis value=real> Real patients</label> <label><input type=checkbox name=baa_signed value=yes> Our BAA with Althais is signed</label></p>
 <input type=hidden name=columns><div class=err id=upErr></div><button class=primary type=submit>Save record set</button></form></section>
-<section><h2>Fill an Excel template</h2><p class=lede>The workbook comes back with the records written in. Formatting and formulas are kept. Nothing is stored.</p>
+<section><h2>Fill an Excel template</h2><p class=lede>The workbook comes back with the records written in. Formatting and formulas are kept. Nothing is stored. <a href="/static/demo/referral-log-template.xlsx" download>Example template</a></p>
 <form id=xlForm><div class=row><input type=file name=template accept=.xlsx,.xlsm required></div><div class=row><label class=fine>Records <select name=set id=xlSet></select></label>
 <input type=text name=indices placeholder="Which rows (e.g. 0,2) — blank for all" style="width:240px"></div><div id=plan class=fine></div><div class=err id=xlErr></div>
 <button class=primary type=submit>Fill and download</button></form></section>
@@ -840,7 +844,7 @@ $('#xlForm').onsubmit=async ev=>{ev.preventDefault();$('#xlErr').textContent='';
   if(!r.ok){let b={};try{b=await r.json()}catch(_){}$('#xlErr').textContent=b.error||'Error';return}
   const blob=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(r.headers.get('Content-Disposition')||'').split('filename=')[1]?.replace(/"/g,'')||'filled.xlsx';a.click()};
 async function mined(){const B=$('#minedBody');let m;try{m=await j('/api/autofill/suggestions')}catch(e){B.textContent=e.message;return}
-  B.textContent='';if(!m.fields.length){B.innerHTML=m.steps?'Nothing re-typed across systems yet in '+m.steps.toLocaleString()+' recorded steps.':'No task mining yet. Once staff record a few days on <a href="/observe">Task mining</a>, the fields they type twice show up here.';return}
+  B.textContent='';if(!m.fields.length){B.innerHTML=m.steps?'Nothing re-typed across systems yet in '+m.steps.toLocaleString()+' recorded steps.':'No task mining yet. Once staff record a few days on <a href="/ops#taskmining" target=_top>Task mining</a>, the fields they type twice show up here.';return}
   const per=m.fields.reduce((a,x)=>a+(x.fields.length?x.perWeek:0),0);
   B.insertAdjacentHTML('beforeend','<div class=row><span class=big>'+Math.round(per)+'</span> times a week a field autofill knows is typed again into a second system, across '+m.workflows+' recorded task'+(m.workflows==1?'':'s')+'.</div>');
   const T=el('table');T.insertAdjacentHTML('beforeend','<tr><th>Typed twice</th><th>A week</th><th>In</th><th>Autofill fields</th><th>Sites</th></tr>');

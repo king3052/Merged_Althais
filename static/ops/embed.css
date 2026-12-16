@@ -1,0 +1,30 @@
+/* The Ops console's look for the tool pages it shows in a frame (Trial matching, Autofill, Task mining, Pilot readiness,
+   Start here). The Ops page adds this file and the class "in-ops" (plus "dark") to the framed page; on their own
+   (/trials, /autofill, ...) the pages keep their own look. Colors are opsintel/page.py's. */
+html.in-ops{--bg:#fff;--panel:#fff;--card:#fbfaf7;--soft:#f0efec;--ink:#1b1b1a;--ink2:#4f4c47;--muted:#8a867f;--mut:#8a867f;
+  --line:#e6e3dc;--accent:#2d5bb4;--brand:#1b1b1a;--good:#2f7d4a;--good-bg:#e8f3eb;--warn:#9a5a12;--warn-bg:#fbefdc;
+  --bad:#b4322a;--bad-bg:#fbeceb;--hover:#ebe9e4}
+html.in-ops.dark{color-scheme:dark;--bg:#1a1a19;--panel:#1a1a19;--card:#1f1f1d;--soft:#252422;--ink:#ecebe8;--ink2:#bdbab3;
+  --muted:#8d8981;--mut:#8d8981;--line:#2e2d2a;--accent:#8fb2f5;--brand:#ecebe8;--good:#6fcf8e;--good-bg:#17271c;
+  --warn:#e8ad62;--warn-bg:#2b2112;--bad:#f08b82;--bad-bg:#2d1715;--hover:#262523;
+  --ehr:#8fb2f5;--payer_portal:#6fcf8e;--clearinghouse:#a99bff}
+html.in-ops body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+html.in-ops body>header{background:transparent;border-bottom:1px solid var(--line)}
+html.in-ops select,html.in-ops input[type=text],html.in-ops input[type=email],html.in-ops input[type=date],html.in-ops input[type=number],
+html.in-ops input:not([type]),html.in-ops textarea{background:var(--panel);color:var(--ink);border-color:var(--line)}
+html.in-ops button,html.in-ops .btn,html.in-ops a.btn{background:var(--panel);color:var(--ink);border-color:var(--line)}
+html.in-ops button:hover,html.in-ops .btn:hover{background:var(--hover)}
+html.in-ops button.primary,html.in-ops button.go,html.in-ops a.btn.p,html.in-ops .btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+html.in-ops section,html.in-ops .panel,html.in-ops .prog,html.in-ops .card,html.in-ops .step,html.in-ops .hero,html.in-ops .kpi,html.in-ops .stat{background:var(--card);border-color:var(--line)}
+html.in-ops dialog{background:var(--panel);color:var(--ink)}
+html.in-ops a{color:var(--accent)}
+html.in-ops .tile.nr{background:var(--soft);color:var(--accent)}
+html.in-ops.dark .tag.med{background:#221d3a;color:#a99bff}
+html.in-ops.dark tr.detail td{background:var(--soft)}
+html.in-ops.dark .flag{background:var(--warn-bg);border-color:#4a3516;color:var(--warn)}
+html.in-ops.dark .pill.todo{background:var(--warn-bg);color:var(--warn)}
+html.in-ops.dark .pill.done{background:var(--good-bg);color:var(--good)}
+html.in-ops.dark svg text{fill:var(--ink)}
+html.in-ops.dark .sn{background:#3a3936}
+/* inside the console, the console is the way around: hide the pages' own links back to it */
+html.in-ops body>header a[href="/ops"],html.in-ops body>header a[href="/agent-review"]{display:none}

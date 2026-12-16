@@ -10,6 +10,8 @@ connector changes, syncs, discovery runs and decisions are also in the hash-chai
 """
 from __future__ import annotations
 
+import os
+
 import asyncio
 import html
 import json
@@ -806,7 +808,8 @@ def page(request: Request, db=Depends(_db)):
     if bad is not None:
         return HTMLResponse(html.escape(json.loads(bad.body).get("error", "Not allowed.")), status_code=bad.status_code)
     from opsintel.page import PAGE
-    me = {"name": u.full_name or u.email.split("@")[0], "email": u.email, "role": u.role, "org": u.organization}
+    me = {"name": u.full_name or u.email.split("@")[0], "email": u.email, "role": u.role, "org": u.organization,
+          "test_site": bool(os.environ.get("TEST_SITE"))}      # test.althais.com: the sidebar adds Start here (try_page.py)
     me_json = json.dumps(me).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")   # safe inside <script>
     from opsintel import ops_console      # TEMPORARY: Ops Console — remove when Ops views are fully ported (docs/DEPLOY.md)
     return HTMLResponse(PAGE.replace("__ME__", me_json).replace("</body>", ops_console.script_tag(u) + "</body>"), headers={"Cache-Control": "no-store"})

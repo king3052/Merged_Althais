@@ -253,3 +253,31 @@ def test_extension_download_and_freight_app(org):
     q = fa.quote(req["customer"], req["origin"], req["destination"])
     s = biller.post("/synthetic/freight/api/shipments", json={**req, "rate": q["rate"], "request_id": req["id"]}).json()["shipment"]
     assert s["id"].startswith("SHP-") and s["contract_rate"] == q["rate"]
+
+
+def test_a_single_page_screen_opened_and_left_within_a_second_is_recorded():
+    """A single-page EHR changes screen from its own click handler (history.pushState, no event). The content script looks
+    again right after the click, so a tab opened and left in under a second still shows up as a navigation."""
+    from pathlib import Path
+    from playwright.sync_api import sync_playwright
+    root = Path(__file__).resolve().parent.parent / "extension-observe"
+    html = ("<!doctype html><title>Chart</title><h1>Claim</h1><a id=notes href='/patients/7/claims/9/notes'>Notes</a>"
+            "<script>document.getElementById('notes').onclick=function(ev){ev.preventDefault();history.pushState({},'',this.href);"
+            "document.querySelector('h1').textContent='Notes'};</script>")
+    stub = """window.__sent=[];window.chrome={runtime:{sendMessage:function(m){if(m.t==='hello')return Promise.resolve({observing:true,
+      policy:{sites:[{match:'ehr.example.test',app:'ehr'}],capture:{navigation:true,clicks:true,fields:true,forms:true,clipboard:true},healthcare_mode:true}});
+      window.__sent.push(m);return Promise.resolve({})},onMessage:{addListener:function(){}}}};"""
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        pg = b.new_page()
+        pg.route("https://ehr.example.test/**", lambda r: r.fulfill(status=200, content_type="text/html", body=html))
+        pg.goto("https://ehr.example.test/patients/7/claims/9")
+        pg.evaluate(stub)
+        pg.add_script_tag(content=(root / "redact.js").read_text())
+        pg.add_script_tag(content=(root / "content.js").read_text())
+        pg.wait_for_timeout(150)
+        pg.click("#notes")
+        pg.wait_for_timeout(300)                         # well under the once-a-second check
+        navs = [m["ev"]["url"] for m in pg.evaluate("window.__sent") if m.get("t") == "ev" and m["ev"]["action"] == "navigate"]
+        b.close()
+    assert len(navs) == 2 and navs[1].endswith("/notes") and navs[0] != navs[1]

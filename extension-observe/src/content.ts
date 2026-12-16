@@ -147,5 +147,13 @@
   chrome.runtime.sendMessage({ t: "hello" }).then(apply).catch(() => {});
   chrome.runtime.onMessage.addListener((msg) => { if (msg && msg.t === "state") apply(msg.state); });
   setInterval(() => { if (on) nav(); }, 1000);
+  // A single-page app changes its address from its own click handler (history.pushState fires no event), so look again
+  // just after each click, submit and Enter too: a screen opened and left within a second is still recorded.
+  const soon = () => { for (const ms of [0, 120, 450]) setTimeout(() => { if (on) nav(); }, ms); };
+  document.addEventListener("click", soon, true);
+  document.addEventListener("submit", soon, true);
+  document.addEventListener("keydown", (e) => { if (e.key === "Enter") soon(); }, true);
+  window.addEventListener("popstate", () => { if (on) nav(); });
+  window.addEventListener("hashchange", () => { if (on) nav(); });
   window.addEventListener("pagehide", () => leaveField());
 })();

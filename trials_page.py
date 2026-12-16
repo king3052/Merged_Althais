@@ -116,12 +116,12 @@ def _scoped(db, org):
 # ── data access ──
 
 def programs(db, org: Optional[str]) -> List[dict]:
-    out = [dict(p, own=False) for p in T.EXAMPLES]
+    own = []
     if org:
         _scoped(db, org)
-        for r in db.scalars(select(TrialStore).where(TrialStore.org_key == org, TrialStore.kind == "program").order_by(TrialStore.id)):
-            out.append(dict(_open(r), own=True))
-    return out
+        for r in db.scalars(select(TrialStore).where(TrialStore.org_key == org, TrialStore.kind == "program").order_by(TrialStore.id.desc())):
+            own.append(dict(_open(r), own=True))
+    return own + [dict(p, own=False) for p in T.EXAMPLES]      # the clinic's own protocols first, newest on top
 
 
 def program(db, org: Optional[str], pid: str) -> dict:
@@ -494,7 +494,7 @@ textarea{width:100%;min-height:160px;font:12px ui-monospace,monospace;border:1px
 .err{color:var(--bad);font-size:12.5px;min-height:18px}
 </style></head><body>
 <header><div><h1>Trial and medicine eligibility</h1><div class=sub>A screening list for clinicians: every match still needs a person to confirm it.</div></div>
-<div class=tools><label class=fine>Patients <select id=panelSel><option value=sample>Made-up panel (300)</option><option value=clinic>Your uploaded panel</option></select></label>
+<div class=tools><label class=fine>Patients <select id=panelSel><option value=sample>Made-up panel (300)</option><option value=clinic selected>Your uploaded panel</option></select></label>
 <button class=primary onclick="openDlg('prot')">Upload a protocol</button><button onclick="openDlg('imp')">Add from ClinicalTrials.gov</button><button onclick="openDlg('up')">Upload patients</button></div></header>
 <main><div><div class=fine id=panelInfo style="margin-bottom:8px"></div><div class=list id=list></div></div>
 <div class=panel id=detail><p class=fine>Pick a program on the left.</p></div></main>

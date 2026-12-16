@@ -32,8 +32,6 @@ PAGES = {
     "/v4/revenue/lost-money": ("lostmoney", "Lost Money"),      # lost_money.py, shown in the app frame (static/v4/app14.js)
     "/v4/revenue/recovery": ("recovery", "Recovery"),           # recovery.py, likewise
     "/v4/revenue/assessment": ("assessment", "Revenue Assessment"),  # assessment.py, likewise
-    "/v4/emr/trials": ("trials", "Trial eligibility"),          # trials_page.py, likewise
-    "/v4/emr/autofill": ("autofill", "Autofill"),               # autofill.py, likewise
     "/v4/settings/pilot": ("pilot", "Pilot readiness"),         # pilot.py, likewise
     "/v4/revenue/clinic-setup": ("clinicsetup", "Clinic Setup"),  # clinic_setup.py, likewise
     "/v4/revenue/precheck": ("precheck", "Check before sending"),  # precheck.py, likewise
@@ -136,3 +134,14 @@ if ENABLED:
 
     for _path, (_key, _title) in PAGES.items():
         router.add_api_route(_path, _page(_key, _title), methods=["GET"], include_in_schema=False)
+
+    # The clinic tools moved to the Ops console (opsintel/page.py, "Clinic tools"); their old app addresses still work.
+    _MOVED = {"/v4/emr/trials": "trials", "/v4/emr/autofill": "autofill", "/v4/emr/task-mining": "taskmining", "/v4/start": "start"}
+
+    def _moved(to: str):
+        async def go():
+            return RedirectResponse("/ops#" + to, status_code=302)
+        return go
+
+    for _path, _to in _MOVED.items():
+        router.add_api_route(_path, _moved(_to), methods=["GET"], include_in_schema=False)
