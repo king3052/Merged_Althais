@@ -207,7 +207,7 @@ def _workflow(pg, port, p):
     pg.wait_for_url(re.compile(r"/claims/"))
     pg.click("#copy")
     pg.click("#tab-notes")                                                       # a single-page screen change
-    pg.wait_for_timeout(1300)
+    pg.wait_for_timeout(700)    # under the once-a-second check on purpose: the click itself must be enough to record it
     pg.goto(f"http://payer.test:{port}/claim-status")
     pg.fill("#member", mem)
     pg.fill("#dos", "2026-11-20")
