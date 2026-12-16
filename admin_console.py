@@ -1,64 +1,10 @@
 """The Althais admin console (/admin): the founders' view across every clinic, in the Ops console's look.
 
 Same admin sign-in and the same admin APIs as before (auth.py, security.py, clinic_data.py, demo_data.py, ops_alerts.py,
-agent_review.py, billing_activation.py); the previous page stays at /admin/classic. New here:
-  * Pilot: the pilot clinics side by side, each with its readiness checklist (pilot.py) and what it has used of the MVP
-    (task mining, trial matching, autofill, capture: try_page.status). Which clinics are in the pilot is an admin
-    setting (auth.ADMIN_DEFAULTS["pilot_orgs"]).
-  * System: email, encryption, AI and agent status, alerts, clearinghouse and demo data on one page.
+agent_review.py, billing_activation.py); the previous page stays at /admin/classic. New here: System, which puts email,
+encryption, AI and agent status, alerts, the clearinghouse and demo data on one page.
 """
 from __future__ import annotations
-
-from fastapi import APIRouter, Depends, Request
-from fastapi.responses import JSONResponse
-from sqlalchemy import select
-
-router = APIRouter()
-
-
-def _db():
-    from auth import get_db
-    yield from get_db()
-
-
-def _member(db, org_key: str):
-    """One person in the clinic to read it as: an admin if there is one (pilot.readiness reads the clinic through a user)."""
-    from auth import User, _doc_org_key
-    people = [u for u in db.scalars(select(User).order_by(User.created_at)).all() if _doc_org_key(u) == org_key]
-    people.sort(key=lambda u: (u.role != "admin", not bool(getattr(u, "active", 1))))
-    return people[0] if people else None, len(people)
-
-
-def clinic_pilot(db, org_key: str) -> dict:
-    import pilot
-    import try_page
-    u, n = _member(db, org_key)
-    if not u:
-        return {"org_key": org_key, "error": "No accounts in this clinic yet."}
-    out = {"org_key": org_key, "name": (u.organization or org_key), "people": n}
-    try:
-        r = pilot.readiness(db, u)
-        out["readiness"] = {"done": r["done"], "required": r["required"], "ready": r["ready"], "next": r["next"],
-                            "open": [s for s in r["steps"] if s["required"] and not s["done"]],
-                            "sections": sorted({s["section"] for s in r["steps"]})}
-    except Exception as e:                                     # one clinic's problem never hides the others
-        db.rollback()
-        out["readiness"] = {"error": f"Couldn't read its checklist ({type(e).__name__})."}
-    try:
-        out["usage"] = try_page.status(db, u)
-    except Exception as e:
-        db.rollback()
-        out["usage"] = {"error": f"Couldn't read its usage ({type(e).__name__})."}
-    return out
-
-
-@router.get("/api/admin/pilot")
-def api_pilot(request: Request, db=Depends(_db)):
-    from auth import admin_settings, require_admin
-    require_admin(request)
-    keys = admin_settings(db)["pilot_orgs"]
-    return JSONResponse({"pilot_orgs": keys, "clinics": [clinic_pilot(db, k) for k in keys]}, headers={"Cache-Control": "no-store"})
-
 
 PAGE = r"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <meta name=robots content="noindex,nofollow"><title>Admin · Althais</title>
@@ -162,11 +108,11 @@ const send=(u,m,b)=>j(u,{method:m,body:b===undefined?undefined:JSON.stringify(b)
 function toast(t,bad){const d=document.createElement('div');d.className='toast'+(bad?' bad':'');d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),3200)}
 const I={overview:'<rect x=3.5 y=3.5 width=7 height=7 rx=1.5 /><rect x=13.5 y=3.5 width=7 height=4.5 rx=1.5 /><rect x=13.5 y=11 width=7 height=9.5 rx=1.5 /><rect x=3.5 y=13.5 width=7 height=7 rx=1.5 />',
  clinics:'<path d="M4 20V9l8-5 8 5v11"/><path d="M9.5 20v-5h5v5M12 8.5v3M10.5 10h3"/>',accounts:'<circle cx=9 cy=8 r=3 /><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx=17 cy=9 r=2.3 /><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/>',
- pilot:'<path d="M5.5 21V4M5.5 4.5h11l-2 4 2 4h-11"/>',plans:'<rect x=4 y=4.5 width=16 height=15 rx=2 /><path d="M8 9h8M8 12.5h8M8 16h5"/>',
+ plans:'<rect x=4 y=4.5 width=16 height=15 rx=2 /><path d="M8 9h8M8 12.5h8M8 16h5"/>',
  settings:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx=16 cy=7 r=2 /><circle cx=10 cy=17 r=2 />',system:'<rect x=3.5 y=4.5 width=17 height=11.5 rx=2 /><path d="M8.5 20h7M12 16v4"/>',
  audit:'<path d="M12 3.5 19.5 6v5.5c0 4.5-3.2 8-7.5 9-4.3-1-7.5-4.5-7.5-9V6z"/><path d="M9 12h6M9 15h4"/>'};
 const ico=(k,s=17)=>`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round>${I[k]}</svg>`;
-const NAV=[['Workspace',[['overview','Overview'],['clinics','Clinics'],['accounts','Accounts'],['pilot','Pilot']]],['Configuration',[['plans','Plans & tools'],['settings','Settings'],['system','System'],['audit','Audit log']]]];
+const NAV=[['Workspace',[['overview','Overview'],['clinics','Clinics'],['accounts','Accounts']]],['Configuration',[['plans','Plans & tools'],['settings','Settings'],['system','System'],['audit','Audit log']]]];
 const PLAN_KEYS=['suite','scribe','coding','insurance','staff'];
 const PLANS={suite:['Full Suite','All of Althais for the whole practice. Comes with Althea unless switched off.',['Overview, tasks, AI inbox and analytics','EMR: patients, charts, schedule and Scribe','Revenue: claims, denials, appeals, payments, coding review','Staff workspace']],
  scribe:['Scribe','Record a visit and get a signed SOAP note.',['Write a note from a recording or transcript','Drafts, signing, copy and download']],
@@ -181,7 +127,7 @@ const shownOrgs=()=>D.set.hide_test_accounts?D.orgs.filter(o=>!o.test_clinic):D.
 const inactive=u=>!u.last_login||(Date.now()-new Date(u.last_login))/864e5>Number(D.set.inactive_after_days||30);
 const planPills=o=>(o.products.length?o.products.map(k=>`<span class=pill>${e((PLANS[k]||[k])[0])}</span>`).join(' '):'<span class="pill red">No access</span>')+(o.althea?' <span class="pill purple">Althea</span>':'');
 async function load(){const [u,o,s]=await Promise.all([j('/api/admin/users'),j('/api/admin/orgs'),j('/api/admin/settings')]);D.users=u;D.orgs=o;D.set=s}
-function nav(active){$('nav').innerHTML=NAV.map(([g,items])=>`<div class=sec>${g}</div>`+items.map(([k,l])=>{const n=k==='clinics'?shownOrgs().length:k==='accounts'?shownUsers().length:k==='pilot'?(D.set.pilot_orgs||[]).length:'';
+function nav(active){$('nav').innerHTML=NAV.map(([g,items])=>`<div class=sec>${g}</div>`+items.map(([k,l])=>{const n=k==='clinics'?shownOrgs().length:k==='accounts'?shownUsers().length:'';
  return `<a href="#${k}" class="${k===active?'on':''}">${ico(k)}<span>${l}</span>${n!==''?`<span class=n>${n}</span>`:''}</a>`}).join('')).join('')}
 function theme(){try{return localStorage.getItem('althais-ops-theme')||'system'}catch(x){return'system'}}
 function setTheme(t){try{localStorage.setItem('althais-ops-theme',t)}catch(x){}if(t==='system')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t);drawTheme()}
@@ -198,7 +144,6 @@ function vOverview(){const us=shownUsers(),os=shownOrgs(),logins=us.reduce((a,u)
  const byE=Object.fromEntries(us.map(u=>[u.email,u]));
  const act=os.map(o=>({o,logins:o.users.reduce((a,x)=>a+((byE[x]||{}).login_count||0),0),last:o.users.map(x=>(byE[x]||{}).last_login).filter(Boolean).sort().pop()})).sort((a,b)=>b.logins-a.logins).slice(0,6);
  const attn=[];if(!D.set.signups_open)attn.push(['New sign-ups are paused','settings','orange']);const ina=us.filter(u=>u.active&&inactive(u)).length;if(ina)attn.push([`${ina} account${ina>1?'s':''} not seen in ${D.set.inactive_after_days} days`,'accounts?f=inactive','gray']);
- if(!(D.set.pilot_orgs||[]).length)attn.push(['No pilot clinics chosen yet','pilot','orange']);
  return head('Overview','Accounts, clinics and usage across Althais.')+
  `<div class=stats><div class=stat><div class=k>Accounts</div><div class=v>${us.length}</div><div class=s>${newM} new in 30 days</div></div>
  <div class=stat><div class=k>Clinics</div><div class=v>${os.length}</div><div class=s>${os.filter(o=>o.test_clinic).length} test clinic${os.filter(o=>o.test_clinic).length==1?'':'s'}</div></div>
@@ -211,25 +156,22 @@ function vOverview(){const us=shownUsers(),os=shownOrgs(),logins=us.reduce((a,u)
 
 // ── Clinics ──
 let CQ='';
-function vClinics(arg){const q=CQ.toLowerCase(),pil=new Set(D.set.pilot_orgs||[]);
+function vClinics(arg){const q=CQ.toLowerCase();
  const rows=shownOrgs().filter(o=>!q||o.name.toLowerCase().includes(q)||o.users.some(x=>x.includes(q)));
  setTimeout(()=>{const s=$('cq');if(s){s.oninput=()=>{CQ=s.value;$('ctab').innerHTML=clinicRows()};}if(arg)openClinic(decodeURIComponent(arg))},0);
  return head('Clinics','Every clinic: its plan, people, contract value and access. Click one to change it.',`<input id=cq type=search placeholder="Search clinics or people" value="${e(CQ)}" style="width:240px"><a class="btn ghost" href="/api/admin/export/orgs.csv">Export CSV</a><button class=btn onclick="newClinic()">Add clinic</button>`)+
  `<div class=panel><table><thead><tr><th>Clinic</th><th>Plan</th><th>Type</th><th class=num>People</th><th class=num>Monthly</th><th>Started</th></tr></thead><tbody id=ctab>${clinicRows()}</tbody></table></div>`}
-function clinicRows(){const q=CQ.toLowerCase(),pil=new Set(D.set.pilot_orgs||[]);const rows=shownOrgs().filter(o=>!q||o.name.toLowerCase().includes(q)||o.users.some(x=>x.includes(q)));
- return rows.map(o=>`<tr class=row onclick="location.hash='clinics/${encodeURIComponent(o.org_key)}'"><td><div class=t>${e(o.name)}</div><div class=sb>${pil.has(o.org_key)?'<span class="pill blue">Pilot</span> ':''}${o.test_clinic?'<span class="pill orange">Test clinic</span> ':''}${o.manager?'':'<span class=pill>No Manager</span>'}</div></td><td>${planPills(o)}</td><td>${o.practice==='dental'?'Dental':'Medical'}</td><td class=num>${o.users.length}</td><td class=num>${o.mrr?money(o.mrr):'<span class=muted>—</span>'}</td><td class="small muted">${day(o.startDate)}</td></tr>`).join('')||'<tr><td colspan=6 class=empty>No clinics match.</td></tr>'}
+function clinicRows(){const q=CQ.toLowerCase();const rows=shownOrgs().filter(o=>!q||o.name.toLowerCase().includes(q)||o.users.some(x=>x.includes(q)));
+ return rows.map(o=>`<tr class=row onclick="location.hash='clinics/${encodeURIComponent(o.org_key)}'"><td><div class=t>${e(o.name)}</div><div class=sb>${o.test_clinic?'<span class="pill orange">Test clinic</span> ':''}${o.manager?'':'<span class=pill>No Manager</span>'}</div></td><td>${planPills(o)}</td><td>${o.practice==='dental'?'Dental':'Medical'}</td><td class=num>${o.users.length}</td><td class=num>${o.mrr?money(o.mrr):'<span class=muted>—</span>'}</td><td class="small muted">${day(o.startDate)}</td></tr>`).join('')||'<tr><td colspan=6 class=empty>No clinics match.</td></tr>'}
 function drawer(html){$('drawerIn').innerHTML=html;$('drawer').hidden=false}
 function closeDrawer(){$('drawer').hidden=true;const [k]=location.hash.slice(1).split('/');if(location.hash.includes('/'))history.replaceState(null,'','#'+k)}
 $('drawer').onclick=ev=>{if(ev.target===$('drawer'))closeDrawer()};document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!$('drawer').hidden)closeDrawer()});
 async function openClinic(key){const o=D.orgs.find(x=>x.org_key===key);if(!o){toast('No such clinic.',1);return}
- const pil=(D.set.pilot_orgs||[]).includes(key);
  drawer(`<button class="btn ghost sm x" onclick="closeDrawer()">Close</button><h3>${e(o.name)}</h3><div class="small muted">${o.users.length} ${o.users.length==1?'person':'people'}${o.startDate?' · started '+day(o.startDate):''}</div>
  <div class=box><h4>Plan and access</h4><div class=checks id=cprod>${PLAN_KEYS.map(k=>`<label><input type=checkbox value=${k} ${o.products.includes(k)?'checked':''}>${PLANS[k][0]}</label>`).join('')}</div>
   <div class=checks style="margin-top:8px"><label><input type=checkbox id=calth ${o.althea?'checked':''}>Althea</label><label><input type=checkbox id=cman ${o.manager?'checked':''}>Manager</label></div>
   <div class=tools style="margin-top:10px"><select id=cprac><option value=medical ${o.practice!=='dental'?'selected':''}>Medical</option><option value=dental ${o.practice==='dental'?'selected':''}>Dental</option></select><button class="btn sm" onclick="saveAccess('${e(key)}')">Save access</button></div></div>
- <div class=box><h4>Pilot and test mode</h4>
-  <div class=setrow style="padding:6px 0;border:0"><div><div class=t>In the pilot</div><div class=sb>Followed on the Pilot page, side by side with the other pilot clinic.</div></div><button class="sw ${pil?'on':''}" onclick="togglePilot('${e(key)}',this)"></button></div>
-  <div class=setrow style="padding:6px 0;border:0"><div><div class=t>Test clinic</div><div class=sb>Hidden from counts when test accounts are hidden.</div></div><button class="sw ${o.test_clinic?'on':''}" onclick="toggleTest('${e(key)}',this)"></button></div></div>
+ <div class=box><h4>Test clinic</h4><div class=setrow style="padding:0;border:0"><div><div class=sb>Hidden from counts when test accounts are hidden.</div></div><button class="sw ${o.test_clinic?'on':''}" onclick="toggleTest('${e(key)}',this)"></button></div></div>
  <div class=box><h4>Contract</h4><div class=tools><label class="small muted">Monthly $</label><input id=cmrr type=number min=0 step=1 value="${o.mrr||''}" style="width:120px"><label class="small muted">Start</label><input id=cstart type=date value="${(o.startDate||'').slice(0,10)}"><button class="btn sm" onclick="saveContract('${e(key)}')">Save</button></div></div>
  <div class=box><h4>People</h4><div id=cmem class="small muted">Loading…</div>
   <div id=crows style="display:flex;flex-direction:column;gap:6px;margin-top:10px"></div><div class=tools style="margin-top:8px"><button class="btn ghost sm" onclick="addRow()">+ Person</button><button class="btn sm" onclick="addPeople('${e(key)}')">Add and email them</button></div><div id=cres class=small></div></div>
@@ -248,8 +190,6 @@ async function openClinicMembers(key){try{const m=await j('/api/admin/org-member
 async function saveAccess(key){const products=[...document.querySelectorAll('#cprod input:checked')].map(x=>x.value);
  try{await send('/api/admin/orgs/products','POST',{org_key:key,products,althea:$('calth').checked,manager:$('cman').checked});await send('/api/admin/orgs/practice','POST',{org_key:key,practice:$('cprac').value});await load();toast('Saved.');$('ctab')&&($('ctab').innerHTML=clinicRows())}catch(x){toast(x.message,1)}}
 async function saveContract(key){try{await send('/api/admin/orgs/mrr','PUT',{org_key:key,mrr:Number($('cmrr').value||0)});if($('cstart').value)await send('/api/admin/clinics/'+encodeURIComponent(key)+'/start-date','PUT',{date:$('cstart').value});await load();toast('Saved.')}catch(x){toast(x.message,1)}}
-async function togglePilot(key,b){const cur=new Set(D.set.pilot_orgs||[]);cur.has(key)?cur.delete(key):cur.add(key);
- try{D.set=await send('/api/admin/settings','PUT',{pilot_orgs:[...cur]});b.classList.toggle('on',cur.has(key));nav(curKey());toast(cur.has(key)?'Added to the pilot.':'Taken out of the pilot.')}catch(x){toast(x.message,1)}}
 async function toggleTest(key,b){const on=!b.classList.contains('on');try{await send('/api/admin/orgs/test-clinic','POST',{org_key:key,on});b.classList.toggle('on',on);await load()}catch(x){toast(x.message,1)}}
 async function rename(key){const name=$('cname').value.trim();if(!name||name===key)return;try{await send('/api/admin/clinics/'+encodeURIComponent(key)+'/name','PUT',{name});await load();toast('Renamed.');location.hash='clinics'}catch(x){toast(x.message,1)}}
 async function delClinic(key){const o=D.orgs.find(x=>x.org_key===key)||{users:[]};
@@ -296,20 +236,6 @@ async function mfa(id,reset){try{await send(`/api/admin/users/${id}/${reset?'res
 async function setEmail(id){try{await send('/api/admin/users/'+id+'/email','PUT',{email:$('uemail').value.trim()});await load();toast('Email changed.')}catch(x){toast(x.message,1)}}
 async function delUser(id){const u=D.users.find(x=>x.id===id);if(!confirm(`Delete ${u.email}? This can't be undone.`))return;try{await send('/api/admin/users/'+id,'DELETE');closeDrawer();await load();route();toast('Deleted.')}catch(x){toast(x.message,1)}}
 
-// ── Pilot ──
-async function vPilot(){const p=await j('/api/admin/pilot');const pil=new Set(p.pilot_orgs);
- const pick=`<div class=panel><div class=panel-h><h2>Clinics in the pilot</h2><span class="small muted">Switch a clinic in or out</span></div>${shownOrgs().map(o=>`<div class=item><span class=av>${e(ini(o.name))}</span><div class=tx><div class=t>${e(o.name)}</div><div class=sb>${o.users.length} ${o.users.length==1?'person':'people'}${o.test_clinic?' · test clinic':''}</div></div><button class="sw ${pil.has(o.org_key)?'on':''}" onclick="togglePilot('${e(o.org_key)}',this).then(route)"></button></div>`).join('')||'<div class=empty>No clinics yet.</div>'}</div>`;
- if(!p.clinics.length)return head('Pilot','The pilot clinics side by side: what each still needs, and what it has used of the MVP.')+`<div class=panel><div class=empty>No pilot clinics chosen yet. Switch them on below, or from a clinic's page.</div></div>`+pick;
- const card=c=>{if(c.error)return `<div class=pc><h2>${e(c.org_key)}</h2><div class=err>${e(c.error)}</div></div>`;const r=c.readiness||{},u=c.usage||{};
-  const pct=r.required?Math.round(r.done/r.required*100):0;
-  return `<div class=pc><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><h2>${e(c.name)}</h2><div class="small muted">${c.people} ${c.people==1?'person':'people'}${u.allowed?' · <span class="pill orange">Test mode</span>':' · <span class="pill green">Live</span>'}</div></div><a class="btn ghost sm" href="#clinics/${encodeURIComponent(c.org_key)}">Clinic →</a></div>
-  ${r.error?`<div class=err>${e(r.error)}</div>`:`<div><div style="display:flex;align-items:baseline;gap:8px"><span class=big>${r.done}/${r.required}</span><span class=muted>required steps done</span>${r.ready?'<span class="pill green">Ready</span>':''}</div><div class="bar g" style="margin-top:8px"><i style="width:${pct}%"></i></div></div>
-  ${r.next?`<div class=small><span class=muted>Next:</span> <b style="font-weight:500">${e(r.next.title)}</b> <span class="pill ${r.next.owner==='althais'?'blue':'gray'}">${r.next.owner==='althais'?'Althais':'Clinic'}</span><div class=muted style="margin-top:2px">${e(r.next.how)}</div></div>`:''}
-  ${(r.open||[]).length>1?`<details><summary class="small muted" style="cursor:pointer">All ${r.open.length} open steps</summary><ul>${r.open.map(s=>`<li>${e(s.title)} <span class=muted>(${s.owner==='althais'?'Althais':'clinic'})</span></li>`).join('')}</ul></details>`:''}`}
-  ${u.error?`<div class=err>${e(u.error)}</div>`:`<div class=use><div><b>${(u.mining&&u.mining.steps||0).toLocaleString()}</b>task-mining steps</div><div><b>${u.trials?u.trials.patients:0}</b>patients for trial matching</div><div><b>${u.trials?u.trials.protocols.length:0}</b>sponsor protocols</div><div><b>${u.capture?u.capture.records:0}</b>patients captured in the browser</div></div>`}</div>`};
- return head('Pilot','The pilot clinics side by side: what each still needs, and what it has used of the MVP. Live from each clinic’s own checklist.',`<button class="btn ghost" onclick="route()">Refresh</button>`)+
- `<div class=grid2 style="margin-bottom:16px">${p.clinics.map(card).join('')}</div>`+pick}
-
 // ── Plans ──
 function vPlans(){const os=shownOrgs();return head('Plans & tools','What each plan opens for a clinic. Change a clinic’s plan from its page.')+
  `<div class=grid2>${PLAN_KEYS.map(k=>{const n=os.filter(o=>o.products.includes(k)).length;return `<div class=plan><div style="display:flex;justify-content:space-between"><h2>${PLANS[k][0]}</h2><span class=pill>${n} clinic${n==1?'':'s'}</span></div><div class="small muted" style="margin-top:4px">${e(PLANS[k][1])}</div><ul>${PLANS[k][2].map(x=>`<li>${e(x)}</li>`).join('')}</ul></div>`}).join('')}
@@ -326,7 +252,7 @@ function vSettings(){const s=D.set;const sel=(k,opts)=>`<select onchange="saveSe
  <div class=panel><div class=panel-h><h2>Security</h2></div>${row('Admin sign-in lasts','After this, sign in again (with two-step login).',sel('session_hours',[[1,'1 hour'],[4,'4 hours'],[8,'8 hours'],[12,'12 hours'],[24,'24 hours']]))}</div>
  <div class=panel><div class=panel-h><h2>This console</h2></div>${row('Hide test accounts','Leave out .test / .example addresses and test clinics from counts and lists.',sw('hide_test_accounts'))}
  ${row('“Not seen lately” after','When an account counts as quiet.',sel('inactive_after_days',[[14,'14 days'],[30,'30 days'],[60,'60 days'],[90,'90 days']]))}
- ${row('Opens on','The page this console starts on.',sel('start_page',[['overview','Overview'],['orgs','Clinics'],['accounts','Accounts'],['pilot','Pilot'],['plans','Plans & tools']]))}</div>`}
+ ${row('Opens on','The page this console starts on.',sel('start_page',[['overview','Overview'],['orgs','Clinics'],['accounts','Accounts'],['plans','Plans & tools']]))}</div>`}
 async function saveSet(k,v){try{D.set=await send('/api/admin/settings','PUT',{[k]:v});toast('Saved.');route()}catch(x){toast(x.message,1)}}
 
 // ── System ──
@@ -354,7 +280,7 @@ async function vAudit(){const rows=await j('/api/admin/audit-log');
  return head('Audit log','Every admin action: sign-ins, access changes, views-as, deletions. Kept for compliance.')+
  `<div class=panel><table><thead><tr><th>When</th><th>Who</th><th>What</th><th>On</th><th>Detail</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="small muted" style="white-space:nowrap">${new Date(r.created_at).toLocaleString()}</td><td>${e(r.actor_email)}</td><td><span class=pill>${e(String(r.action).replace(/_/g,' '))}</span></td><td>${e(r.target||'')}</td><td class="small muted">${e(r.detail||'')}</td></tr>`).join('')||'<tr><td colspan=5 class=empty>Nothing yet.</td></tr>'}</tbody></table></div>`}
 
-const VIEWS={overview:vOverview,clinics:vClinics,orgs:vClinics,accounts:vAccounts,pilot:vPilot,plans:vPlans,settings:vSettings,system:vSystem,audit:vAudit};
+const VIEWS={overview:vOverview,clinics:vClinics,orgs:vClinics,accounts:vAccounts,plans:vPlans,settings:vSettings,system:vSystem,audit:vAudit};
 const curKey=()=>{const k=location.hash.slice(1).split(/[/?]/)[0];return k==='orgs'?'clinics':k};
 let N=0;
 async function route(){const raw=location.hash.slice(1);const [k,arg]=[raw.split(/[/?]/)[0],raw.split('?')[0].split('/')[1]];const key=VIEWS[k]?k:(D.set.start_page==='orgs'?'clinics':D.set.start_page)||'overview';

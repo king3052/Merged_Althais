@@ -1905,7 +1905,6 @@ ADMIN_DEFAULTS = {
     "clinic_palette": ["#0d5bd7", "#87cefa", "#f7b6cb", "#93dfc0", "#8b5e3c", "#c9b3f5", "#16161a", "#ffffff", "#a8bfa0", "#d4a5ae",
                        "#f5c6a5", "#f2dea0", "#a9b7ec", "#9cc5c9", "#1f3a5f", "#2f5d50", "#d18f76", "#b58db6", "#64748b", "#c8bfb3"],
     "clinic_custom_color": True,   # clinics may also type any hex code
-    "pilot_orgs": [],              # the clinics in the pilot: the admin console's Pilot page follows these (admin_console.py)
 }
 BRAND_DEFAULT = "#0d5bd7"
 
@@ -1937,10 +1936,7 @@ async def put_admin_settings(request: Request, db: Session = Depends(get_db), _:
     if body.get("new_clinic_plan") in PRODUCTS + ("none",): cur["new_clinic_plan"] = body["new_clinic_plan"]
     if body.get("session_hours") in (1, 4, 8, 12, 24): cur["session_hours"] = body["session_hours"]
     if body.get("inactive_after_days") in (14, 30, 60, 90): cur["inactive_after_days"] = body["inactive_after_days"]
-    if body.get("start_page") in ("overview", "orgs", "accounts", "plans", "pilot"): cur["start_page"] = body["start_page"]
-    po = body.get("pilot_orgs")
-    if isinstance(po, list) and len(po) <= 20 and all(isinstance(x, str) and 0 < len(x) <= 255 for x in po):
-        cur["pilot_orgs"] = list(dict.fromkeys(po))
+    if body.get("start_page") in ("overview", "orgs", "accounts", "plans"): cur["start_page"] = body["start_page"]
     if "compact" in body: cur["compact"] = bool(body["compact"])
     if "clinic_custom_color" in body: cur["clinic_custom_color"] = bool(body["clinic_custom_color"])
     pal = body.get("clinic_palette")
@@ -1958,8 +1954,6 @@ async def put_admin_settings(request: Request, db: Session = Depends(get_db), _:
     if "signups_open" in body:
         log_admin_action(db, "admin_setting_changed", target="signups_open",
                           detail=f"New sign-ups {'opened' if cur['signups_open'] else 'closed'}")
-    if "pilot_orgs" in body:
-        log_admin_action(db, "admin_setting_changed", target="pilot_orgs", detail="Pilot clinics: " + (", ".join(cur["pilot_orgs"]) or "none"))
     if "new_clinic_plan" in body:
         log_admin_action(db, "admin_setting_changed", target="new_clinic_plan",
                           detail=f"Default plan for new clinics set to {cur['new_clinic_plan']}")

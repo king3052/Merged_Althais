@@ -70,12 +70,6 @@ on its own.
   Discovery Agent). For a pilot, pick one with Kevin. Mine has the process-map page and the Chromium leak suite; his
   feeds the Discovery Agent.
 
-## 4. Pilot kit: `/pilot` (Settings › Pilot readiness) and `docs/PILOT.md`
-
-- A live checklist per clinic: 17 required steps across paperwork, billing, the assessment, the extension, autofill
-  and task mining, plus Althais's side. Each says who does it and links to where.
-- `docs/PILOT.md`: choosing the two clinics, week 0 paperwork, weeks 1-6, the measures that say it worked.
-
 ## What only people can do (the pilot is blocked on these, not on code)
 
 1. Two clinics to agree, and a **BAA signed** with each (Kevin + clinic owner).
