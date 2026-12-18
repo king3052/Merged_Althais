@@ -386,6 +386,11 @@ def _limited(device_id: int, per_min: int = 60) -> bool:
     return len(hits) > per_min
 
 
+# Called with (db, org, staff_id, events) after a batch is stored, in the same clinic-scoped session. A listener's failure
+# never affects ingestion (the clinic program registers one: clinic_program/observation.py).
+INGEST_HOOKS: list = []
+
+
 def ingest(org: str, device_id: int, staff_id: int, events) -> dict:
     with al.tenant(org) as db:
         doc = settings(db, org)
@@ -409,6 +414,13 @@ def ingest(org: str, device_id: int, staff_id: int, events) -> dict:
         if d is not None:
             d.last_seen = _now()
         db.commit()
+        for fn in list(INGEST_HOOKS):
+            try:
+                fn(db, org, staff_id, events)
+                db.commit()
+            except Exception as ex:                    # noqa: BLE001
+                db.rollback()
+                print(f"[observe] ingest hook {getattr(fn, '__name__', fn)} failed: {type(ex).__name__}", flush=True)
         return {"ok": True, "stored": len(events)}
 
 

@@ -214,6 +214,28 @@ namespace Bg {
                        dropped: s.dropped || 0, last_sent: s.last_sent || 0, last_error: s.last_error || "" });
       }
       if (msg.t === "flush") { await flush(); return reply(true); }
+      // "Record this task": steps are kept here until the employee stops, then sent once (templates only, no values)
+      if (msg.t === "rec_state") { const { rec } = (await chrome.storage.local.get("rec")) as { rec?: any }; return reply({ on: !!(rec && rec.on), steps: rec ? rec.steps.length : 0 }); }
+      if (msg.t === "rec_start") {
+        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        await chrome.storage.local.set({ rec: { on: true, steps: [], host: tab && tab.url ? new URL(tab.url).hostname : "" } });
+        if (tab && tab.id) chrome.tabs.sendMessage(tab.id, { t: "rec", on: true }).catch(() => {});
+        return reply(true);
+      }
+      if (msg.t === "rec_step" && sender.tab) {
+        const { rec } = (await chrome.storage.local.get("rec")) as { rec?: any };
+        if (rec && rec.on && rec.steps.length < 60) { rec.steps.push(msg.step); await chrome.storage.local.set({ rec }); }
+        return reply(true);
+      }
+      if (msg.t === "rec_stop") {
+        const { rec } = (await chrome.storage.local.get("rec")) as { rec?: any };
+        await chrome.storage.local.remove("rec");
+        const tabs = await chrome.tabs.query({});
+        for (const t of tabs) if (t.id) chrome.tabs.sendMessage(t.id, { t: "rec", on: false }).catch(() => {});
+        if (!msg.name || !rec || !rec.steps.length) return reply({ ok: false, error: "Nothing was recorded." });
+        const r = await call("/api/program/recordings", { method: "POST", body: JSON.stringify({ name: msg.name, host: rec.host, steps: rec.steps }) });
+        return reply({ ok: r.status === 200, error: r.body.error, steps: rec.steps.length });
+      }
       reply(null);
     })();
     return true;

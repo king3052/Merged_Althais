@@ -34,7 +34,7 @@ ACTIONS = ("click", "field_focus", "field_change", "form_submit", "navigate", "t
            "task_start", "task_end", "idle_start", "idle_end", "app_focus", "window_switch")
 SOURCES = ("browser", "desktop")
 PRIVACY = ("public", "internal", "restricted")
-CAPTURE = {"clicks": True, "fields": True, "forms": True, "navigation": True, "tabs": True, "clipboard": True, "idle": True}
+CAPTURE = {"clicks": True, "fields": True, "forms": True, "navigation": True, "tabs": True, "clipboard": True, "idle": True, "labels": True}
 # which capture switch an action needs (task and idle boundaries follow "forms" and "idle")
 NEEDS = {"click": "clicks", "field_focus": "fields", "field_change": "fields", "form_submit": "forms", "task_start": "forms",
          "task_end": "forms", "navigate": "navigation", "tab_activate": "tabs", "tab_leave": "tabs", "copy": "clipboard",
@@ -360,10 +360,17 @@ def clean(ev: dict, p: m.OpsObsPolicy, cap: Dict[str, bool]) -> Tuple[Optional[d
             return None, "malformed"
         page = scrub(ev.get("window") or "", 120, hc) if not hc else ""
     privacy = ev.get("privacy") if ev.get("privacy") in PRIVACY else "internal"
+    if not cap.get("labels", True):                            # labels off: no element name is kept, whatever was sent
+        raw_label = ""
     return {"event_id": eid, "session_id": scrub(ev.get("session_id") or "none", 64), "ts": ts, "app": app[:96], "host": host[:255],
             "page": page, "action": action, "label": hc_label(raw_label) if hc else scrub(raw_label, 120),
             "field_kind": scrub(ev.get("field_kind") or "", 24), "duration_ms": max(0, min(int(ev.get("duration_ms") or 0), 86_400_000)),
             "source": source, "privacy": privacy, "meta": _meta(ev.get("meta"), hc)}, ""
+
+
+# Called with (db, org, enrollment, stored rows) after a batch is stored. A listener's failure never affects ingestion.
+# Listeners register themselves (an industry module, outside this core); nothing here knows what they do.
+INGEST_HOOKS: list = []
 
 
 def ingest(db: Session, org: str, e: m.OpsObsEnrollment, events: list) -> dict:
@@ -395,15 +402,27 @@ def ingest(db: Session, org: str, e: m.OpsObsEnrollment, events: list) -> dict:
                 continue
             sp = db.begin_nested()
             try:
-                db.add(m.OpsObsEvent(org_key=org, enrollment_id=e.id, pid=e.pid, **r))
+                db.add(m.OpsObsEvent(org_key=org, enrollment_id=e.id, pid=e.pid, **{k: v for k, v in r.items() if k != "_stored"}))
                 db.flush()
                 sp.commit()
                 out["accepted"] += 1
+                r["_stored"] = True
             except IntegrityError:           # the same event arrived concurrently
                 sp.rollback()
                 out["duplicate"] += 1
     e.last_seen_at = m.now()
     out["rejected"] = dict(why)
+    stored = [r for r in rows if r.get("_stored")]
+    for r in stored:
+        r.pop("_stored", None)
+    for fn in list(INGEST_HOOKS):
+        sp = db.begin_nested()
+        try:
+            fn(db, org, e, stored)
+            sp.commit()
+        except Exception as ex:                    # noqa: BLE001
+            sp.rollback()
+            print(f"[observe] ingest hook {getattr(fn, '__name__', fn)} failed: {type(ex).__name__}", flush=True)
     return out
 
 
