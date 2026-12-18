@@ -600,6 +600,9 @@ async function teamDemo(b){b.disabled=true;b.textContent='Loading…';try{await 
 async function athena(b){const has=b.dataset.has==='1';const pid=has?'':prompt('athenahealth practice ID (digits). The sandbox practice is 195900.','');if(pid===null)return;
  b.disabled=true;const t=b.textContent;b.textContent='Reading athenaOne…';try{const r=await post('/api/ops/athenahealth',{practice_id:pid||''});
  if(r.run&&r.run.status==='failed')throw new Error(r.run.error||'The sync failed.');await post('/api/ops/discover');route()}catch(x){alert(x.message);b.disabled=false;b.textContent=t}}
+async function oracle(b){const has=b.dataset.has==='1';let group='';if(!has){group=prompt('Oracle Health group ID (the patient group the hospital set up for Althais). Oracle\'s sandbox group with 10 patients is 11ec-d16a-b40370f8-9d31-577f11a339c5.','11ec-d16a-b40370f8-9d31-577f11a339c5');if(group===null)return}
+ b.disabled=true;const t=b.textContent;b.textContent='Reading Oracle Health…';try{const r=await post('/api/ops/oraclehealth',{group:group||''});
+ if(r.run&&r.run.status==='failed')throw new Error(r.run.error||'The sync failed.');await post('/api/ops/discover');route()}catch(x){alert(x.message);b.disabled=false;b.textContent=t}}
 async function althais(b){b.disabled=true;try{const r=await post('/api/ops/connectors',{kind:'althais',industry:'healthcare',name:'Claims and payments in Althais'});
  await post(`/api/ops/connectors/${r.connector.id}/sync`);await post('/api/ops/discover');route()}catch(x){alert(x.message);b.disabled=false}}
 function header(title,lead,btn){return `<div class=head><div><h1>${title}</h1><p class=lead>${lead}</p></div>${btn||''}</div>`}

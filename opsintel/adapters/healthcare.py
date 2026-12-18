@@ -784,3 +784,4 @@ ADAPTER = Healthcare()
 from opsintel.adapters import healthcare_althais as _althais          # noqa: E402,F401
 from opsintel.adapters import healthcare_claims as _claims            # noqa: E402,F401
 from opsintel.adapters import healthcare_athena as _athena            # noqa: E402,F401  (athenaOne claims, read-only)
+from opsintel.adapters import healthcare_oracle as _oracle            # noqa: E402,F401  (Oracle Health visits, read-only)

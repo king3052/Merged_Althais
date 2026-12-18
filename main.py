@@ -134,6 +134,10 @@ import drchrono      # DrChrono connection (OAuth + pull), see drchrono.py
 app.include_router(drchrono.router)
 import athenahealth   # athenahealth connection (2-legged OAuth + pull), see athenahealth.py
 app.include_router(athenahealth.router)
+import oracle_health   # Oracle Health (Cerner) Millennium, read-only, for the AI employees; serves our public signing key
+app.include_router(oracle_health.router)
+import ops_ehr_sources   # connect athenaOne / Oracle Health to the AI employees (/api/ops/athenahealth, /api/ops/oraclehealth)
+app.include_router(ops_ehr_sources.router)
 import tebra   # Tebra (Kareo) PM connection, see tebra.py
 app.include_router(tebra.router)
 import claim_attachments   # X-rays, perio charts and narratives sent with a claim (PWK + PDF), see claim_attachments.py
