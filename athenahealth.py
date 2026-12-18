@@ -27,6 +27,7 @@ The client secret lives only in server environment variables. The access token i
 """
 
 import base64
+import re
 import datetime as dt
 import json
 import os
@@ -196,6 +197,9 @@ def to_canonical(claim: dict, patient: dict = None, insurers: dict = None) -> di
     cpt, mods, icd, amount = [], [], _dx(claim.get("diagnoses")), 0.0
     for pr in _items(claim.get("procedures")):
         code = str(_first(pr, ("procedurecode", "cptcode", "cpt", "code"))).strip().upper()
+        # athena writes modifiers into the procedure code itself ("99213,25", "67028,RT"; seen in sandbox claims)
+        parts = [x for x in re.split(r"[\s,]+", code) if x]
+        code, mods = (parts[0] if parts else ""), mods + parts[1:]
         if code and code not in cpt:
             cpt.append(code)
         for k, v in pr.items():

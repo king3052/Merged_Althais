@@ -503,8 +503,15 @@ STATUS_FOR = {"clean": "Ready to Submit", "review": "Pending Review", "fix": "Dr
 def run_checks(claims, existing_ids=None):
     seen, out = set(), []
     history = dental_rules.history_flags(claims)          # dental frequency limits across the visits in this batch
+    visits = {}    # same patient, date, payer and codes under a different claim number: the payer pays one and denies the other
     for i, c in enumerate(claims):
         flags = claim_check(c, seen_ids=seen, existing_ids=existing_ids) + history.get(i, [])
+        who = str(c.get("mrn") or c.get("patient_name") or "").strip().lower()
+        key = (who, c.get("dos") or "", str(c.get("payer") or "").strip().lower(), tuple(sorted(c.get("cpt") or [])))
+        if who and key[1] and key[3]:
+            first = visits.setdefault(key, c.get("claim_id"))
+            if first != c.get("claim_id"):
+                flags.append({"severity": "warn", "code": "dup_visit", "message": f"Looks like a duplicate of claim {first}: same patient, date of service, payer and codes. The payer will pay one and deny the other as a duplicate, so check which one should go out."})
         out.append({**c, "flags": flags, "score": score_for(flags), "verdict": verdict_for(flags)})
     return out
 
