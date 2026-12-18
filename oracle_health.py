@@ -52,7 +52,7 @@ SANDBOX_TENANT = "ec2458f2-1e24-41c8-b71b-0e701af7583d"
 SANDBOX_GROUPS = {"11ec-d16a-b40370f8-9d31-577f11a339c5": "10 patients", "11ec-d16a-c763b73e-98e8-a31715e6a2bf": "3 patients"}
 DEFAULT_HOST = "fhir-ehr-code.cerner.com"
 READ_SCOPE = "system/Encounter.rs system/ChargeItem.rs system/Condition.rs system/Coverage.rs"   # granted, verified
-BULK_SCOPE = "system/Group.rs system/Encounter.rs"
+BULK_SCOPE = "system/Encounter.r"     # what the Bulk Data app is granted (verified on the sandbox: .read is refused)
 TIMEOUT = 30
 MAX_VISITS = 60             # visits read in detail per sync (3 calls each), so one sync fits in a request; the rest carry over
 MAX_PAGES = 5               # pages followed per search
@@ -76,8 +76,13 @@ class ExportGone(OracleError):
 
 # ---- settings -----------------------------------------------------------------------------------------------------
 
+def env(name: str) -> str:
+    """A setting with stray whitespace and line breaks removed (a pasted ID once arrived with a trailing newline)."""
+    return (os.environ.get(name) or "").strip()
+
+
 def host() -> str:
-    return (os.environ.get("ORACLE_FHIR_HOST") or DEFAULT_HOST).strip().strip("/")
+    return (env("ORACLE_FHIR_HOST") or DEFAULT_HOST).strip("/")
 
 
 def base_url(tenant: str) -> str:
@@ -87,11 +92,11 @@ def base_url(tenant: str) -> str:
 
 
 def read_configured() -> bool:
-    return bool(os.environ.get("ORACLE_CLIENT_ID") and os.environ.get("ORACLE_CLIENT_SECRET"))
+    return bool(env("ORACLE_CLIENT_ID") and env("ORACLE_CLIENT_SECRET"))
 
 
 def bulk_configured() -> bool:
-    return bool(os.environ.get("ORACLE_BULK_CLIENT_ID") and os.environ.get("ORACLE_JWT_PRIVATE_KEY"))
+    return bool(env("ORACLE_BULK_CLIENT_ID") and env("ORACLE_JWT_PRIVATE_KEY"))
 
 
 TRUSTED = (".cerner.com", ".oracle.com", ".oraclecloud.com")
@@ -109,7 +114,7 @@ def trusted(url: str) -> bool:
 
 def missing() -> List[str]:
     names = ("ORACLE_CLIENT_ID", "ORACLE_CLIENT_SECRET", "ORACLE_BULK_CLIENT_ID", "ORACLE_JWT_PRIVATE_KEY")
-    return [n for n in names if not os.environ.get(n)]
+    return [n for n in names if not env(n)]
 
 
 # ---- the signing key and its public half (JWKS) --------------------------------------------------------------------
@@ -120,7 +125,7 @@ def _b64u(b: bytes) -> str:
 
 def _private_key():
     from cryptography.hazmat.primitives import serialization
-    pem = (os.environ.get("ORACLE_JWT_PRIVATE_KEY") or "").strip()
+    pem = env("ORACLE_JWT_PRIVATE_KEY")
     if not pem:
         raise OracleError("ORACLE_JWT_PRIVATE_KEY isn't set on the server.")
     try:
@@ -213,13 +218,13 @@ def read_token(tenant: str, force: bool = False) -> str:
     if not read_configured():
         raise OracleError("ORACLE_CLIENT_ID and ORACLE_CLIENT_SECRET aren't set on the server.")
     return _exchange(tenant, "read", {"grant_type": "client_credentials", "scope": READ_SCOPE},
-                     auth=(os.environ["ORACLE_CLIENT_ID"], os.environ["ORACLE_CLIENT_SECRET"]))
+                     auth=(env("ORACLE_CLIENT_ID"), env("ORACLE_CLIENT_SECRET")))
 
 
 def client_assertion(token_url: str) -> str:
     """SMART Backend Services: a short-lived JWT signed with our private key (RS384)."""
     import jwt
-    cid = os.environ.get("ORACLE_BULK_CLIENT_ID") or ""
+    cid = env("ORACLE_BULK_CLIENT_ID")
     if not cid:
         raise OracleError("ORACLE_BULK_CLIENT_ID isn't set on the server.")
     now = int(time.time())
@@ -231,7 +236,7 @@ def bulk_token(tenant: str, force: bool = False) -> str:
     if not force and _cached(tenant, "bulk"):
         return _cached(tenant, "bulk")
     url = token_endpoint(tenant)
-    scope = (os.environ.get("ORACLE_BULK_SCOPE") or BULK_SCOPE).strip()
+    scope = env("ORACLE_BULK_SCOPE") or BULK_SCOPE
     return _exchange(tenant, "bulk", {"grant_type": "client_credentials", "scope": scope,
                                       "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
                                       "client_assertion": client_assertion(url)})

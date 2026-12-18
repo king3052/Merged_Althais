@@ -40,10 +40,11 @@ def _pem(bits=2048):
 @pytest.fixture
 def env(monkeypatch):
     key, pem = _pem()
-    for k, v in {"ORACLE_CLIENT_ID": "read-client", "ORACLE_CLIENT_SECRET": "read-secret", "ORACLE_BULK_CLIENT_ID": "bulk-client",
+    for k, v in {"ORACLE_CLIENT_ID": "read-client", "ORACLE_CLIENT_SECRET": "read-secret", "ORACLE_BULK_CLIENT_ID": "bulk-client\n",
                  "ORACLE_JWT_PRIVATE_KEY": pem}.items():
         monkeypatch.setenv(k, v)
     monkeypatch.delenv("ORACLE_FHIR_HOST", raising=False)
+    monkeypatch.delenv("ORACLE_BULK_SCOPE", raising=False)
     oh._tokens.clear()
     monkeypatch.setattr(oh.time, "sleep", lambda s: None)
     return key
@@ -193,6 +194,8 @@ def test_read_sign_in_uses_basic_auth_and_smart_v2_scopes_and_bulk_uses_the_sign
     assert read_auth == ("read-client", "read-secret") and read_data["scope"] == oh.READ_SCOPE and ".rs" in read_data["scope"]
     assert ".read" not in read_data["scope"]                         # the v1 form gets invalid_scope (verified on the sandbox)
     assert bulk_auth is None and bulk_data["client_assertion_type"].endswith("jwt-bearer") and bulk_data["client_assertion"]
+    assert bulk_data["scope"] == "system/Encounter.r"                # the scope Oracle granted the Bulk Data app (verified)
+    assert jwt.decode(bulk_data["client_assertion"], options={"verify_signature": False})["iss"] == "bulk-client"   # pasted newline stripped
     oh.read_token(TEN)
     assert len(fake.posts) == 2                                       # cached until shortly before it expires
 
