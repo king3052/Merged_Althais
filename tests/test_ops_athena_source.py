@@ -86,3 +86,14 @@ def test_bad_practice_id_is_refused(fake_athena):
     with _db("org_x") as db:
         with pytest.raises(ValueError):
             ha.connect(db, "org_x", user, "abc")
+
+
+def test_athena_endpoint_still_answers_over_http(fake_athena):
+    from tests.test_opsintel_api import _client
+    tag = uuid.uuid4().hex[:6]
+    admin = _client(f"ah-admin-{tag}@example.test", f"Athena Clinic {tag}", "admin")
+    biller = _client(f"ah-biller-{tag}@example.test", f"Athena Clinic {tag}", "biller")
+    assert biller.post("/api/ops/athenahealth", json={"practice_id": "195900"}).status_code == 403
+    assert admin.post("/api/ops/athenahealth", json={"practice_id": "abc"}).status_code == 400
+    r = admin.post("/api/ops/athenahealth", json={"practice_id": "195900"})
+    assert r.status_code == 200 and r.json()["run"]["status"] in ("ok", "partial") and r.json()["connector"]["kind"] == "athenahealth"

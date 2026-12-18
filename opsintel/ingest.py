@@ -147,6 +147,8 @@ def create_connector(db: Session, org: str, *, name: str, kind: str, industry: s
         raise PermissionError("An Althais connector reads only its own clinic's files.")
     if kind == "athenahealth" and str((config or {}).get("org") or "") != org:   # a clinic's own athenaOne practice, set by the clinic
         raise PermissionError("An athenahealth connector reads only its own clinic's practice.")
+    if kind == "oraclehealth" and str((config or {}).get("org") or "") != org:   # a clinic's own Oracle Health tenant, set by the clinic
+        raise PermissionError("An Oracle Health connector reads only its own clinic's data.")
     conn = cx.build(kind, config)
     if config.get("access", "read") != "read":
         raise PermissionError("Connectors are read-only. Write access needs an approved agent (Phase 2).")
