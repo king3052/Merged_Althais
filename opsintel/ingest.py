@@ -145,6 +145,8 @@ def create_connector(db: Session, org: str, *, name: str, kind: str, industry: s
     registry.get(industry)                                    # unknown industry: KeyError before anything is stored
     if kind == "althais" and str((config or {}).get("org") or "") != org:   # a clinic's own files, and only its own
         raise PermissionError("An Althais connector reads only its own clinic's files.")
+    if kind == "athenahealth" and str((config or {}).get("org") or "") != org:   # a clinic's own athenaOne practice, set by the clinic
+        raise PermissionError("An athenahealth connector reads only its own clinic's practice.")
     conn = cx.build(kind, config)
     if config.get("access", "read") != "read":
         raise PermissionError("Connectors are read-only. Write access needs an approved agent (Phase 2).")

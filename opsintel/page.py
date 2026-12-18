@@ -597,6 +597,9 @@ function teamPanel(tm,ny){if(!tm||!tm.team)return'';
  return `<div class=grid2><div class=panel><div class=panel-h>Your teammates${tm.testMode?' <span class=syn>TEST MODE</span>':''}${tm.testMode&&ADMIN?'<button class="btn sm ghost" onclick="teamDemo(this)">Load teammates demo</button>':''}</div>${cards}</div>
   <div class=panel><div class=panel-h>Needs a yes${ny&&ny.count?` <span class="pill orange">${ny.count}</span>`:''}</div>${asks||'<div class=empty>Nothing is waiting for you. Nothing goes to a payer without a person\'s yes.</div>'}</div></div>`}
 async function teamDemo(b){b.disabled=true;b.textContent='Loading…';try{await post('/api/team/demo');route()}catch(x){alert(x.message);b.disabled=false;b.textContent='Load teammates demo'}}
+async function athena(b){const has=b.dataset.has==='1';const pid=has?'':prompt('athenahealth practice ID (digits). The sandbox practice is 195900.','');if(pid===null)return;
+ b.disabled=true;const t=b.textContent;b.textContent='Reading athenaOne…';try{const r=await post('/api/ops/athenahealth',{practice_id:pid||''});
+ if(r.run&&r.run.status==='failed')throw new Error(r.run.error||'The sync failed.');await post('/api/ops/discover');route()}catch(x){alert(x.message);b.disabled=false;b.textContent=t}}
 async function althais(b){b.disabled=true;try{const r=await post('/api/ops/connectors',{kind:'althais',industry:'healthcare',name:'Claims and payments in Althais'});
  await post(`/api/ops/connectors/${r.connector.id}/sync`);await post('/api/ops/discover');route()}catch(x){alert(x.message);b.disabled=false}}
 function header(title,lead,btn){return `<div class=head><div><h1>${title}</h1><p class=lead>${lead}</p></div>${btn||''}</div>`}

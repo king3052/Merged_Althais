@@ -166,6 +166,24 @@ async def add_connector(request: Request, db=Depends(_db)):
     return out
 
 
+@router.post("/api/ops/athenahealth")
+async def connect_athena(request: Request, db=Depends(_db)):
+    """Connect the clinic's athenaOne claims to the AI employees (read-only), or sync them again. Body: {"practice_id": "..."}
+    (optional once the clinic has connected athenahealth on the Connect EMR page)."""
+    from opsintel.adapters import healthcare_athena as ha
+    u, org, bad = _who(request, db, "admin")
+    if bad:
+        return bad
+    b = await _body(request)
+    try:
+        row, run = ha.connect(db, org, u, str(b.get("practice_id") or ""))
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    except (cx.ConnectorError, PermissionError) as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    return {"connector": _connector_view(row), "run": {"status": run.status, "received": run.received, "created": run.created, "error": run.error or ""}}
+
+
 @router.post("/api/ops/connectors/{cid}/sync")
 def sync_connector(cid: int, request: Request, db=Depends(_db)):
     u, org, bad = _who(request, db, "admin")
