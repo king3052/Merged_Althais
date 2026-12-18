@@ -153,3 +153,11 @@ def test_unreadable_detail_does_not_fail_the_pull(monkeypatch):
     monkeypatch.setattr(ah, "get_token", lambda force=False: "AT")
     claims, notes = ah.fetch_claims(ah.Client("1"), 7)
     assert claims[0]["claim_id"] == "AH-5" and claims[0]["icd"] == [] and any("couldn't be read for 1 claim" in n for n in notes)
+
+
+def test_modifier_inside_procedure_code_is_split():
+    # Seen in the Preview sandbox: athena puts the modifier in the code itself ("99213,25", "67028,RT").
+    import athenahealth as ah
+    c = ah.to_canonical({"claimid": 1, "procedures": [{"procedurecode": "99213,25"}, {"procedurecode": "67028,RT"}, {"procedurecode": "93000"}]})
+    assert c["cpt"] == ["99213", "67028", "93000"]
+    assert c["modifiers"] == ["25", "RT"]

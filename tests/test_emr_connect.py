@@ -220,3 +220,11 @@ def test_drchrono_connect_callback_sync_disconnect(client, monkeypatch):
     assert client.post("/api/integrations/drchrono/disconnect").json()["ok"]
     assert client.get("/api/integrations/emrs").json()["emrs"][1]["live"] is False
 
+
+
+def test_same_visit_under_two_claim_numbers_is_flagged():
+    import emr_connect as ec
+    base = {"patient_name": "John Doe", "mrn": "1", "dos": "2026-11-19", "payer": "BCBS", "cpt": ["99213", "93000"], "icd": ["J06.9"], "amount": 155.0}
+    a, b, other = dict(base, claim_id="AH-1"), dict(base, claim_id="AH-2"), dict(base, claim_id="AH-3", dos="2026-11-20")
+    out = {c["claim_id"]: [f["code"] for f in c["flags"]] for c in ec.run_checks([a, b, other])}
+    assert "dup_visit" not in out["AH-1"] and "dup_visit" in out["AH-2"] and "dup_visit" not in out["AH-3"]
