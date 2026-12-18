@@ -783,3 +783,4 @@ ADAPTER = Healthcare()
 # queue (agent_loop): imported here so they register whenever the healthcare adapter is in use.
 from opsintel.adapters import healthcare_althais as _althais          # noqa: E402,F401
 from opsintel.adapters import healthcare_claims as _claims            # noqa: E402,F401
+from opsintel.adapters import healthcare_athena as _athena            # noqa: E402,F401  (athenaOne claims, read-only)

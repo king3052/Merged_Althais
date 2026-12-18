@@ -227,7 +227,12 @@ def to_canonical(claim: dict, patient: dict = None, insurers: dict = None) -> di
     prov = str(claim.get("supervisingprovidername") or (f"Provider {claim.get('billedproviderid')}" if claim.get("billedproviderid") else ""))
     return {"claim_id": f"AH-{claim.get('claimid')}", "patient_name": name, "mrn": str(claim.get("localpatientid") or claim.get("patientid") or ""),
             "dob": ec._date(patient.get("dob") or patient.get("dateofbirth")), "dos": ec._date(when), "dos_raw": when, "payer": _payer(claim, insurers),
-            "cpt": cpt, "icd": icd, "modifiers": list(dict.fromkeys(mods)), "amount": round(amount, 2), "provider": prov, "pos": "", "rows": []}
+            "cpt": cpt, "icd": icd, "modifiers": list(dict.fromkeys(mods)), "amount": round(amount, 2), "provider": prov, "pos": "", "rows": [],
+            "proc_lines": [{"code": (re.split(r"[\s,]+", str(_first(pr, ("procedurecode", "cptcode", "cpt", "code"))).strip().upper()) + [""])[0],
+                       "mods": [x for x in re.split(r"[\s,]+", str(_first(pr, ("procedurecode", "cptcode", "cpt", "code"))).strip().upper())[1:] if x]
+                       + [str(v) for k, v in pr.items() if str(k).lower().startswith("modifier") and v and not isinstance(v, (dict, list))],
+                       "charge": _num(pr.get("chargeamount"))} for pr in _items(claim.get("procedures"))],
+            "status": str(_first(claim, ("claimstatus", "primaryclaimstatus", "primarystatus", "status")) or "").strip().lower()}
 
 
 def departments(client: Client, cap=10):
@@ -262,8 +267,9 @@ def patient_insurers(client: Client, pid) -> dict:
     return out
 
 
-def fetch_claims(client: Client, days: int):
-    """Claims with a service date in the last `days` days, as canonical claims. Returns (claims, notes)."""
+def fetch_claims(client: Client, days: int, identity: bool = True):
+    """Claims with a service date in the last `days` days, as canonical claims. Returns (claims, notes).
+    identity=False skips the patient lookups (names, birth dates): the AI employees work from claim numbers, codes and payers."""
     today = dt.datetime.now(timezone.utc).date()
     start = today - dt.timedelta(days=max(1, min(int(days or 30), 90)))
     fmt = lambda d: d.strftime("%m/%d/%Y")
@@ -300,6 +306,9 @@ def fetch_claims(client: Client, days: int):
                 unreadable += 1            # keep the claim from the list row: missing data then shows up as findings, not as a failed pull
         detail = {**row, **(detail if isinstance(detail, dict) else {})}
         pid = detail.get("patientid")
+        if pid and pid not in patients and not identity:
+            patients[pid] = {}
+            insurers[pid] = patient_insurers(client, pid)
         if pid and pid not in patients:
             try:
                 patients[pid] = client.get(f"/patients/{pid}")
