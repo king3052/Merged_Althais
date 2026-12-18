@@ -450,6 +450,11 @@ svg.focus .pf-mn:not(.on){opacity:.28}svg.focus .pf-me:not(.on){opacity:.08}svg.
 .tm-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.head .tm-btns{margin-top:0}.tm-chips{display:flex;flex-wrap:wrap;gap:6px}
 .tm-checks{display:grid;gap:8px;margin-top:8px;font-size:13.5px}.tm-checks>div{border-left:2px solid var(--line);padding-left:10px}
 .tm-emps{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}.tm-emp{display:flex;flex-direction:column;gap:5px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:14px}
+.pg-wrap{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}@media(max-width:1100px){.pg-wrap{grid-template-columns:1fr}}
+.pg-f{padding:16px 18px;margin-bottom:12px}.pg-fh{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}.pg-fn{display:flex;flex-direction:column;align-items:flex-end;gap:6px;white-space:nowrap}
+.pg-ev{margin:10px 0;padding-left:18px;font-size:13px;color:var(--ink2)}.pg-ev li{margin:3px 0}.pg-hyp{border-left:3px solid var(--line);padding:4px 10px;margin:8px 0;color:var(--ink2);font-style:italic}
+.pg-t{width:100%;border-collapse:collapse;font-size:13px}.pg-t th{text-align:left;font-weight:500;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--line)}.pg-t td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.pg-step{display:inline-block;margin:0 8px 4px 0;padding:2px 8px;border:1px solid var(--line);border-radius:999px}
 .ag-card{box-shadow:inset 0 3px 0 var(--ag,var(--line))}
 .ag-card.working{animation:agp 1.6s ease-in-out infinite}@keyframes agp{50%{box-shadow:inset 0 3px 0 color-mix(in srgb,var(--ag) 30%,transparent)}}
 .ag-m{flex:none;display:inline-block;background:var(--ink);-webkit-mask:url(/static/landing/img/althais-mark-ink.png) center/contain no-repeat;mask:url(/static/landing/img/althais-mark-ink.png) center/contain no-repeat}
@@ -502,7 +507,7 @@ svg.focus .pf-mn:not(.on){opacity:.28}svg.focus .pf-me:not(.on){opacity:.08}svg.
  .oa-ff{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.oa-ff .btn.sm{flex:none;min-width:44px}
  #oa-feed{max-height:none}
 }
-</style><script src="/static/ops/graph.js" defer></script><script src="/static/ops/intelligence.js" defer></script><script src="/static/ops/chat.js" defer></script><script src="/static/ops/workforce.js" defer></script><script src="/static/ops/platform.js" defer></script><script src="/static/ops/observe.js" defer></script><script src="/static/ops/agents.js" defer></script><script src="/static/ops/team.js" defer></script><script src="/static/ops/pwa.js" defer></script></head><body>
+</style><script src="/static/ops/graph.js" defer></script><script src="/static/ops/intelligence.js" defer></script><script src="/static/ops/chat.js" defer></script><script src="/static/ops/workforce.js" defer></script><script src="/static/ops/platform.js" defer></script><script src="/static/ops/observe.js" defer></script><script src="/static/ops/agents.js" defer></script><script src="/static/ops/program.js" defer></script><script src="/static/ops/team.js" defer></script><script src="/static/ops/pwa.js" defer></script></head><body>
 <div class=app id=app>
 <aside class=side>
   <div class=brand><a class=logo href="#command" aria-label="Althais"><i aria-hidden=true></i><span>ALTHAIS</span></a><button class=icon-btn id=collapse title="Collapse sidebar" aria-label="Collapse sidebar">
@@ -524,7 +529,7 @@ const agoText=iso=>{const a=ago(iso);return a==='now'?'just now':a+' ago'};   //
 async function j(u,o){const r=await fetch(u,Object.assign({credentials:'same-origin',headers:{'Content-Type':'application/json'}},o||{}));const b=await r.json().catch(()=>({}));if(!r.ok)throw new Error(b.error||b.detail||('HTTP '+r.status));return b}
 const post=(u,b)=>j(u,{method:'POST',body:JSON.stringify(b||{})});
 const ADMIN=ME.role==='admin';
-const I={signout:'<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l4-4-4-4M14 12H4"/>',
+const I={findings:'<path d="M4 5h10M4 10h7M4 15h5"/><circle cx=16.5 cy=15.5 r=3.5 /><path d="m19 18 2 2"/>',program:'<circle cx=12 cy=12 r=3 /><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/>',signout:'<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l4-4-4-4M14 12H4"/>',
  overview:'<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>',
  discovery:'<circle cx=11 cy=11 r=6.5 /><path d="m20 20-4.2-4.2"/>',
  chat:'<path d="M5 18.5V7a2.5 2.5 0 0 1 2.5-2.5h9A2.5 2.5 0 0 1 19 7v6.5a2.5 2.5 0 0 1-2.5 2.5H9z"/><path d="M9 9.5h6M9 12.5h3.5"/>',
@@ -537,10 +542,10 @@ const I={signout:'<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l4-4-4
  sun:'<circle cx=12 cy=12 r=4 /><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',monitor:'<rect x=3.5 y=4.5 width=17 height=11.5 rx=2 /><path d="M8.5 20h7M12 16v4"/>',
  sliders:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx=16 cy=7 r=2 /><circle cx=10 cy=17 r=2 />',x:'<path d="M6 6l12 12M18 6 6 18"/>'};
 const ico=(k,s=18)=>`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round>${I[k]}</svg>`;
-const NAV=[['Workspace',[...(ME.test_site?[['start','Start here']]:[]),['command','Command Center'],['agent','Discovery Agent'],['employees','AI Employees'],['ask','Ask Althais'],['approvals','Approvals']]],
+const NAV=[['Workspace',[...(ME.test_site?[['start','Start here']]:[]),['command','Command Center'],['agent','Discovery Agent'],['findings','Findings'],['employees','AI Employees'],['ask','Ask Althais'],['approvals','Approvals']]],
  ['Clinic tools',[['trials','Trial matching'],['autofill','Autofill'],['taskmining','Task mining']]],
  ['Intelligence',[['organization','Organization'],['workflows','Workflows'],['impact','Impact']]],
- ['Configuration',[['integrations','Integrations'],['governance','Governance'],['advanced','Advanced Engineering']]]];
+ ['Configuration',[['program','Observation period'],['integrations','Integrations'],['governance','Governance'],['advanced','Advanced Engineering']]]];
 // routes kept outside the sidebar (reached from Advanced Engineering and from links): their titles, and the nav item they belong to
 const HIDDEN={console:['Engineering console','advanced'],discovery:['Discovery pipeline','advanced'],engineering:['Engineering','advanced'],models:['Models','advanced'],
  workforce:['Agents','advanced'],observation:['Observation','advanced'],intelligence:['Graph explorer','organization'],onboarding:['Set up Althais','command'],opportunity:['Opportunity','command']};
@@ -612,7 +617,7 @@ const VIEWS={start:()=>toolView('start'),trials:()=>toolView('trials'),autofill:
  command:()=>OpsTeam.home(),agent:a=>OpsTeam.agent(a),employees:a=>OpsTeam.employees(a),approvals:a=>OpsTeam.approvals(a),onboarding:a=>OpsTeam.onboarding(a),
  organization:()=>OpsTeam.organization(),opportunity:a=>OpsTeam.opportunity(a),advanced:()=>OpsTeam.advanced(),console:()=>PF.command(),
  discovery:a=>PF.discovery(a),ask:vAsk,engineering:a=>PF.engineering(a),models:a=>PF.models(a),workforce:()=>OpsWF.agents(),
- intelligence:vIntelligence,workflows:()=>PF.workflows(),impact:()=>PF.impact(),integrations:()=>PF.integrations(),observation:()=>OpsObserve.page(),governance:()=>PF.governance()};
+ intelligence:vIntelligence,workflows:()=>PF.workflows(),impact:()=>PF.impact(),integrations:()=>PF.integrations(),observation:()=>OpsObserve.page(),findings:()=>OpsProgram.findings(),program:()=>OpsProgram.period(),governance:()=>PF.governance()};
 const ALIAS={overview:'command',chat:'ask',agents:'workforce',permissions:'governance',team:'employees','task-mining':'taskmining',observe:'taskmining'};
 const TITLES=Object.assign(Object.fromEntries(NAV.flatMap(g=>g[1])),Object.fromEntries(Object.entries(HIDDEN).map(([k,v])=>[k,v[0]])));
 let ROUTE_N=0;

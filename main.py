@@ -138,6 +138,10 @@ import oracle_health   # Oracle Health (Cerner) Millennium, read-only, for the A
 app.include_router(oracle_health.router)
 import ops_ehr_sources   # connect athenaOne / Oracle Health to the AI employees (/api/ops/athenahealth, /api/ops/oraclehealth)
 app.include_router(ops_ehr_sources.router)
+import clinic_program            # observe -> discover -> dispatch (docs/CLINIC_PROGRAM.md): tables, hooks, /api/program/*
+from clinic_program import api as clinic_program_api
+clinic_program.register()
+app.include_router(clinic_program_api.router)
 import tebra   # Tebra (Kareo) PM connection, see tebra.py
 app.include_router(tebra.router)
 import claim_attachments   # X-rays, perio charts and narratives sent with a claim (PWK + PDF), see claim_attachments.py

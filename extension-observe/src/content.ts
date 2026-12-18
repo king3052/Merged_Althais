@@ -23,7 +23,8 @@
   const hc = () => !!(pol && pol.healthcare_mode);
   // Healthcare mode keeps a label only if it's an interface word ("Save", "Denial worklist"); a patient's name on a
   // schedule row or in a heading is never sent. Other industries: redacted text.
-  const label = (s: string) => hc() ? R.hcLabel(s) : R.scrub(s, 80, false);
+  // A clinic in an observation period turns labels off (capture.labels === false): then no element name leaves the page.
+  const label = (s: string) => pol && pol.capture.labels === false ? "" : hc() ? R.hcLabel(s) : R.scrub(s, 80, false);
 
   // ── accessible names ────────────────────────────────────────────────────────────────────────────────────────────
   const textOf = (el: Element | null) => (el && (el as HTMLElement).innerText || el && el.textContent || "").trim();
