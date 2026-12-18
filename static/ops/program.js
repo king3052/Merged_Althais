@@ -7,7 +7,7 @@
   var S = null;
   var money = function (v) { return '$' + Math.round(v || 0).toLocaleString(); };
   var REF = { outcomes: 'Outcomes', variance: 'Internal variance', rules: 'Rules', peers: 'Peers' };
-  var STATUS = { proposed: 'orange', confirmed: 'blue', dispatched: 'purple', resolved: 'green', rejected: 'gray', superseded: 'gray' };
+  var STATUS = { proposed: 'orange', confirmed: 'blue', dispatched: 'purple', resolved: 'green', rejected: 'gray', superseded: 'gray', recorded: 'orange', compiled: 'blue', dry_run_ok: 'green', pending: 'orange', accepted: 'green' };
   var AGENT = { denials: 'Denials', appeals: 'Appeals', pre_send: 'Pre-send check', coding_feedback: 'Coding feedback', autofill: 'Autofill' };
   function put(u, b) { return j(u, { method: 'PUT', body: JSON.stringify(b || {}) }); }
   function pill(s) { return '<span class="pill ' + (STATUS[s] || 'gray') + '">' + e(s) + '</span>'; }
@@ -75,6 +75,21 @@
   }
 
   // ── Observation period ─────────────────────────────────────────────────────────────────────────────────────
+  // Recorded tasks ("Record this task" in the Ops Observer): templates only, compiled by an admin, dry run before live
+  function recordingsHTML(R) {
+    var rows = R.recordings.map(function (r) {
+      var last = R.runs.filter(function (w) { return w.recording_id === r.id; })[0];
+      return '<div class=tm-row style="align-items:flex-start"><span><b>' + e(r.name) + '</b> <span class="small muted">' + r.steps.length + ' steps · ' + e(r.host) +
+        (r.params && r.params.length ? ' · fills: ' + r.params.map(e).join(', ') : '') + '</span>' +
+        (r.vendor_note ? '<br><span class="small" style="color:#b42318">' + e(r.vendor_note) + '</span>' : '') +
+        (last ? '<br><span class="small muted">Last run: ' + e(last.mode.replace('_', ' ')) + ', ' + e(last.status) + (last.approved_by ? ', approved by ' + e(last.approved_by) : '') + (last.escalation ? ' — ' + e(last.escalation) : '') + '</span>' : '') +
+        '</span><span>' + pill(r.status) + (S.admin && r.status === 'recorded' ? ' <button class="btn sm" onclick="OpsProgram.compile(' + r.id + ',this)">Compile</button>' : '') + '</span></div>';
+    }).join('');
+    return '<div class=panel style="padding:18px"><b>Recorded tasks</b><p class="small muted">From "Record this task" in the extension. Only screens, buttons and which fields were filled are kept, never the values. ' +
+      'A compiled task runs as a dry run (no writes) before it can run for real, and every real run needs a person\'s approval. Synthetic patients and sandbox systems only.</p>' +
+      (rows || '<p class="small muted">Nothing recorded yet.</p>') + '</div>';
+  }
+
   async function period() {
     await load();
     var p = S.period, a = S.admin, h = '';
@@ -105,10 +120,54 @@
             ['unknown', 'front_desk', 'biller', 'coder', 'clinician', 'manager', 'other'].map(function (r) { return '<option value="' + r + '"' + (r === s.role ? ' selected' : '') + '>' + r.replace('_', ' ') + '</option>'; }).join('') + '</select></div>';
         }).join('') : '<p class="small muted">No one is enrolled in an Observer yet (Clinic tools → Task mining, or Configuration → Observation).</p>') + '</div>';
     }
+    try { h += recordingsHTML(await j('/api/program/recordings')); } catch (x) {}
     return header('Observation period', 'Phase 0 and 1: read-only observation with the clinic\'s consent. Staff see when it\'s on and can pause it in the extension.', '') + h;
   }
 
+  // Value-based care: HCC suggestions (coder decides), acceptance, quality-gap CSV
+  async function vbc() {
+    var V = await j('/api/program/vbc'), A = V.acceptance, a = S && S.admin;
+    if (!S) { try { await load(); a = S.admin; } catch (x) {} }
+    var pct = function (r) { return r == null ? '—' : Math.round(r * 100) + '%'; };
+    var cats = Object.keys(A.by_category).sort().map(function (c) {
+      var d = A.by_category[c];
+      return '<tr><td>' + e(c) + '</td><td align=right>' + d.accepted + '</td><td align=right>' + d.rejected + '</td><td align=right>' + d.pending + '</td><td align=right>' + pct(d.rate) + '</td></tr>';
+    }).join('');
+    var rows = V.suggestions.map(function (s) {
+      return '<div class="panel pg-card" style="padding:14px 16px;margin-bottom:10px"><div class=row style="justify-content:space-between"><span><b>' + e(s.icd10) + '</b> ' + e(s.description) +
+        ' <span class="small muted">' + e(s.category) + ' · patient ' + e(s.patient_ref.slice(0, 8)) + ' · ' + e(s.source) + '</span></span>' + pill(s.status) + '</div>' +
+        '<blockquote class=small style="margin:8px 0;padding-left:10px;border-left:3px solid #ccd">' + e(s.quote) + '</blockquote>' +
+        (s.status === 'pending' ? '<div class=row><button class="btn sm" onclick="OpsProgram.vbcDecide(' + s.id + ',\'accepted\',this)">Accept</button> <button class="btn sm ghost" onclick="OpsProgram.vbcDecide(' + s.id + ',\'rejected\',this)">Reject</button></div>'
+          : '<p class="small muted">' + e(s.status) + ' by ' + e(s.decided_by) + (s.reason ? ': ' + e(s.reason) : '') + '</p>') + '</div>';
+    }).join('');
+    var tools = '<div class=row style="gap:8px;flex-wrap:wrap">' +
+      (V.test_mode && a ? '<button class="btn sm" onclick="OpsProgram.vbcDemo(this)">Load 40 synthetic charts</button>' : '') +
+      (V.phi_allowed ? '<button class="btn sm ghost" onclick="OpsProgram.vbcGaps(this)">Quality-gap CSV' + (V.test_mode ? ' (synthetic panel)' : '') + '</button>' : '') + '</div>';
+    return header('Value-based care', 'Conditions a note documents and addresses but the visit didn\'t code, each with the note\'s own words. A coder accepts or rejects every one; nothing goes on a claim from here.', tools) +
+      '<p class="small" style="color:#b42318">' + e(V.mapping_note) + '</p>' +
+      (V.phi_allowed ? '' : '<p class="small muted">No patient data until Althais confirms the clinic\'s signed BAA.</p>') +
+      '<div class=panel style="padding:16px;margin-bottom:14px"><b>Acceptance</b> <span class="small muted">' + A.total.accepted + ' accepted, ' + A.total.rejected + ' rejected, ' + A.total.pending + ' waiting · rate ' + pct(A.total.rate) + '</span>' +
+      (cats ? '<table class=small style="margin-top:8px;width:100%"><tr><th align=left>Category</th><th align=right>Accepted</th><th align=right>Rejected</th><th align=right>Waiting</th><th align=right>Rate</th></tr>' + cats + '</table>' : '') + '</div>' +
+      (rows || '<p class="small muted">No suggestions yet.</p>');
+  }
+
   window.OpsProgram = {
+    vbc: vbc,
+    vbcDecide: act(function (id, d) {
+      var reason = d === 'rejected' ? prompt('Why is it rejected? (no patient details)') : '';
+      if (d === 'rejected' && !reason) throw new Error('Cancelled.');
+      return post('/api/program/vbc/' + id + '/decide', { decision: d, reason: reason || '' });
+    }),
+    vbcDemo: act(function () { return post('/api/program/vbc/demo'); }),
+    vbcGaps: async function (btn) {
+      btn.disabled = true;
+      try {
+        var r = await fetch('/api/program/vbc/gaps.csv', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: '{}' });
+        if (!r.ok) throw new Error((await r.json()).error || 'Failed');
+        var a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = 'quality-gaps.csv'; a.click();
+      } catch (x) { alert(x.message); }
+      btn.disabled = false;
+    },
     findings: findings, period: period,
     decide: act(function (id, d) {
       var note = d === 'rejected' ? prompt('Why isn\'t this a problem here? Your answer teaches the agents what this clinic considers normal.') : (prompt('Anything to add? (optional)') || '');
@@ -123,6 +182,7 @@
     caseTo: act(function (id, status) { return post('/api/program/engineering/' + id, { status: status, note: prompt('Note (optional)') || '' }); }),
     start: act(function () { return post('/api/program/period', { days: +$('pgdays').value || 14 }); }),
     assess: act(function () { return post('/api/program/period/assessment'); }),
+    compile: act(function (id) { return post('/api/program/recordings/' + id + '/compile'); }),
     periodAction: act(function (action) { return post('/api/program/period/' + action); }),
     consent: act(function () { return post('/api/program/period/consent', { signer: $('pgs').value, title: $('pgt').value, date: $('pgd').value, document: $('pgdoc').value }); }),
     role: async function (ref, sel) { try { await put('/api/program/staff/' + ref, { role: sel.value }); } catch (x) { alert(x.message); route(); } }

@@ -946,7 +946,8 @@ def submit(db: Session, org: str, pid: int, who: str) -> dict:
             return {"ok": False, "status": "busy", "message": "Another send of this claim is in progress."}
         s = db.get(AgentSubmission, existing.id)
     scope(db, org)
-    audit(db, org, who, "submission_started", task_id=task.id, proposal_id=p.id, inputs={"edi_sha": s.edi_sha}, detail=f"submission {s.id}, {s.environment}")
+    audit(db, org, who, "submission_started", task_id=task.id, proposal_id=p.id, inputs={"edi_sha": s.edi_sha},
+          detail=f"submission {s.id}, {s.environment}, path: clearinghouse (X12 837)")
     db.commit()
     try:
         res = conn.upload_x12(f"althais-agent-{p.id}.837", edi)
@@ -974,7 +975,8 @@ def submit(db: Session, org: str, pid: int, who: str) -> dict:
     case.basis_date = max(case.basis_date or "", sent_day)
     recovery._log(case, f"Sent by the Althais agents after {who} approved it ({s.environment}" + (f", reference {s.reference}" if s.reference else "") + ")", who)
     move(db, task, "submitted", who, inputs={"submission": s.id})
-    audit(db, org, who, "submission_sent", task_id=task.id, proposal_id=p.id, inputs={"reference": s.reference}, detail=f"submission {s.id}, {s.environment}")
+    audit(db, org, who, "submission_sent", task_id=task.id, proposal_id=p.id, inputs={"reference": s.reference},
+          detail=f"submission {s.id}, {s.environment}, path: clearinghouse (X12 837)")
     _notify(db, org, "sent", p)
     db.commit()
     return {"ok": True, "status": "sent", "submission": s.id, "reference": s.reference, "environment": s.environment, "message": s.message}
@@ -1006,7 +1008,7 @@ def _record_letter(db: Session, org: str, p: AgentProposal, task: AgentTask, cas
     case.basis_date = max(case.basis_date or "", sent_day)
     recovery._log(case, f"Letter approved by {who} in Agent review; the clinic sends it", who)
     move(db, task, "submitted", who, inputs={"submission": s.id})
-    audit(db, org, who, "letter_approved", task_id=task.id, proposal_id=p.id, inputs={"letter_sha": s.edi_sha}, detail=f"submission {s.id}, clinic sends")
+    audit(db, org, who, "letter_approved", task_id=task.id, proposal_id=p.id, inputs={"letter_sha": s.edi_sha}, detail=f"submission {s.id}, clinic sends, path: none (a letter the clinic mails or faxes)")
     db.commit()
     return {"ok": True, "status": "sent", "submission": s.id, "environment": "clinic", "reference": "letter", "message": s.message}
 

@@ -88,14 +88,59 @@ Confirmed finding → registry agent for its type:
 
 ## 7. Addendum (built after the above)
 
-- **Execution hierarchy**: every registry step lists its paths in order (clearinghouse/X12 → EHR API → screen
-  automation) with "available?"; the path a step used is written to the audit log.
-- **Recorder → agent**: explicit "record this task" mode producing step templates with typed variable slots (no
-  values, no screenshots), compiled to a parameterized workflow with preconditions, read-back verification and
-  stop-and-escalate. Runs as a dry run against the mock EMR / athena sandbox only; writes need approval. Epic and other
-  vendors whose terms may forbid automation are blocked without written permission.
-- **Value-based care**: HCC suggestions from chart evidence with verbatim quotes (coder approves), quality-gap lists
-  from a payer CSV, and acceptance tracking. Mapping files and licensing are documented where they're used.
+### Change 1: execution hierarchy
+Every registry step lists its paths in order (clearinghouse/X12 → EHR API → screen automation) with "API available?"
+(`registry.paths_for` / `choose`; shown on the Findings page). EHR-API *writes* are never available in this build.
+The path a step used goes into the audit log (`program_path` on dispatch; agent_loop's submission entries now end
+"path: clearinghouse (X12 837)", a letter "path: none (a letter the clinic mails or faxes)").
+
+### Change 2: Recorder → agent (`recorder.py`, `recorder_driver.py`, extension-observe 0.3.0)
+- **Recording**: in the Ops Observer popup, "Record this task" → the employee does the task once → "Stop and send" with
+  a name. Each step is a template: screen (ids collapsed to `:x`), control (label, role, and a name/id only when it
+  looks stable), action, and for a field a variable slot `{subscriber_id}`. The value typed is never read. The server
+  refuses the whole recording if any step carries anything else (a `value` key, a label that looks like a person or a
+  number, a literal in the variable slot). Needs the clinic's recorded consent.
+- **Compiling** (admin, Observation period page → Recorded tasks): preconditions per step (right screen, no dialog
+  open, exactly one matching control), read-back after every fill, and the stop list.
+- **Running**: `dry_run` first (finds every control, writes nothing); `live` only after a clean dry run, only with a
+  named approver, only on a test host (127.0.0.1 / the mock EMR / athena Preview). Stops and escalates on: a dialog,
+  an unexpected screen, a missing or ambiguous control, a read-back mismatch. The run log holds variable names, never
+  values. Each run is audited with mode, outcome, path and approver.
+- **Vendor terms**: hosts for Epic (incl. MyChart), athenaOne (outside Preview), Oracle Health and Experity are blocked
+  unless an admin records the vendor's written permission (`/api/program/vendor-permissions`). Epic's terms are the
+  strictest; do not automate an Epic screen without it.
+- **Not built yet**: a per-clinic service account and secret for a live sandbox login (the runner takes an already
+  signed-in page), and a scheduled runner. Live runs are invoked from code/tests today, not from the UI. Deliberate:
+  the first live run against a real sandbox should be watched.
+
+### Change 3: value-based care (`vbc.py`; Clinic tools → Value-based care)
+- **HCC suggestions**: notes in (`/api/program/vbc/visits`), conditions the note documents *and addresses* (MEAT) but
+  the visit didn't code, each with a verbatim sentence from the note. Negated, family-history, past-history-list and
+  "risk of / screen for" mentions are skipped; a more specific code replaces the general one. Two extractors: rules
+  (default, no model) and model (chart_extract's backends; BAA-covered only for real notes; de-identified; a quote not
+  found verbatim drops the suggestion). Evidence is sealed at rest. A coder accepts or rejects each (reject needs a
+  reason); nothing is put on a claim.
+- **Quality gaps**: structured facts per patient in, CSV out (`/api/program/vbc/gaps.csv`): pseudonymous patient ref
+  (HMAC with a key derived from the clinic data key), measure, gap, last date. No names, chart numbers or birth dates.
+- **Acceptance**: accepted / rejected / waiting and rate per category and per extractor.
+- **Gate**: patient data only in a test-mode clinic or after Althais confirms the signed BAA (same flag as observation).
+- **Licensing**: the shipped mapping is a SYNTHETIC TEST MAPPING (made-up categories). For real use load CMS's
+  published CMS-HCC ICD-10 mapping for the payment year with `vbc.load_mapping()` (US government work; ICD-10-CM is
+  CDC/NCHS; both free). The three measures are simplified from CMS eCQMs CMS122, CMS165, CMS130 on structured fields;
+  the official value sets come from VSAC (free UMLS licence) and include CPT (AMA licence, not signed), so none are
+  shipped. HEDIS is NCQA's and is not implemented.
+
+### Change 4: evals
+- `python -m clinic_program.evaluate --seeds 10` → `docs/CLINIC_PROGRAM_EVAL.md` (discovery + dispatch).
+- `python -m clinic_program.recorder_eval` → `docs/RECORDER_EVAL.md`: replay on the mock portal with a real browser
+  (10/10), 7/7 injected UI changes handled (a moved button proceeds; a renamed field, popup, duplicate control, a field
+  that rewrites its value, an alert after submit, the wrong screen all stop), 0 writes without approval, path choice
+  48/48 with 0 screen steps while an API path was available.
+- `python -m clinic_program.vbc_eval` → `docs/VBC_EVAL.md`: rules extractor 98.7% precision, 82.0% recall, 100% of
+  quotes verbatim; gap CSV exact on 2000/2000 synthetic patients. The notes are written to trip the extractor (unknown
+  phrasings, risk mentions, negated-but-addressed). The "risk of" filter and the "no X exacerbation" rule were added
+  after the first run showed those errors (first run: 94.8% / 77.0%), so this eval is not blind; real accuracy needs
+  a coder-labelled sample of real notes after the BAA.
 
 ## 8. Ground rules this code enforces (tests prove each)
 

@@ -139,6 +139,45 @@
     pageAt = Date.now();
   }
 
+  // ── "Record this task" (started by the employee in the popup; separate from passive observation) ─────────────────
+  // Each step is a template: the screen, the control's identity (label, role, and its name or id when stable), the action,
+  // and for a typed field a variable slot ("{subscriber_id}"). The value typed is NEVER read into a step.
+  let rec = false;
+  const slot = (s: string) => "{" + (s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").replace(/^(\d)/, "f_$1").slice(0, 30) || "value") + "}";
+  const risky = (s: string) => !s || s.length > 60 || /\d{3,}|@|\b[A-Z][a-z'-]+,\s*[A-Z]/.test(s);
+  const stable = (v: string | null) => v && /^[A-Za-z][A-Za-z0-9_-]{0,40}$/.test(v) && !/\d{3,}/.test(v) ? v : undefined;
+  function screenTpl(): string {
+    const site = pol && R.siteFor(pol.sites, location.href);
+    const app = String((site && site.app) || location.hostname).toLowerCase().replace(/[^a-z0-9.-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "app";
+    const path = location.pathname.split("/").map((s) => /\d{3,}|^[0-9a-f-]{16,}$/i.test(s) ? ":id" : s.toLowerCase()).join("/");
+    return app + ":" + (path || "/");
+  }
+  function recStep(step: Record<string, unknown>) {
+    try { chrome.runtime.sendMessage({ t: "rec_step", step }).catch(() => {}); } catch (e) { rec = false; }
+  }
+  document.addEventListener("click", (e) => {
+    if (!rec || !on) return;
+    const el = (e.target as Element | null)?.closest("button,a,[role=button],input[type=submit],input[type=button]") as HTMLElement | null;
+    if (!el) return;
+    const name = controlLabel(el).trim();
+    if (risky(name)) return;                         // a control named like a person or a number isn't recorded
+    const submit = el.matches("button[type=submit],input[type=submit]") || (el.tagName === "BUTTON" && !el.getAttribute("type") && !!el.closest("form"));
+    recStep({ action: submit ? "submit" : "click", screen: screenTpl(),
+              control: { label: name, role: el.tagName === "A" ? "link" : "button", ...(stable(el.id) ? { id: el.id } : {}) }, variable: null });
+  }, true);
+  document.addEventListener("change", (e) => {
+    if (!rec || !on) return;
+    const el = e.target as HTMLElement;
+    if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement) || sensitiveField(el, fieldLabel(el))) return;
+    const name = fieldLabel(el).trim();
+    if (risky(name)) return;
+    const role = el instanceof HTMLSelectElement ? "combobox" : el instanceof HTMLInputElement && el.type === "date" ? "date" :
+      el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio") ? el.type : "textbox";
+    recStep({ action: el instanceof HTMLSelectElement ? "select" : "type", screen: screenTpl(),
+              control: { label: name, role, ...(stable(el.getAttribute("name")) ? { name: el.getAttribute("name") } : {}), ...(stable(el.id) ? { id: el.id } : {}) },
+              variable: slot(name) });
+  }, true);
+
   // ── start: ask the background whether to observe here ───────────────────────────────────────────────────────────
   function apply(st: any) {
     pol = st && st.policy ? st.policy : null;
@@ -146,7 +185,11 @@
     if (on) nav();
   }
   chrome.runtime.sendMessage({ t: "hello" }).then(apply).catch(() => {});
-  chrome.runtime.onMessage.addListener((msg) => { if (msg && msg.t === "state") apply(msg.state); });
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg && msg.t === "state") apply(msg.state);
+    if (msg && msg.t === "rec") { rec = !!msg.on; if (rec && on) recStep({ action: "navigate", screen: screenTpl() }); }
+  });
+  chrome.runtime.sendMessage({ t: "rec_state" }).then((r) => { rec = !!(r && r.on); }).catch(() => {});
   setInterval(() => { if (on) nav(); }, 1000);
   // A single-page app changes its address from its own click handler (history.pushState fires no event), so look again
   // just after each click, submit and Enter too: a screen opened and left within a second is still recorded.

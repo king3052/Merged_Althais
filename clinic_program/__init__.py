@@ -3,6 +3,6 @@ See docs/CLINIC_PROGRAM.md. Importing the package registers its hooks into both 
 
 
 def register() -> None:
-    from clinic_program import dispatch, observation
+    from clinic_program import dispatch, observation, recorder, vbc  # noqa: F401  (recorder, vbc: their tables)
     observation.register_hooks()
     dispatch.register_hooks()

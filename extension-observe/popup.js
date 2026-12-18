@@ -16,6 +16,7 @@
             return;
         }
         const st = s.state, site = tab && tab.url ? R.siteFor(st.policy.sites, tab.url) : null;
+        const rs = await ask({ t: "rec_state" });
         const g = site ? s.sites.find((x) => x.match === site.match) : null;
         const missing = s.sites.filter((x) => !x.granted);
         let head;
@@ -31,6 +32,8 @@
       ${missing.length ? `<button class=primary id=grant>Allow ${missing.length} approved site${missing.length > 1 ? "s" : ""}</button>` : ""}
       <div class=row>${st.observing ? `<button id=pause>Pause observation</button>` : st.paused_by === "employee" && st.org_status === "active" ? `<button class=primary id=resume>Resume</button>` : ""}
       <button id=opts>What's collected</button></div>
+      ${st.observing && site && g && g.granted ? (rs.on ? `<div class="st on"><b>Recording a task · ${rs.steps} steps</b><span>Screens, buttons and which fields you fill. Never what you type.</span></div><button class=primary id=recstop>Stop and send</button>`
+            : `<button id=recstart>Record this task</button>`) : ""}
       <p class=meta>Employee id ${esc(st.pid)} · ${s.queued} waiting to send${s.dropped ? ` · ${s.dropped} dropped (queue full)` : ""}${s.last_sent ? ` · last sent ${new Date(s.last_sent).toLocaleTimeString()}` : ""}</p>
       ${s.last_error ? `<p class=warn>${esc(s.last_error)}</p>` : ""}`;
         const on = (id, fn) => { const b = document.getElementById(id); if (b)
@@ -39,6 +42,13 @@
         on("resume", async () => { const r = await ask({ t: "control", action: "resume" }); if (!r.ok)
             alert(r.error); draw(); });
         on("opts", () => chrome.runtime.openOptionsPage());
+        on("recstart", async () => { await ask({ t: "rec_start" }); draw(); });
+        on("recstop", async () => {
+            const name = prompt("Name this task (for example: Prior authorization request). No patient details.");
+            const r = await ask({ t: "rec_stop", name: name || "" });
+            alert(r.ok ? `Sent: ${r.steps} steps. An administrator reviews it before Althais can use it.` : (r.error || "Not sent."));
+            draw();
+        });
         // Chrome closes a popup when its permission prompt opens (and the prompt with it), so ask from the options tab.
         on("grant", () => { chrome.tabs.create({ url: chrome.runtime.getURL("options.html#grant") }); window.close(); });
     }

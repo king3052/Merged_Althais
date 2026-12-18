@@ -218,3 +218,155 @@ def demo(request: Request, db=Depends(_db)):
         return _err(PermissionError("The synthetic clinic loads only into a test-mode clinic."), 403)
     from clinic_program import synthetic
     return synthetic.load_into(db, org, u.email)
+
+
+# ── the recorder (addendum, Change 2) ──────────────────────────────────────────────────────────────────────────
+
+@router.post("/api/program/recordings")
+async def recording_upload(request: Request, db=Depends(_db)):
+    """From the Ops Observer extension ("Record this task"), with the browser's device token. Templates only: a step
+    that carries anything else (a value) refuses the whole recording."""
+    from clinic_program import recorder
+    from opsintel.observe_api import _device
+    org, e, bad = _device(db, request.headers.get("authorization", ""))
+    if bad:
+        return bad
+    if e.status != "active":
+        return _err(PermissionError("This browser is paused."), 403)
+    b = await _body(request)
+    try:
+        r = recorder.save(db, org, str(b.get("name") or ""), str(b.get("host") or ""), observation._ref(org, "ops", e.pid), b.get("steps"))
+    except recorder.RecorderError as x:
+        return _err(x)
+    return {"recording": recorder.view(r)}
+
+
+@router.get("/api/program/recordings")
+def recordings(request: Request, db=Depends(_db)):
+    from clinic_program import recorder
+    u, org, bad = _who(request, db, "biller")
+    if bad:
+        return bad
+    rows = db.scalars(select(recorder.Recording).where(recorder.Recording.org_key == org).order_by(recorder.Recording.id.desc()).limit(100))
+    runs = db.scalars(select(recorder.WorkflowRun).where(recorder.WorkflowRun.org_key == org).order_by(recorder.WorkflowRun.id.desc()).limit(50))
+    return {"recordings": [recorder.view(r) for r in rows],
+            "runs": [{"id": w.id, "recording_id": w.recording_id, "mode": w.mode, "status": w.status, "approved_by": w.approved_by,
+                      "escalation": w.escalation, "at": w.created_at.isoformat() + "Z"} for w in runs]}
+
+
+@router.post("/api/program/recordings/{rid}/compile")
+def recording_compile(rid: int, request: Request, db=Depends(_db)):
+    from clinic_program import recorder
+    u, org, bad = _who(request, db, "admin")
+    if bad:
+        return bad
+    try:
+        r = recorder.compile_recording(db, org, rid, u.email)
+    except recorder.RecorderError as x:
+        return _err(x)
+    return {"recording": recorder.view(r), "definition": __import__("json").loads(r.definition)}
+
+
+@router.post("/api/program/vendor-permissions")
+async def vendor_permission(request: Request, db=Depends(_db)):
+    """Admin: record the written permission a restricted vendor (Epic...) gave for automated access at this clinic."""
+    from clinic_program import recorder
+    u, org, bad = _who(request, db, "admin")
+    if bad:
+        return bad
+    b = await _body(request)
+    try:
+        recorder.record_permission(db, org, str(b.get("vendor") or ""), str(b.get("document") or ""), u.email)
+    except recorder.RecorderError as x:
+        return _err(x)
+    return {"ok": True}
+
+
+# ── value-based care (addendum, Change 3) ──────────────────────────────────────────────────────────────────────
+
+def _phi_ok(db, org) -> bool:
+    """Patient data only in a test-mode clinic (synthetic) or once Althais has confirmed the clinic's signed BAA."""
+    if al.is_sandbox(org):
+        return True
+    p = observation.latest(db, org)
+    return bool(p and p.baa_confirmed)
+
+
+@router.get("/api/program/vbc")
+def vbc_state(request: Request, db=Depends(_db)):
+    from clinic_program import vbc
+    u, org, bad = _who(request, db, "biller")
+    if bad:
+        return bad
+    rows = db.scalars(select(vbc.VbcSuggestion).where(vbc.VbcSuggestion.org_key == org)
+                      .order_by((vbc.VbcSuggestion.status != "pending"), vbc.VbcSuggestion.id.desc()).limit(200))
+    return {"suggestions": [vbc.view(s) for s in rows], "acceptance": vbc.acceptance(db, org), "mapping_note": vbc.MAPPING_NOTE,
+            "measures": vbc.MEASURES, "phi_allowed": _phi_ok(db, org), "test_mode": al.is_sandbox(org)}
+
+
+@router.post("/api/program/vbc/visits")
+async def vbc_visits(request: Request, db=Depends(_db)):
+    """Visit notes in (JSON: {"visits": [{"patient_id","visit_id","note","coded":[icd10]}]}), suggestions stored."""
+    from clinic_program import vbc
+    u, org, bad = _who(request, db, "biller")
+    if bad:
+        return bad
+    if not _phi_ok(db, org):
+        return _err(PermissionError("No patient data until Althais confirms the clinic's signed BAA."), 403)
+    b = await _body(request)
+    visits = [v for v in (b.get("visits") or []) if isinstance(v, dict) and v.get("note") and v.get("visit_id") and v.get("patient_id")]
+    if not visits or len(visits) > 500:
+        return _err(ValueError("Send 1 to 500 visits, each with patient_id, visit_id and note."))
+    return vbc.review_visits(db, org, visits, synthetic=al.is_sandbox(org))
+
+
+@router.post("/api/program/vbc/demo")
+def vbc_demo(request: Request, db=Depends(_db)):
+    from clinic_program import vbc, vbc_eval
+    import random
+    u, org, bad = _who(request, db, "admin")
+    if bad:
+        return bad
+    if not al.is_sandbox(org):
+        return _err(PermissionError("Synthetic charts load only into a test-mode clinic."), 403)
+    rng = random.Random()
+    return vbc.review_visits(db, org, [vbc_eval.visit(rng, i) for i in range(40)], synthetic=True)
+
+
+@router.post("/api/program/vbc/{sid}/decide")
+async def vbc_decide(sid: int, request: Request, db=Depends(_db)):
+    from clinic_program import vbc
+    u, org, bad = _who(request, db, "biller")
+    if bad:
+        return bad
+    b = await _body(request)
+    try:
+        s = vbc.decide(db, org, sid, str(b.get("decision") or ""), u.email, str(b.get("reason") or ""))
+    except vbc.VbcError as x:
+        return _err(x)
+    return {"suggestion": vbc.view(s)}
+
+
+@router.post("/api/program/vbc/gaps.csv")
+async def vbc_gaps(request: Request, db=Depends(_db)):
+    """Structured facts per patient in (JSON {"patients": [...]}, see vbc.gaps_for), the open-gap CSV out. In a
+    test-mode clinic with no body, a synthetic panel."""
+    from fastapi.responses import Response
+    from clinic_program import vbc, vbc_eval
+    import random
+    u, org, bad = _who(request, db, "biller")
+    if bad:
+        return bad
+    if not _phi_ok(db, org):
+        return _err(PermissionError("No patient data until Althais confirms the clinic's signed BAA."), 403)
+    b = await _body(request)
+    pats = [p for p in (b.get("patients") or []) if isinstance(p, dict) and p.get("patient_id")]
+    if not pats:
+        if not al.is_sandbox(org):
+            return _err(ValueError("Send patients."))
+        rng = random.Random()
+        pats = [vbc_eval.patient(rng, i) for i in range(60)]
+    al.audit(db, org, u.email, "vbc_gaps_export", detail=f"{len(pats)} patients")
+    db.commit()
+    return Response(vbc.gaps_csv(org, pats), media_type="text/csv",
+                    headers={"content-disposition": "attachment; filename=quality-gaps.csv"})

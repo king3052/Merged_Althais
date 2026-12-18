@@ -529,7 +529,7 @@ const agoText=iso=>{const a=ago(iso);return a==='now'?'just now':a+' ago'};   //
 async function j(u,o){const r=await fetch(u,Object.assign({credentials:'same-origin',headers:{'Content-Type':'application/json'}},o||{}));const b=await r.json().catch(()=>({}));if(!r.ok)throw new Error(b.error||b.detail||('HTTP '+r.status));return b}
 const post=(u,b)=>j(u,{method:'POST',body:JSON.stringify(b||{})});
 const ADMIN=ME.role==='admin';
-const I={findings:'<path d="M4 5h10M4 10h7M4 15h5"/><circle cx=16.5 cy=15.5 r=3.5 /><path d="m19 18 2 2"/>',program:'<circle cx=12 cy=12 r=3 /><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/>',signout:'<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l4-4-4-4M14 12H4"/>',
+const I={vbc:'<path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/><path d="M8 12h2l1-2 2 4 1-2h2"/>',findings:'<path d="M4 5h10M4 10h7M4 15h5"/><circle cx=16.5 cy=15.5 r=3.5 /><path d="m19 18 2 2"/>',program:'<circle cx=12 cy=12 r=3 /><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/>',signout:'<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l4-4-4-4M14 12H4"/>',
  overview:'<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>',
  discovery:'<circle cx=11 cy=11 r=6.5 /><path d="m20 20-4.2-4.2"/>',
  chat:'<path d="M5 18.5V7a2.5 2.5 0 0 1 2.5-2.5h9A2.5 2.5 0 0 1 19 7v6.5a2.5 2.5 0 0 1-2.5 2.5H9z"/><path d="M9 9.5h6M9 12.5h3.5"/>',
@@ -543,7 +543,7 @@ const I={findings:'<path d="M4 5h10M4 10h7M4 15h5"/><circle cx=16.5 cy=15.5 r=3.
  sliders:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx=16 cy=7 r=2 /><circle cx=10 cy=17 r=2 />',x:'<path d="M6 6l12 12M18 6 6 18"/>'};
 const ico=(k,s=18)=>`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round>${I[k]}</svg>`;
 const NAV=[['Workspace',[...(ME.test_site?[['start','Start here']]:[]),['command','Command Center'],['agent','Discovery Agent'],['findings','Findings'],['employees','AI Employees'],['ask','Ask Althais'],['approvals','Approvals']]],
- ['Clinic tools',[['trials','Trial matching'],['autofill','Autofill'],['taskmining','Task mining']]],
+ ['Clinic tools',[['trials','Trial matching'],['autofill','Autofill'],['taskmining','Task mining'],['vbc','Value-based care']]],
  ['Intelligence',[['organization','Organization'],['workflows','Workflows'],['impact','Impact']]],
  ['Configuration',[['program','Observation period'],['integrations','Integrations'],['governance','Governance'],['advanced','Advanced Engineering']]]];
 // routes kept outside the sidebar (reached from Advanced Engineering and from links): their titles, and the nav item they belong to
@@ -617,7 +617,7 @@ const VIEWS={start:()=>toolView('start'),trials:()=>toolView('trials'),autofill:
  command:()=>OpsTeam.home(),agent:a=>OpsTeam.agent(a),employees:a=>OpsTeam.employees(a),approvals:a=>OpsTeam.approvals(a),onboarding:a=>OpsTeam.onboarding(a),
  organization:()=>OpsTeam.organization(),opportunity:a=>OpsTeam.opportunity(a),advanced:()=>OpsTeam.advanced(),console:()=>PF.command(),
  discovery:a=>PF.discovery(a),ask:vAsk,engineering:a=>PF.engineering(a),models:a=>PF.models(a),workforce:()=>OpsWF.agents(),
- intelligence:vIntelligence,workflows:()=>PF.workflows(),impact:()=>PF.impact(),integrations:()=>PF.integrations(),observation:()=>OpsObserve.page(),findings:()=>OpsProgram.findings(),program:()=>OpsProgram.period(),governance:()=>PF.governance()};
+ intelligence:vIntelligence,workflows:()=>PF.workflows(),impact:()=>PF.impact(),integrations:()=>PF.integrations(),observation:()=>OpsObserve.page(),findings:()=>OpsProgram.findings(),program:()=>OpsProgram.period(),vbc:()=>OpsProgram.vbc(),governance:()=>PF.governance()};
 const ALIAS={overview:'command',chat:'ask',agents:'workforce',permissions:'governance',team:'employees','task-mining':'taskmining',observe:'taskmining'};
 const TITLES=Object.assign(Object.fromEntries(NAV.flatMap(g=>g[1])),Object.fromEntries(Object.entries(HIDDEN).map(([k,v])=>[k,v[0]])));
 let ROUTE_N=0;

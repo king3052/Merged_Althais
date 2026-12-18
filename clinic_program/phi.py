@@ -47,7 +47,9 @@ BASE_WORDS = {"schedule", "scheduling", "visit", "visits", "check-in", "checkin"
               "patient", "insurance", "claim", "claims", "submit claim", "eligibility", "coverage", "authorization", "orders",
               "results", "documents", "notes", "chart", "summary", "settings", "reports", "search", "home", "dashboard", "inbox",
               "messages", "view", "edit", "new", "list", "detail", "details", "history", "ledger", "payments", "remits", "era",
-              "appeal", "appeals", "denial", "denials", "scrubber", "rejections", "status"}
+              "appeal", "appeals", "denial", "denials", "scrubber", "rejections", "status",
+              # Althais's own test screens (the mock EMR and payer portal), so a recorded workflow can tell them apart
+              "static", "mock-emr", "mock-dental", "portal.html", "register.html", "patient.html", "claim.html", "chart.html", "index.html"}
 
 
 def vocabulary(extra=()) -> set:
