@@ -73,7 +73,22 @@
       ${missing.length ? `<p><button class=primary id=grant>Allow ${missing.length} approved site${missing.length > 1 ? "s" : ""}</button> <span class=meta>Chrome will ask you to confirm.</span></p>` : `<p class=meta>All approved sites are allowed in this browser.</p>`}
       <h3>Collected on approved sites</h3><ul>${capList(st.policy.capture)}</ul>${never}
       <p class=meta>Events are cleaned in this browser before sending, sent in batches, and kept for ${st.policy.retention_days} days.</p>
+      <h3>What was recorded about you</h3><div id=me><p class=meta>Loading…</p></div>
       <p><button id=leave class=danger>Leave observation</button></p>`;
+        ask({ t: "me" }).then((m) => {
+            const box = document.getElementById("me");
+            if (!box)
+                return;
+            if (!m || m.error) {
+                box.innerHTML = `<p class=meta>${esc((m && m.error) || "Not available for your organization.")}</p>`;
+                return;
+            }
+            const acts = Object.entries(m.by_action || {}).map(([k, v]) => `${esc(k.replace(/_/g, " "))}: ${esc(v)}`).join(" · ");
+            box.innerHTML = `<p>${esc(m.events)} steps kept over ${esc(m.days)} day${m.days === 1 ? "" : "s"}${m.period ? ` (observation ${esc(m.period.start_date)} to ${esc(m.period.end_date)}, ${esc(m.period.status)})` : ""}. ${esc(m.kept)}</p>
+        ${acts ? `<p class=meta>${acts}</p>` : ""}
+        ${m.tasks && m.tasks.length ? `<table><tr><th>Task</th><th>Times</th><th>Your typical time</th><th>Clinic's fastest quarter</th></tr>${m.tasks.map((t) => `<tr><td>${esc(t.task)}</td><td>${esc(t.runs)}</td><td>${esc(t.my_median_min)} min</td><td>${t.fastest_quarter_min == null ? "not enough people to compare" : esc(t.fastest_quarter_min) + " min"}</td></tr>`).join("")}</table>` : ""}
+        <p class=meta>Only you see this page. ${esc(m.shown_to_managers)}</p>`;
+        });
         const g = document.getElementById("grant");
         if (g) {
             g.onclick = async () => {

@@ -62,6 +62,8 @@ def dispatch(db: Session, org: str, fid: int, who: str) -> Dispatch:
     f = findings.get(db, org, fid)
     if f.status != "confirmed":
         raise DispatchError("Only a confirmed finding can be dispatched. Confirm it first.")
+    if f.finding_type == "automation_candidate":
+        return _record_request(db, org, f, who)
     agent = registry.match(db, org, f.finding_type)
     if agent is None:
         return _engineering(db, org, f, who)
@@ -103,6 +105,19 @@ def _shadow(db: Session, org: str, f: ProgramFinding, agent, spec: dict, paths: 
                  sealed=seal(would) if would else "", status="shadow", by=who[:255])
     db.add(d)
     findings.move(db, f, "dispatched", who, f"{agent.name} (shadow): {summary['would_propose']} would-be proposal(s)")
+    db.commit()
+    return d
+
+
+def _record_request(db: Session, org: str, f: ProgramFinding, who: str) -> Dispatch:
+    """An automation candidate: no agent exists for this task yet, so ask the people who do it to record it once (the
+    recorder turns that into a workflow an agent runs, dry run first and with approval for every write)."""
+    from clinic_program import recorder
+    q = recorder.request_recording(db, org, f, who)
+    d = Dispatch(org_key=org, finding_id=f.id, agent_id="recorder", mode="record", summary=json.dumps({"record_request": q.id, "role": q.role}),
+                 status="open", by=who[:255])
+    db.add(d)
+    findings.move(db, f, "dispatched", who, f"recording requested from {(q.role or 'staff').replace('_', ' ')}")
     db.commit()
     return d
 

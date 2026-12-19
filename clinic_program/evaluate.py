@@ -83,10 +83,15 @@ def run_one(scenario: str, seed: int, days: int = 10) -> dict:
                     row["error_pct"] = round(abs(hit[field] - t[metric]) / t[metric] * 100, 1)
         rows.append(row)
     allowed_also = {x for t in truths for x in t.get("also", [])}
+    opps = [f for f in found if f["finding_type"] in discover.OPPORTUNITIES]
+    found = [f for f in found if f["finding_type"] not in discover.OPPORTUNITIES]     # opportunities aren't problems
     false_pos = [f for f in found if f["fingerprint"] not in explained and f["finding_type"] not in allowed_also]
     secondary = [f["finding_type"] for f in found if f["fingerprint"] not in explained and f["finding_type"] in allowed_also]
     return {"scenario": scenario, "seed": seed, "problems": rows, "false_positives": [{"type": f["finding_type"], "title": f["title"]} for f in false_pos],
-            "secondary": secondary, "findings": len(found)}
+            "secondary": secondary, "findings": len(found),
+            # automation candidates: the routine tasks should be offered; the deliberately non-routine one (working
+            # denials: same screens, a different back-and-forth every time) never should
+            "candidates": len(opps), "nonroutine_offered": sum(1 for f in opps if "denials" in json.dumps(f["evidence"]))}
 
 
 def run(seeds: int = 10) -> dict:
@@ -105,6 +110,8 @@ def run(seeds: int = 10) -> dict:
                 if "error_pct" in p:
                     s["errors"].append(p["error_pct"])
         summary[scen] = {"runs": len(rs), "false_positives": sum(len(r["false_positives"]) for r in rs),
+                         "candidates_per_run": round(sum(r["candidates"] for r in rs) / max(len(rs), 1), 1),
+                         "nonroutine_offered": sum(r["nonroutine_offered"] for r in rs),
                          "fp_examples": [fp for r in rs for fp in r["false_positives"]][:5],
                          "problems": {k: {**{x: v[x] for x in ("type", "runs", "detected", "dispatch_ok", "expected_dispatch")},
                                           "median_error_pct": round(st.median(v["errors"]), 1) if v["errors"] else None}
@@ -129,7 +136,12 @@ def markdown(res: dict) -> str:
         if s[scen]["fp_examples"]:
             out += ["Examples:", *[f"- `{x['type']}`: {x['title']}" for x in s[scen]["fp_examples"]], ""]
     out += ["## Clean clinic (nothing injected)", "", f"False positives: **{s['clean']['false_positives']}** across {s['clean']['runs']} runs "
-            "(every finding on a clean clinic counts as one).", ""]
+            "(every problem finding on a clean clinic counts as one).", "",
+            "## Automation candidates", "",
+            "Opportunities, not problems: a clean clinic still has routine work worth handing to an agent, so they aren't false positives. "
+            "The check is that the non-routine task built in (working denials: the same screens, a different back-and-forth every run) is never offered.", "",
+            "| Scenario | Candidates per run | Non-routine task offered |", "|---|---|---|",
+            *[f"| {k} | {s[k]['candidates_per_run']} | {s[k]['nonroutine_offered']} |" for k in ("strong", "subtle", "clean")], ""]
     if s["clean"]["fp_examples"]:
         out += ["Examples:", *[f"- `{x['type']}`: {x['title']}" for x in s["clean"]["fp_examples"]], ""]
     out += ["## How to read this", "",
@@ -156,7 +168,8 @@ def main(argv=None) -> int:
     print(json.dumps({k: {"false_positives": v["false_positives"], "detected": {p: f"{x['detected']}/{x['runs']}" for p, x in v["problems"].items()}}
                       for k, v in s.items()}, indent=1))
     strong = s["strong"]["problems"]
-    ok = all(v["detected"] == v["runs"] and v["dispatch_ok"] == v["runs"] for v in strong.values()) and s["clean"]["false_positives"] == 0
+    ok = all(v["detected"] == v["runs"] and v["dispatch_ok"] == v["runs"] for v in strong.values()) and s["clean"]["false_positives"] == 0 \
+        and all(s[k]["nonroutine_offered"] == 0 for k in s)
     return 0 if ok else 1
 
 

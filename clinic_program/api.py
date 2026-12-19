@@ -22,7 +22,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 
 import agent_loop as al
-from clinic_program import dispatch, findings, observation, registry
+from clinic_program import discover, dispatch, findings, observation, registry
 from clinic_program.models import PhiRejection, WorkflowEvent
 from opsintel.api import _body, _db, _who
 
@@ -235,7 +235,8 @@ async def recording_upload(request: Request, db=Depends(_db)):
         return _err(PermissionError("This browser is paused."), 403)
     b = await _body(request)
     try:
-        r = recorder.save(db, org, str(b.get("name") or ""), str(b.get("host") or ""), observation._ref(org, "ops", e.pid), b.get("steps"))
+        r = recorder.save(db, org, str(b.get("name") or ""), str(b.get("host") or ""), observation._ref(org, "ops", e.pid), b.get("steps"),
+                          request_id=int(b.get("request_id") or 0))
     except recorder.RecorderError as x:
         return _err(x)
     return {"recording": recorder.view(r)}
@@ -249,7 +250,8 @@ def recordings(request: Request, db=Depends(_db)):
         return bad
     rows = db.scalars(select(recorder.Recording).where(recorder.Recording.org_key == org).order_by(recorder.Recording.id.desc()).limit(100))
     runs = db.scalars(select(recorder.WorkflowRun).where(recorder.WorkflowRun.org_key == org).order_by(recorder.WorkflowRun.id.desc()).limit(50))
-    return {"recordings": [recorder.view(r) for r in rows],
+    reqs = db.scalars(select(recorder.RecordRequest).where(recorder.RecordRequest.org_key == org).order_by(recorder.RecordRequest.id.desc()).limit(50))
+    return {"requests": [recorder.request_view(q) for q in reqs], "recordings": [recorder.view(r) for r in rows],
             "runs": [{"id": w.id, "recording_id": w.recording_id, "mode": w.mode, "status": w.status, "approved_by": w.approved_by,
                       "escalation": w.escalation, "at": w.created_at.isoformat() + "Z"} for w in runs]}
 
@@ -370,3 +372,48 @@ async def vbc_gaps(request: Request, db=Depends(_db)):
     db.commit()
     return Response(vbc.gaps_csv(org, pats), media_type="text/csv",
                     headers={"content-disposition": "attachment; filename=quality-gaps.csv"})
+
+
+# ── the staff member's own view, and recording requests (both from the extension, with its device token) ─────────
+
+def _device_staff(request, db):
+    """(org, enrollment, staff_ref, role, error) for the extension calling with its device token."""
+    from opsintel.observe_api import _device
+    org, e, bad = _device(db, request.headers.get("authorization", ""))
+    if bad:
+        return None, None, "", "", bad
+    ref = observation._ref(org, "ops", e.pid)
+    return org, e, ref, observation.roles(db, org).get(ref, "unknown"), None
+
+
+@router.get("/api/program/me")
+def about_me(request: Request, db=Depends(_db)):
+    """What observation recorded about the person asking, and how their tasks compare with the clinic's fastest quarter.
+    Only for them: findings shown to managers are by role (see discover._role_view)."""
+    from collections import Counter
+    from clinic_program import mining
+    org, e, ref, role, bad = _device_staff(request, db)
+    if bad:
+        return bad
+    p = observation.latest(db, org)
+    evs = observation.events(db, org, p.id) if p else []
+    mine = [x for x in evs if x["staff_ref"] == ref]
+    ts = mining.tasks(evs)
+    tasks = mining.about(ts, ref)[:20]
+    for t in tasks:
+        t["task"] = discover._short(t.pop("task_key"))
+    pv = observation.view(p, org)
+    return {"period": pv and {k: pv[k] for k in ("status", "start_date", "end_date")},
+            "role": role, "events": len(mine), "by_action": dict(Counter(x["action_type"] for x in mine)),
+            "days": mining.observed_days(mine) if mine else 0, "tasks": tasks,
+            "kept": "For each step: the kind of action, the screen (with record numbers removed), the time and how long it took.",
+            "shown_to_managers": "Findings by role only, never by person. A role is named only when 3 or more people in it did the task."}
+
+
+@router.get("/api/program/record-requests")
+def record_requests(request: Request, db=Depends(_db)):
+    from clinic_program import recorder
+    org, e, ref, role, bad = _device_staff(request, db)
+    if bad:
+        return bad
+    return {"requests": [recorder.request_view(q) for q in recorder.open_requests(db, org, role)]}

@@ -96,7 +96,22 @@ class VendorPermission(Base):
     at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
 
 
-TABLES = ("program_recordings", "program_workflow_runs", "program_vendor_permissions")
+class RecordRequest(Base):
+    """An automation candidate a person confirmed: the extension asks the people in the task's role to record it."""
+    __tablename__ = "program_record_requests"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    org_key: Mapped[str] = mapped_column(String(64), index=True)
+    finding_id: Mapped[int] = mapped_column(Integer, index=True)
+    name: Mapped[str] = mapped_column(String(160))                     # the task, by its screens (no patient detail)
+    screens: Mapped[str] = mapped_column(Text, default="[]")           # the usual path, screen templates
+    role: Mapped[str] = mapped_column(String(40), default="")
+    status: Mapped[str] = mapped_column(String(12), default="open")    # open | recorded | closed
+    recording_id: Mapped[int] = mapped_column(Integer, default=0)
+    by: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
+
+
+TABLES = ("program_recordings", "program_workflow_runs", "program_vendor_permissions", "program_record_requests")
 Base.metadata.create_all(engine, tables=[Base.metadata.tables[t] for t in TABLES])
 try:
     with engine.begin() as _c:
@@ -175,7 +190,37 @@ def record_permission(db: Session, org: str, vendor: str, document: str, who: st
     db.commit()
 
 
-def save(db: Session, org: str, name: str, host: str, staff_ref: str, steps: list) -> Recording:
+def request_view(q: RecordRequest) -> dict:
+    return {"id": q.id, "finding_id": q.finding_id, "name": q.name, "screens": json.loads(q.screens or "[]"), "role": q.role,
+            "status": q.status, "recording_id": q.recording_id, "at": q.created_at.isoformat() + "Z"}
+
+
+def open_requests(db: Session, org: str, role: str = "") -> List[RecordRequest]:
+    """Open requests for a role ("" or "unknown" sees every open request: a person without a role set may still do it)."""
+    q = select(RecordRequest).where(RecordRequest.org_key == org, RecordRequest.status == "open")
+    rows = db.scalars(q.order_by(RecordRequest.id)).all()
+    return [r for r in rows if not role or role == "unknown" or not r.role or r.role == role]
+
+
+def request_recording(db: Session, org: str, finding, who: str) -> RecordRequest:
+    """From a confirmed automation candidate: one open request per finding."""
+    have = db.scalar(select(RecordRequest).where(RecordRequest.org_key == org, RecordRequest.finding_id == finding.id))
+    if have:
+        return have
+    ev = json.loads(finding.evidence or "{}")
+    c = ev.get("counts") or {}
+    path = c.get("path") or []
+    names = [p.split(" | ")[-1] if " | " in p else p.split(":", 1)[-1] for p in path]
+    title = " → ".join(dict.fromkeys(names)) or "a routine task"          # screen names only: no counts, no numbers
+    q = RecordRequest(org_key=org, finding_id=finding.id, name=title[:160], screens=json.dumps(path),
+                      role=str(c.get("role") or "")[:40], by=who[:200])
+    db.add(q)
+    db.flush()
+    al.audit(db, org, who, "program_record_request", detail=f"request {q.id} for finding {finding.id}, role {q.role or 'any'}")
+    return q
+
+
+def save(db: Session, org: str, name: str, host: str, staff_ref: str, steps: list, request_id: int = 0) -> Recording:
     from clinic_program import observation
     p = observation.latest(db, org)
     if p is None or not p.consent_recorded_at:
@@ -197,6 +242,11 @@ def save(db: Session, org: str, name: str, host: str, staff_ref: str, steps: lis
     db.add(r)
     db.flush()
     al.audit(db, org, f"staff:{staff_ref[:8]}", "program_recording_saved", detail=f"recording {r.id}: {len(out)} steps on {host}")
+    if request_id:
+        q = db.scalar(select(RecordRequest).where(RecordRequest.org_key == org, RecordRequest.id == int(request_id)))
+        if q is not None and q.status == "open":
+            q.status, q.recording_id = "recorded", r.id
+            al.audit(db, org, f"staff:{staff_ref[:8]}", "program_record_request_done", detail=f"request {q.id} -> recording {r.id}")
     db.commit()
     return r
 
@@ -248,8 +298,9 @@ class Driver(Protocol):
 
 def _screen_matches(expected: str, driver: Driver) -> bool:
     path = expected.split(":", 1)[1].split(" | ")[0] if ":" in expected else expected
-    have = phi.vocab_template("x:" + driver.screen(), phi.vocabulary()).split(":", 1)[1].split(" | ")[0]
-    return have == path
+    screens = driver.screens() if hasattr(driver, "screens") else [driver.screen()]     # the page and its frames
+    words = phi.vocabulary()
+    return any(phi.vocab_template("x:" + s, words).split(":", 1)[1].split(" | ")[0] == path for s in screens)
 
 
 def is_test_host(host: str) -> bool:

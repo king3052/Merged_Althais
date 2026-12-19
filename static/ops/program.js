@@ -6,8 +6,8 @@
   'use strict';
   var S = null;
   var money = function (v) { return '$' + Math.round(v || 0).toLocaleString(); };
-  var REF = { outcomes: 'Outcomes', variance: 'Internal variance', rules: 'Rules', peers: 'Peers' };
-  var STATUS = { proposed: 'orange', confirmed: 'blue', dispatched: 'purple', resolved: 'green', rejected: 'gray', superseded: 'gray', recorded: 'orange', compiled: 'blue', dry_run_ok: 'green', pending: 'orange', accepted: 'green' };
+  var REF = { outcomes: 'Outcomes', variance: 'Internal variance', rules: 'Rules', volume: 'Volume', peers: 'Peers' };
+  var STATUS = { proposed: 'orange', confirmed: 'blue', dispatched: 'purple', resolved: 'green', rejected: 'gray', superseded: 'gray', recorded: 'orange', compiled: 'blue', dry_run_ok: 'green', pending: 'orange', accepted: 'green', open: 'orange', recorded: 'green' };
   var AGENT = { denials: 'Denials', appeals: 'Appeals', pre_send: 'Pre-send check', coding_feedback: 'Coding feedback', autofill: 'Autofill' };
   function put(u, b) { return j(u, { method: 'PUT', body: JSON.stringify(b || {}) }); }
   function pill(s) { return '<span class="pill ' + (STATUS[s] || 'gray') + '">' + e(s) + '</span>'; }
@@ -24,10 +24,11 @@
   // ── Findings ───────────────────────────────────────────────────────────────────────────────────────────────
   function card(f) {
     var nums = [f.estimated_dollars ? money(f.estimated_dollars) + '/mo' : '', f.estimated_hours_per_month ? f.estimated_hours_per_month + ' h/mo' : ''].filter(Boolean).join(' · ') || 'Delay or risk: not priced';
-    var agent = f.matched_agent_id ? (AGENT[f.matched_agent_id] || f.matched_agent_id) : 'No agent yet: an engineering case';
+    var cand = f.finding_type === 'automation_candidate', who = cand ? ((f.evidence.counts.role || 'staff').replace(/_/g, ' ') + (f.evidence.counts.role ? 's' : '')) : '';
+    var agent = cand ? 'Opportunity: record it once, then an agent runs it' : f.matched_agent_id ? (AGENT[f.matched_agent_id] || f.matched_agent_id) : 'No agent yet: an engineering case';
     var btns = '';
     if (f.status === 'proposed') btns = '<button class="btn sm" onclick="OpsProgram.decide(' + f.id + ',\'confirmed\',this)">Confirm</button><button class="btn sm ghost" onclick="OpsProgram.decide(' + f.id + ',\'rejected\',this)">Not a problem</button>';
-    if (f.status === 'confirmed' && S.admin) btns = '<button class="btn sm" onclick="OpsProgram.dispatch(' + f.id + ',this)">Dispatch to ' + e(f.matched_agent_id ? (AGENT[f.matched_agent_id] || f.matched_agent_id) : 'engineering') + '</button>';
+    if (f.status === 'confirmed' && S.admin) btns = '<button class="btn sm" onclick="OpsProgram.dispatch(' + f.id + ',this)">' + (cand ? 'Ask ' + e(who) + ' to record it' : 'Dispatch to ' + e(f.matched_agent_id ? (AGENT[f.matched_agent_id] || f.matched_agent_id) : 'engineering')) + '</button>';
     var peer = f.evidence.peer ? '<div class="small muted">Peers (' + f.evidence.peer.group_size + ' clinics): ' + e(String(f.evidence.peer.peers)) + '</div>' : '';
     return '<div class="panel pg-f"><div class=pg-fh><div><b>' + e(f.title) + '</b><div class="small muted">' + e(REF[f.reference_point_used] || f.reference_point_used) +
       ' · ' + e(f.finding_type.replace(/_/g, ' ')) + ' · ' + e(f.confidence) + ' confidence · ' + e(agent) + '</div></div><div class=pg-fn><b>' + nums + '</b>' + pill(f.status) + '</div></div>' +
@@ -50,7 +51,7 @@
   }
   function dispatchesHTML() {
     var rows = S.dispatches.map(function (d) {
-      return '<div class=tm-row><span>Finding ' + d.finding_id + ' → <b>' + e(d.mode === 'engineering' ? 'engineering case' : (AGENT[d.agent_id] || d.agent_id)) + '</b> <span class="small muted">' + e(d.mode) +
+      return '<div class=tm-row><span>Finding ' + d.finding_id + ' → <b>' + e(d.mode === 'engineering' ? 'engineering case' : d.mode === 'record' ? 'recording request to ' + ((d.summary.role || 'staff').replace(/_/g, ' ')) : (AGENT[d.agent_id] || d.agent_id)) + '</b> <span class="small muted">' + e(d.mode) +
         (d.tasks ? ' · ' + d.tasks + ' claim(s) in Agent review' : '') + (d.summary && d.summary.note ? ' · ' + e(d.summary.note) : '') + '</span></span>' + pill(d.status) + '</div>';
     }).join('');
     var cases = S.engineering_cases.map(function (c) {
@@ -85,8 +86,12 @@
         (last ? '<br><span class="small muted">Last run: ' + e(last.mode.replace('_', ' ')) + ', ' + e(last.status) + (last.approved_by ? ', approved by ' + e(last.approved_by) : '') + (last.escalation ? ' — ' + e(last.escalation) : '') + '</span>' : '') +
         '</span><span>' + pill(r.status) + (S.admin && r.status === 'recorded' ? ' <button class="btn sm" onclick="OpsProgram.compile(' + r.id + ',this)">Compile</button>' : '') + '</span></div>';
     }).join('');
+    var reqs = (R.requests || []).map(function (q) {
+      return '<div class=tm-row><span>Asked of ' + e(q.role ? q.role.replace(/_/g, ' ') + 's' : 'staff') + ': <b>' + e(q.name) + '</b></span>' + pill(q.status) + '</div>';
+    }).join('');
     return '<div class=panel style="padding:18px"><b>Recorded tasks</b><p class="small muted">From "Record this task" in the extension. Only screens, buttons and which fields were filled are kept, never the values. ' +
       'A compiled task runs as a dry run (no writes) before it can run for real, and every real run needs a person\'s approval. Synthetic patients and sandbox systems only.</p>' +
+      (reqs ? '<p class="small muted" style="margin-top:10px">Recording requests (from confirmed automation candidates; staff see them in the extension)</p>' + reqs : '') +
       (rows || '<p class="small muted">Nothing recorded yet.</p>') + '</div>';
   }
 

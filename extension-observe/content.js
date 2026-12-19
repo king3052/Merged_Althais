@@ -10,8 +10,7 @@
     if (w.__althaisObserver)
         return;
     w.__althaisObserver = true;
-    if (window !== window.top)
-        return; // top frame only in Phase 1
+    const inFrame = window !== window.top; // frames run their own copy; each frame's address is checked on its own
     const R = globalThis.AlthaisRedact;
     let pol = null;
     let on = false;
@@ -19,6 +18,8 @@
         if (!on || !pol)
             return;
         const ev = { event_id: crypto.randomUUID(), ts: new Date().toISOString(), action, url: R.cleanUrl(location.href, hc()), source: "browser", ...extra };
+        if (inFrame)
+            ev.meta = { ...(ev.meta || {}), frame: 1 };
         try {
             chrome.runtime.sendMessage({ t: "ev", ev }).catch(() => { });
         }

@@ -148,3 +148,39 @@ Read-only observation; nothing written to an EHR or sent to a payer by this buil
 no PHI in workflow_events, logs or alerts (rejected events are counted, never stored); every query scoped by clinic;
 human approval before consequential actions; exactly-once submission stays agent_loop's; every step audited; no
 auto-generated agents deployed.
+
+## 9. Observation v2 (frames, by-role reporting, automation candidates)
+
+**Frames.** The Ops Observer (0.4.0) registers its content script with `allFrames: true`. Chrome injects it only into
+frames whose own address matches an approved site, so a third-party frame inside an approved page is never observed;
+each frame checks its own address again before sending anything. Events from a frame carry `meta.frame = 1` (the only
+new field the server accepts). The screen is the frame's own path, which is what changes in EHRs that keep a fixed
+shell and draw each screen in a frame. The recorder's replay finds controls in the page and every frame inside it (more
+than one visible match anywhere = ambiguous = stop) and checks the expected screen against the page and its frames.
+`static/mock-emr/portal-frame.html` is a test shell that puts the portal in a frame.
+
+**By role, never by person.** Slow-task findings name a role only when at least `ROLE_MIN` (3) people in it did the
+task; smaller groups are pooled as "other staff", so a one-person role can't be read as that person. No staff reference
+appears in any finding. Each staff member sees their own numbers in the extension's options page ("What was recorded
+about you", `GET /api/program/me` with the device token): steps kept, by kind, and each task's typical time against the
+clinic's fastest quarter (only where 3+ people did it). Managers never see that page.
+
+**Automation candidates** (`mining.automation`, finding type `automation_candidate`, reference point `volume`): tasks
+done 15+ times, adding up to 4+ hours a month, and routine: 60%+ of runs on the same path of screens with a steady
+number of steps. The hours an agent could take over = total hours x routine share. They are opportunities, not
+problems: a clean clinic has them too, and the eval doesn't count them as false positives; it checks instead that the
+built-in non-routine task (working denials: same screens, a different back-and-forth each run) is never offered.
+Confirming one and pressing "Ask billers to record it" creates a recording request for that role
+(`program_record_requests`). The extension shows it in the popup ("Althais asks: record ..."), "Record it now" starts
+a recording linked to the request, and the upload marks the request recorded. From there it's the recorder's usual
+path: compile, dry run, approved live runs on test hosts.
+
+**Payer shifts, fixed in the same branch.** Weekly windows are now 7-day windows counted back from the newest date in
+the data (calendar weeks left a part-week of a few lines when data ended mid-week, and chance looked like a spike;
+the tests started failing on a Saturday). The decision uses the exact binomial tail (one-sided 3-sigma, p < 0.00135)
+instead of the normal approximation, which misfires on rare outcomes in small weeks. The last two windows are also
+tested together, so a two-week policy change shows even where one small week can't. The finding's fingerprint uses the
+calendar week, so a re-run the next day keeps the same finding and its decision.
+
+**Still not built:** desktop EHRs and Citrix (browser only); getting the extension installed (Web Store listing or
+managed install); screen-name maps per EHR family; tuning on a real clinic.

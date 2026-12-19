@@ -57,6 +57,13 @@ var Bg;
         catch (e) {
             await set({ last_error: "Couldn't reach Althais; will retry." });
         }
+        // Recording requests: tasks Althais found worth automating, asked of this person's role (healthcare clinics only;
+        // anything else answers 404 and there are simply none).
+        try {
+            const q = await call("/api/program/record-requests");
+            await chrome.storage.local.set({ requests: q.status === 200 ? (q.body.requests || []) : [] });
+        }
+        catch (e) { /* keep the last list */ }
         await sync();
     }
     Bg.refresh = refresh;
@@ -82,12 +89,14 @@ var Bg;
         const st = s.token ? s.state : undefined;
         const want = st && st.observing ? (await granted(st)).filter((x) => x.granted).map((x) => R.pattern(x.match)) : [];
         const have = await chrome.scripting.getRegisteredContentScripts({ ids: ["observer"] });
-        const same = have.length && JSON.stringify([...(have[0].matches || [])].sort()) === JSON.stringify([...want].sort());
+        // Frames too: EHRs such as athenaOne draw their screens in frames. Chrome injects only into frames whose own address
+        // matches an approved site, so a third-party frame inside an approved page is never observed.
+        const same = have.length && have[0].allFrames && JSON.stringify([...(have[0].matches || [])].sort()) === JSON.stringify([...want].sort());
         if (!same) {
             if (have.length)
                 await chrome.scripting.unregisterContentScripts({ ids: ["observer"] });
             if (want.length)
-                await chrome.scripting.registerContentScripts([{ id: "observer", matches: want, js: ["redact.js", "content.js"], runAt: "document_idle", persistAcrossSessions: true }]);
+                await chrome.scripting.registerContentScripts([{ id: "observer", matches: want, js: ["redact.js", "content.js"], runAt: "document_idle", persistAcrossSessions: true, allFrames: true }]);
         }
         if (st)
             chrome.idle.setDetectionInterval(Math.max(15, st.policy.idle_seconds || 60));
@@ -282,13 +291,21 @@ var Bg;
                 return reply(true);
             }
             // "Record this task": steps are kept here until the employee stops, then sent once (templates only, no values)
+            if (msg.t === "requests") {
+                const { requests = [] } = (await chrome.storage.local.get("requests"));
+                return reply(requests);
+            }
+            if (msg.t === "me") {
+                const r = await call("/api/program/me");
+                return reply(r.status === 200 ? r.body : { error: r.body.error || "Not available." });
+            }
             if (msg.t === "rec_state") {
                 const { rec } = (await chrome.storage.local.get("rec"));
-                return reply({ on: !!(rec && rec.on), steps: rec ? rec.steps.length : 0 });
+                return reply({ on: !!(rec && rec.on), steps: rec ? rec.steps.length : 0, request_id: rec ? rec.request_id || 0 : 0 });
             }
             if (msg.t === "rec_start") {
                 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-                await chrome.storage.local.set({ rec: { on: true, steps: [], host: tab && tab.url ? new URL(tab.url).hostname : "" } });
+                await chrome.storage.local.set({ rec: { on: true, steps: [], host: tab && tab.url ? new URL(tab.url).hostname : "", request_id: msg.request_id || 0 } });
                 if (tab && tab.id)
                     chrome.tabs.sendMessage(tab.id, { t: "rec", on: true }).catch(() => { });
                 return reply(true);
@@ -310,7 +327,11 @@ var Bg;
                         chrome.tabs.sendMessage(t.id, { t: "rec", on: false }).catch(() => { });
                 if (!msg.name || !rec || !rec.steps.length)
                     return reply({ ok: false, error: "Nothing was recorded." });
-                const r = await call("/api/program/recordings", { method: "POST", body: JSON.stringify({ name: msg.name, host: rec.host, steps: rec.steps }) });
+                const r = await call("/api/program/recordings", { method: "POST", body: JSON.stringify({ name: msg.name, host: rec.host, steps: rec.steps, request_id: rec.request_id || 0 }) });
+                if (r.status === 200 && rec.request_id) {
+                    const { requests = [] } = (await chrome.storage.local.get("requests"));
+                    await chrome.storage.local.set({ requests: requests.filter((x) => x.id !== rec.request_id) });
+                }
                 return reply({ ok: r.status === 200, error: r.body.error, steps: rec.steps.length });
             }
             reply(null);
