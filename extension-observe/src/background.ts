@@ -87,6 +87,15 @@ namespace Bg {
       if (have.length) await chrome.scripting.unregisterContentScripts({ ids: ["observer"] });
       if (want.length) await chrome.scripting.registerContentScripts([{ id: "observer", matches: want, js: ["redact.js", "content.js"], runAt: "document_idle", persistAcrossSessions: true, allFrames: true }]);
     }
+    // The agent's page script: on approved, permitted sites, only while the person has agents turned on (not tied to
+    // observation: doing approved work and watching work are separate choices). Top frame only.
+    const { agent_on } = (await chrome.storage.local.get("agent_on")) as { agent_on?: boolean };
+    const wantAgent = s.token && st && agent_on ? (await granted(st)).filter((x) => x.granted).map((x) => R.pattern(x.match)) : [];
+    const haveAgent = await chrome.scripting.getRegisteredContentScripts({ ids: ["agent"] });
+    if (JSON.stringify([...((haveAgent[0] && haveAgent[0].matches) || [])].sort()) !== JSON.stringify([...wantAgent].sort())) {
+      if (haveAgent.length) await chrome.scripting.unregisterContentScripts({ ids: ["agent"] });
+      if (wantAgent.length) await chrome.scripting.registerContentScripts([{ id: "agent", matches: wantAgent, js: ["agent.js"], runAt: "document_idle", persistAcrossSessions: true, allFrames: false }]);
+    }
     if (st) chrome.idle.setDetectionInterval(Math.max(15, st.policy.idle_seconds || 60));
     const tabs = await chrome.tabs.query({});
     for (const t of tabs) {
@@ -206,11 +215,108 @@ namespace Bg {
     else if (st === "active" && idleSince) { await tabEvent("idle_end", active.url, { duration_ms: Date.now() - idleSince }); idleSince = 0; }
   });
 
+  // ── Althais agent: approved EHR jobs, run one at a time in the agent's own tab ─────────────────────────────────
+  // Only when the person using this browser has turned "Let Althais agents work in this browser" on (popup), and only
+  // jobs a person approved in Althais. Each step is checked on the page (agent.js) and anything unexpected stops the job
+  // and hands it to a person. Observation is paused in the agent's tab: the agent's typing isn't staff work.
+  type Run = { job: any; tabId: number; i: number; waiting: boolean; gotoPending: boolean; expectPath: string; deadline: number; banner: any };
+  let run: Run | null = null, agentTabId = 0, polling = false;
+  const PACE = 900;                                   // ms between steps: a person watching can follow along
+  const fillIn = (t: string, p: Record<string, string>) => String(t || "").replace(/\{(\w+)\}/g, (_m, k) => p[k] ?? "");
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const bannerFor = (r: Run, text: string, state = "running") =>
+    ({ state, title: `Visit ${r.job.visit} · ${r.job.workflow.name}`, text, note: `Approved by ${r.job.approved_by} · read-back on every field · stops on anything unexpected` });
+  async function report(r: Run, body: any) {
+    try { await call(`/api/program/ehr-jobs/${r.job.id}/progress`, { method: "POST", body: JSON.stringify(body) }); } catch (e) { /* the job stays running; the server shows it */ }
+  }
+  async function agentPoll() {
+    const { agent_on } = (await chrome.storage.local.get("agent_on")) as { agent_on?: boolean };
+    if (!agent_on || run || polling) return;
+    polling = true;
+    try {
+      const r = await call("/api/program/ehr-jobs/next");
+      if (r.status === 200 && r.body.job) await startJob(r.body.job);
+    } catch (e) { /* offline: try again next time */ }
+    polling = false;
+  }
+  async function startJob(job: any) {
+    let tab: chrome.tabs.Tab | null = null;
+    if (agentTabId) { try { tab = await chrome.tabs.get(agentTabId); } catch (e) { tab = null; } }
+    if (!tab) { tab = await chrome.tabs.create({ url: "about:blank", active: true }); agentTabId = tab.id || 0; }
+    else await chrome.tabs.update(agentTabId, { active: true });
+    run = { job, tabId: agentTabId, i: 0, waiting: false, gotoPending: false, expectPath: "", deadline: 0, banner: null };
+    await advance();
+  }
+  async function stopRun(r: Run, why: string) {
+    r.banner = bannerFor(r, `Stopped and handed to a person: ${why}`, "stopped");
+    chrome.tabs.sendMessage(r.tabId, { t: "agent_banner", banner: r.banner }, { frameId: 0 }).catch(() => {});
+    await report(r, { final: true, status: "stopped", escalation: why });
+    run = null;
+    setTimeout(agentPoll, 6000);
+  }
+  async function finishRun(r: Run) {
+    const p = r.job.params;
+    r.banner = bannerFor(r, `Done: modifier ${p.modifier} is on the ${p.em_code} line, saved and checked.`, "done");
+    chrome.tabs.sendMessage(r.tabId, { t: "agent_banner", banner: r.banner }, { frameId: 0 }).catch(() => {});
+    await report(r, { final: true, status: "done" });
+    run = null;
+    setTimeout(agentPoll, 4000);
+  }
+  async function advance(): Promise<void> {
+    while (run) {
+      const r = run, steps = r.job.workflow.steps, p = r.job.params;
+      if (r.i >= steps.length) return finishRun(r);
+      const st: any = { ...steps[r.i] };
+      for (const k of ["path", "row", "value", "say"]) if (st[k]) st[k] = fillIn(st[k], p);
+      r.banner = bannerFor(r, `Step ${st.n} of ${steps.length}: ${st.say}`);
+      if (st.action === "goto") {
+        const url = r.job.base + st.path;
+        if (!url.startsWith(r.job.base + "/")) return stopRun(r, "A step pointed outside the EHR.");
+        Object.assign(r, { waiting: true, gotoPending: true, expectPath: new URL(url).pathname, deadline: Date.now() + 25000 });
+        await chrome.tabs.update(r.tabId, { url });
+        setTimeout(() => { if (run === r && r.waiting && Date.now() >= r.deadline) stopRun(r, "The EHR page didn't finish loading."); }, 25500);
+        return;
+      }
+      await sleep(PACE);
+      let res: any;
+      try { res = await chrome.tabs.sendMessage(r.tabId, { t: "agent_do", step: st, banner: r.banner }, { frameId: 0 }); }
+      catch (e) { res = { ok: false, outcome: "stopped_error", why: "The agent couldn't reach the page (is this site approved in the extension?)." }; }
+      res = res || { ok: false, outcome: "stopped_error", why: "No answer from the page." };
+      await report(r, { step: st.n, outcome: res.outcome });
+      if (!res.ok) return stopRun(r, res.why || "Something on the page wasn't as expected.");
+      r.i++;
+      if (res.navigates) {
+        Object.assign(r, { waiting: true, gotoPending: false, expectPath: "", deadline: Date.now() + 25000 });
+        setTimeout(() => { if (run === r && r.waiting && Date.now() >= r.deadline) stopRun(r, "The EHR didn't answer after saving."); }, 25500);
+        return;
+      }
+    }
+  }
+  async function agentReady(path: string, tabId: number): Promise<any> {
+    const r = run;
+    if (!r || tabId !== r.tabId || !r.waiting) return r && tabId === r.tabId ? r.banner : null;
+    if (r.expectPath && path !== r.expectPath) {
+      const login = /login/i.test(path);
+      stopRun(r, login ? "OpenEMR asked to sign in. Sign in in this browser, then approve the visit again." : `Expected ${r.expectPath}, but the EHR showed ${path}.`);
+      return r.banner;
+    }
+    r.waiting = false;
+    if (r.gotoPending) { r.gotoPending = false; await report(r, { step: r.job.workflow.steps[r.i].n, outcome: "opened" }); r.i++; }
+    setTimeout(advance, 200);
+    return r.banner;
+  }
+  setInterval(agentPoll, 4000);
+
   // ── messages from the content script, popup and options page ───────────────────────────────────────────────────
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     (async () => {
       const s = await get();
-      if (msg.t === "hello") return reply(s.token ? s.state : null);
+      if (msg.t === "hello") return reply(s.token ? { ...(s.state || {}), agent_tab: !!(run && sender.tab && sender.tab.id === run.tabId) } : null);
+      if (msg.t === "agent_ready" && sender.tab && sender.frameId === 0) return reply(await agentReady(msg.path, sender.tab.id || 0));
+      if (msg.t === "agent_state") { const { agent_on } = (await chrome.storage.local.get("agent_on")) as { agent_on?: boolean };
+        return reply({ on: !!agent_on, running: run ? { visit: run.job.visit, step: run.i, steps: run.job.workflow.steps.length } : null }); }
+      if (msg.t === "agent_toggle") { await chrome.storage.local.set({ agent_on: !!msg.on }); await sync(); if (msg.on) agentPoll(); return reply(true); }
+      if (msg.t === "agent_poll") { await agentPoll(); return reply(true); }
       if (msg.t === "ev" && sender.tab) { enqueue(msg.ev); return reply(true); }
       if (msg.t === "enroll") return reply(await enroll(msg.server, msg.key));
       if (msg.t === "control") { const r = await control(msg.action); return reply({ ok: r.status === 200, error: r.body.error }); }

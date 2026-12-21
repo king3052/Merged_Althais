@@ -184,3 +184,31 @@ calendar week, so a re-run the next day keeps the same finding and its decision.
 
 **Still not built:** desktop EHRs and Citrix (browser only); getting the extension installed (Web Store listing or
 managed install); screen-name maps per EHR family; tuning on a real clinic.
+
+## 10. OpenEMR demo clinic and agent work inside the EHR (`openemr.py`, extension 0.5.0)
+
+**The same clinic on both sides.** `python -m clinic_program.openemr_seed > seed.sql` builds the synthetic clinic in a
+fresh OpenEMR 8.4 database: the demo clinic's facility, three providers, four payers, 200 ZZTEST patients and 600
+visits with their fee sheets, in one transaction. "Load OpenEMR demo clinic" (Findings, test-mode clinics) loads the
+837/835 files for the same visits (fixed end date `openemr.END`, seed `openemr.SEED`, patient names on the claims) and
+approves `localhost:8300` for the extension. Claim S00042 is OpenEMR visit 100042.
+
+**EHR fix jobs.** On a confirmed finding Althais has an EHR workflow for (today: an E/M code denied as bundled because it
+was billed with no modifier), "Fix these visits in OpenEMR" creates one job per affected visit (5 at a time), each
+waiting for a person's approval. The Ops Observer runs approved jobs only when the person using that browser has
+turned "Let agents work here" on in its popup, one at a time, in its own tab, with a banner naming the visit, the
+step and the approver. Workflow `openemr_add_modifier`: open the visit (`encounter_top.php?set_pid&set_encounter`),
+open its fee sheet (`load_form.php?formname=fee_sheet`), check the screen and that no popup is open, type the
+modifier in the Modifiers cell of the E/M line (found by row text and column header: OpenEMR's fee-sheet inputs have no
+labels), read it back, Save, re-open, check it stayed. It stops and hands the visit to a person on a popup, the wrong
+screen (including OpenEMR's sign-in page), a missing, locked or ambiguous field, or a value that doesn't read back. A
+billed line's Modifiers cell is locked in OpenEMR; the seed leaves one denied visit billed, so the demo shows a real
+stop. Jobs go only to test hosts (localhost, 127.0.0.1, *.test). Values (patient and visit numbers) go only to an
+enrolled browser; lists show visit numbers. Every approval, start and outcome is in the audit log, with the path
+("screen (OpenEMR fee sheet)").
+
+**Tested** with the real extension in Chromium against a stand-in that reproduces OpenEMR's addresses and fee-sheet
+markup (`tests/fake_openemr.py`, `tests/test_ehr_agent_e2e.py`): 3 visits fixed and verified, the locked one and one
+with a popup stopped and left untouched, nothing before approval. The seed is checked against OpenEMR 8.4's schema
+(every column exists; all 3,249 statements parse). Not yet run against a live OpenEMR from here (Docker Hub isn't
+reachable from the build workspace); the runbook's first step on the demo laptop does that.

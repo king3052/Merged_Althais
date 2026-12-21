@@ -124,7 +124,8 @@ def denial_patterns(a) -> List[dict]:
         out.append(_finding("denial_pattern", (payer, code, mods), f"{payer} denies {code} ({'no modifier' if mods == 'none' else 'with ' + mods}) {rate:.0%} of the time",
                             "outcomes", dollars=dollars, confidence="high" if n >= 30 and z >= 5 else "medium", text=text,
                             counts={"lines": n, "denied": x, "rate": round(rate, 3), "baseline_rate": round(base, 3), "z": round(z, 2),
-                                    "carc": top_carc, "carc_kind": kind, "lift": round(lift, 2), "usual_paid": round(each, 2)},
+                                    "carc": top_carc, "carc_kind": kind, "lift": round(lift, 2), "usual_paid": round(each, 2),
+                                    "payer": payer, "code": code, "mods": mods},
                             fix=fix, claims=[r.claim_id for r, _ in den]))
     return out
 

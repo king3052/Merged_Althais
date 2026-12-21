@@ -66,7 +66,7 @@ def test_an_approved_frame_is_observed_with_its_own_screen_and_an_unapproved_one
 def test_the_extension_registers_its_content_script_in_frames():
     bg = (ROOT / "extension-observe" / "background.js").read_text()
     assert "allFrames: true" in bg and "have[0].allFrames" in bg        # an old top-frame-only registration is replaced
-    assert json.loads((ROOT / "extension-observe" / "manifest.json").read_text())["version"] == "0.4.0"
+    assert json.loads((ROOT / "extension-observe" / "manifest.json").read_text())["version"] == "0.5.0"
 
 
 def test_the_server_keeps_the_frame_flag_and_nothing_else_new():

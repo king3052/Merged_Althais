@@ -18,6 +18,7 @@
     const st = s.state, site = tab && tab.url ? R.siteFor(st.policy.sites, tab.url) : null;
     const rs = await ask({ t: "rec_state" });
     const reqs: any[] = await ask({ t: "requests" }) || [];
+    const ag = await ask({ t: "agent_state" }) || { on: false };
     const g = site ? s.sites.find((x: any) => x.match === site.match) : null;
     const missing = s.sites.filter((x: any) => !x.granted);
     let head: string;
@@ -31,6 +32,9 @@
       <button id=opts>What's collected</button></div>
       ${st.observing && site && g && g.granted ? (rs.on ? `<div class="st on"><b>Recording a task · ${rs.steps} steps</b><span>Screens, buttons and which fields you fill. Never what you type.</span></div><button class=primary id=recstop>Stop and send</button>`
         : `<button id=recstart>Record this task</button>`) : ""}
+      <div class="st ${ag.on ? "on" : "off"}"><b>${ag.on ? "Althais agents can work in this browser" : "Althais agents are off in this browser"}</b>
+        <span>${ag.running ? `Working on visit ${esc(ag.running.visit)}, step ${esc(ag.running.step + 1)} of ${esc(ag.running.steps)}.` : "Only jobs a person approved in Althais, on approved test sites. Every step is checked; anything unexpected stops it."}</span>
+        <button id=agtoggle>${ag.on ? "Turn agents off" : "Let agents work here"}</button>${ag.on ? " <button id=agpoll>Check for approved work</button>" : ""}</div>
       ${!rs.on && reqs.length && st.observing ? reqs.slice(0, 3).map((q: any) => `<div class="st off"><b>Althais asks: record "${esc(q.name)}"</b><span>Next time you do it, press Record and do it as usual. Only the screens and which fields you fill are kept.</span>
         ${site && g && g.granted ? `<button class=primary data-req="${q.id}">Record it now</button>` : ""}</div>`).join("") : ""}
       <p class=meta>Employee id ${esc(st.pid)} · ${s.queued} waiting to send${s.dropped ? ` · ${s.dropped} dropped (queue full)` : ""}${s.last_sent ? ` · last sent ${new Date(s.last_sent).toLocaleTimeString()}` : ""}</p>
@@ -40,6 +44,8 @@
     on("resume", async () => { const r = await ask({ t: "control", action: "resume" }); if (!r.ok) alert(r.error); draw(); });
     on("opts", () => chrome.runtime.openOptionsPage());
     on("recstart", async () => { await ask({ t: "rec_start" }); draw(); });
+    on("agtoggle", async () => { await ask({ t: "agent_toggle", on: !ag.on }); draw(); });
+    on("agpoll", async () => { await ask({ t: "agent_poll" }); draw(); });
     document.querySelectorAll<HTMLButtonElement>("[data-req]").forEach((b) => { b.onclick = async () => { await ask({ t: "rec_start", request_id: Number(b.dataset.req) }); draw(); }; });
     on("recstop", async () => {
       const asked = reqs.find((q: any) => q.id === rs.request_id);

@@ -7,7 +7,7 @@
   var S = null;
   var money = function (v) { return '$' + Math.round(v || 0).toLocaleString(); };
   var REF = { outcomes: 'Outcomes', variance: 'Internal variance', rules: 'Rules', volume: 'Volume', peers: 'Peers' };
-  var STATUS = { proposed: 'orange', confirmed: 'blue', dispatched: 'purple', resolved: 'green', rejected: 'gray', superseded: 'gray', recorded: 'orange', compiled: 'blue', dry_run_ok: 'green', pending: 'orange', accepted: 'green', open: 'orange', recorded: 'green' };
+  var STATUS = { proposed: 'orange', confirmed: 'blue', dispatched: 'purple', resolved: 'green', rejected: 'gray', superseded: 'gray', recorded: 'orange', compiled: 'blue', dry_run_ok: 'green', pending: 'orange', accepted: 'green', open: 'orange', recorded: 'green', waiting: 'orange', approved: 'blue', running: 'blue', done: 'green', stopped: 'red' };
   var AGENT = { denials: 'Denials', appeals: 'Appeals', pre_send: 'Pre-send check', coding_feedback: 'Coding feedback', autofill: 'Autofill' };
   function put(u, b) { return j(u, { method: 'PUT', body: JSON.stringify(b || {}) }); }
   function pill(s) { return '<span class="pill ' + (STATUS[s] || 'gray') + '">' + e(s) + '</span>'; }
@@ -29,6 +29,8 @@
     var btns = '';
     if (f.status === 'proposed') btns = '<button class="btn sm" onclick="OpsProgram.decide(' + f.id + ',\'confirmed\',this)">Confirm</button><button class="btn sm ghost" onclick="OpsProgram.decide(' + f.id + ',\'rejected\',this)">Not a problem</button>';
     if (f.status === 'confirmed' && S.admin) btns = '<button class="btn sm" onclick="OpsProgram.dispatch(' + f.id + ',this)">' + (cand ? 'Ask ' + e(who) + ' to record it' : 'Dispatch to ' + e(f.matched_agent_id ? (AGENT[f.matched_agent_id] || f.matched_agent_id) : 'engineering')) + '</button>';
+    if (f.ehr_fixable && (f.status === 'confirmed' || f.status === 'dispatched'))
+      btns += '<button class="btn sm ghost" onclick="OpsProgram.ehrFix(' + f.id + ',this)">Fix these visits in OpenEMR</button>';
     var peer = f.evidence.peer ? '<div class="small muted">Peers (' + f.evidence.peer.group_size + ' clinics): ' + e(String(f.evidence.peer.peers)) + '</div>' : '';
     return '<div class="panel pg-f"><div class=pg-fh><div><b>' + e(f.title) + '</b><div class="small muted">' + e(REF[f.reference_point_used] || f.reference_point_used) +
       ' · ' + e(f.finding_type.replace(/_/g, ' ')) + ' · ' + e(f.confidence) + ' confidence · ' + e(agent) + '</div></div><div class=pg-fn><b>' + nums + '</b>' + pill(f.status) + '</div></div>' +
@@ -64,14 +66,44 @@
       '<div class=panel><div class=pf-ph><b>Engineering cases</b><span class="small muted">A person builds, tests and approves each agent. Nothing auto-deploys.</span></div><div class=tm-pb>' +
       (cases || '<div class="muted small">None.</div>') + '</div></div>';
   }
+  // Agent work in the EHR: jobs a person approves; the extension runs them in the browser where the EHR is signed in
+  var ehrTimer = 0;
+  function ehrHTML(R) {
+    if (!R.jobs.length) return '';
+    var waiting = R.jobs.filter(function (j) { return j.status === 'waiting'; });
+    var rows = R.jobs.map(function (j) {
+      var last = j.log.length ? j.log[j.log.length - 1].outcome.replace(/_/g, ' ') : '';
+      return '<div class=tm-row style="align-items:flex-start"><span><b>Visit ' + e(j.visit) + '</b> <span class="small muted">claim ' + e(j.claim_id) +
+        (j.status === 'running' ? ' · step ' + j.step + ' of ' + j.steps + (last ? ' (' + e(last) + ')' : '') : '') +
+        (j.status === 'done' ? ' · saved, re-opened and checked' : '') + (j.approved_by ? ' · approved by ' + e(j.approved_by) : '') + '</span>' +
+        (j.escalation ? '<br><span class=small style="color:#b42318">Handed to a person: ' + e(j.escalation) + '</span>' : '') + '</span>' + pill(j.status) + '</div>';
+    }).join('');
+    return '<div class=panel style="padding:16px 18px"><b>Agent work in the EHR</b><p class="small muted" style="margin:4px 0 10px">' + e(R.workflow.name) + '. Runs in the browser where OpenEMR is signed in; ' +
+      'stops and hands the visit to a person on ' + e(R.workflow.stop_on.join(', ')) + '.</p><div>' +
+      (waiting.length ? '<div class=row style="margin-bottom:8px"><button class="btn sm" onclick="OpsProgram.ehrApprove(this)">Approve ' + waiting.length + ' visit' + (waiting.length > 1 ? 's' : '') + '</button>' +
+        '<span class="small muted">Steps: ' + e(R.steps.join(' → ')) + '</span></div>' : '') + rows + '</div></div>';
+  }
+  async function ehrRefresh() {
+    clearTimeout(ehrTimer);
+    var box = document.getElementById('pg-ehr');
+    if (!box) return;
+    try {
+      var R = await j('/api/program/ehr-jobs');
+      box.innerHTML = ehrHTML(R);
+      if (R.jobs.some(function (x) { return x.status === 'approved' || x.status === 'running'; })) ehrTimer = setTimeout(ehrRefresh, 1500);
+    } catch (x) {}
+  }
+
   async function findings() {
     await load();
+    setTimeout(ehrRefresh, 50);
     var open = S.findings.filter(function (f) { return f.status === 'proposed'; }).length;
     var btn = '<div class=row><button class="btn" onclick="OpsProgram.discover(this)">Run discovery</button>' +
-      (S.admin && S.period && S.period.test_mode ? '<button class="btn ghost" onclick="OpsProgram.demo(this)">Load SYNTHETIC clinic</button>' : '') + '</div>';
+      (S.admin && S.test_mode ? '<button class="btn ghost" onclick="OpsProgram.demo(this)">Load SYNTHETIC clinic</button>' : '') +
+      (S.admin && S.test_mode ? '<button class="btn ghost" onclick="OpsProgram.demoEmr(this)">Load OpenEMR demo clinic</button>' : '') + '</div>';
     var body = S.findings.length ? S.findings.map(card).join('') : '<div class="panel muted" style="padding:18px">No findings yet. Start an observation period, connect the clinic\'s claim and payment files, then run discovery.</div>';
     return header('Findings', 'What Althais found in this clinic\'s own records and observed work, priced in dollars and hours against reference points: payer outcomes, the clinic\'s own best performers, billing rules. ' +
-      (open ? open + ' waiting for your answer.' : ''), btn) + '<div class=pg-wrap><div>' + body + '</div><div>' + dispatchesHTML() + '</div></div>' +
+      (open ? open + ' waiting for your answer.' : ''), btn) + '<div class=pg-wrap><div>' + body + '</div><div><div id=pg-ehr></div>' + dispatchesHTML() + '</div></div>' +
       '<h2 style="margin:26px 0 10px">Agent registry</h2>' + registryHTML();
   }
 
@@ -164,6 +196,16 @@
       return post('/api/program/vbc/' + id + '/decide', { decision: d, reason: reason || '' });
     }),
     vbcDemo: act(function () { return post('/api/program/vbc/demo'); }),
+    demoEmr: act(function () { return post('/api/program/demo?dataset=openemr'); }),
+    ehrFix: act(function (id) { return post('/api/program/findings/' + id + '/ehr-fix', { base: 'http://localhost:8300', limit: 5 }); }),
+    ehrApprove: async function (btn) {
+      btn.disabled = true;
+      try {
+        var R = await j('/api/program/ehr-jobs');
+        await post('/api/program/ehr-jobs/approve', { ids: R.jobs.filter(function (x) { return x.status === 'waiting'; }).map(function (x) { return x.id; }) });
+      } catch (x) { alert(x.message); }
+      ehrRefresh();
+    },
     vbcGaps: async function (btn) {
       btn.disabled = true;
       try {

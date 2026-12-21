@@ -218,7 +218,7 @@
     // ── start: ask the background whether to observe here ───────────────────────────────────────────────────────────
     function apply(st) {
         pol = st && st.policy ? st.policy : null;
-        on = !!(st && st.observing && pol && R.siteFor(pol.sites, location.href));
+        on = !!(st && st.observing && pol && R.siteFor(pol.sites, location.href)) && !(st && st.agent_tab); // the agent's tab isn't staff work
         if (on)
             nav();
     }
