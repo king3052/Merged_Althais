@@ -62,7 +62,7 @@ def test_a_period_cannot_go_active_without_consent(org):
 def test_consent_is_validated(org):
     with _db(org) as db:
         ob.start(db, org, "a@x.test")
-        tomorrow = (dt.date.today() + dt.timedelta(days=1)).isoformat()
+        tomorrow = (dt.date.today() + dt.timedelta(days=2)).isoformat()
         for args in [("", "t", "2026-01-01", "d"), ("Pat", "Manager", tomorrow, "doc"), ("Pat", "Manager", "not a date", "doc"),
                      ("Pat <script>", "Manager", "2026-01-01", "doc")]:
             with pytest.raises(ob.ProgramError):

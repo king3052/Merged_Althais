@@ -52,7 +52,7 @@ SAFE_COUNT_KEYS = {"lines", "denied", "rate", "baseline_rate", "z", "carc", "car
 def payload(f: dict) -> dict:
     """What the model may see: the type, the title, and whitelisted aggregate counts. No claim ids, staff refs or dates."""
     counts = {k: v for k, v in ((f.get("evidence") or {}).get("counts") or {}).items() if k in SAFE_COUNT_KEYS}
-    title = re.sub(r"\bthe week of \S+", "a recent week", f.get("title") or "")
+    title = re.sub(r"\b(?:the week of|the (?:7|14) days to) \S+", "a recent week", f.get("title") or "")
     return {"finding_type": f.get("finding_type", ""), "title": title[:200], "counts": json.dumps(counts, default=str)[:1500]}
 
 

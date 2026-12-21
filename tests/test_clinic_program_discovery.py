@@ -82,8 +82,10 @@ def test_rules_missed_charges_from_lost_money(strong):
 def test_variance_best_performers_are_the_benchmark(strong):
     f = _one(strong[3], "slow_task")
     c = f["evidence"]["counts"]
-    assert c["staff"] == 4 and len(c["slow"]) == 1 and c["slow"][0]["staff_ref"] == sy.ref(sy.SLOW_BILLER)
-    assert abs(c["benchmark_min"] - sy.CHARGE_MIN) < 1 and 3.3 <= c["slow"][0]["ratio"] <= 4.7
+    assert c["staff"] == 4 and [r["role_name"] for r in c["by_role"]] == ["billers"] and c["by_role"][0]["named"]
+    assert abs(c["benchmark_min"] - sy.CHARGE_MIN) < 1 and "billers" in f["title"] and "up to" in f["title"]
+    ratio = float(f["title"].split("up to ")[1].split("x")[0])
+    assert 3.3 <= ratio <= 4.7
     truth = (sy.CHARGE_MIN * sy.SLOW_FACTOR - sy.CHARGE_MIN) / 60 * 4 * 21.7
     assert abs(f["estimated_hours_per_month"] - truth) / truth < 0.15
 
@@ -97,8 +99,16 @@ def test_variance_rework_and_handoff(strong):
     assert h["estimated_hours_per_month"] == 0 and h["estimated_dollars"] == 0      # delay, not labor
 
 
-def test_a_clean_clinic_has_no_findings(clean):
-    assert clean == []
+def test_a_clean_clinic_has_no_problem_findings(clean):
+    assert [f for f in clean if f["finding_type"] not in discover.OPPORTUNITIES] == []
+
+
+def test_routine_tasks_are_automation_candidates_and_non_routine_ones_are_not(clean, strong):
+    for fs in (clean, strong[3]):
+        cands = [f for f in fs if f["finding_type"] == "automation_candidate"]
+        assert cands and all(f["evidence"]["counts"]["same_path"] >= mining.AUTO_MIN_SAME for f in cands)
+        assert not any("denials" in json.dumps(f["evidence"]) for f in cands)       # same screens, varied back-and-forth
+        assert all(f["estimated_hours_per_month"] <= f["evidence"]["counts"]["hours_month"] for f in cands)
 
 
 def test_findings_carry_no_patient_identity(strong):
@@ -179,3 +189,32 @@ def test_eval_strong_all_detected_and_dispatched_clean_no_false_positives():
         assert v["detected"] == v["runs"] and v["dispatch_ok"] == v["runs"], k
     md = evaluate.markdown(res)
     assert "not** real-world accuracy" in md
+
+
+def test_slow_tasks_are_reported_by_role_never_by_person(strong):
+    f = _one(strong[3], "slow_task")
+    blob = json.dumps(f)
+    assert sy.ref(sy.SLOW_BILLER) not in blob and sy.ref(sy.SLOW_BILLER)[:6] not in blob and "Staff " not in blob
+
+
+def test_a_role_with_too_few_people_is_pooled_as_other_staff():
+    v = {"slow": [{"staff_ref": "a" * 16, "role": "coder", "median_min": 12.0, "excess_hours_month": 5.0},
+                  {"staff_ref": "b" * 16, "role": "biller", "median_min": 9.0, "excess_hours_month": 3.0}],
+         "people_by_role": {"coder": 1, "biller": 3}}
+    roles = discover._role_view(v)
+    assert [(r["role_name"], r["named"]) for r in roles] == [("billers", True), ("other staff", False)]
+    assert "a" * 6 not in json.dumps(roles)
+
+
+def test_payer_shift_does_not_depend_on_the_weekday_the_data_ends():
+    for k in range(7):
+        end = dt.date(2026, 12, 14) + dt.timedelta(days=k)
+        files, _ = sy.claims(seed=1, end=end)
+        assert [f["title"].split("'")[0] for f in discover.payer_shifts(lm.analyze(files, end))] == ["UHC"], end
+        files, _ = sy.claims(seed=1, end=end, inject=False)
+        assert discover.payer_shifts(lm.analyze(files, end)) == [], end
+
+
+def test_a_small_week_with_a_few_chance_denials_is_not_a_shift():
+    assert discover._binom_tail(3, 20, 0.03) > discover.SHIFT_P          # 3 of 20 at 3%: chance
+    assert discover._binom_tail(10, 40, 0.03) < discover.SHIFT_P         # 10 of 40 at 3%: a shift

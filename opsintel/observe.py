@@ -44,7 +44,8 @@ INVITE_DAYS = 7
 SKEW_FUTURE, MAX_AGE = dt.timedelta(minutes=10), dt.timedelta(days=7)
 RATE = (20, 60)                     # 20 batches a minute per enrollment
 _hits: Dict[int, deque] = defaultdict(deque)
-META_KEYS = {"keys": int, "pasted": bool, "fields": int, "chars": int, "tabs": int, "from_app": str, "kind": str, "ok": bool}
+META_KEYS = {"keys": int, "pasted": bool, "fields": int, "chars": int, "tabs": int, "from_app": str, "kind": str, "ok": bool,
+             "frame": int}                                            # 1 = the event came from a frame inside the page
 
 # ── redaction (the extension's src/redact.ts applies the same rules before anything leaves the browser) ──────────────
 _RX = [

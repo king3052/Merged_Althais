@@ -148,3 +148,67 @@ Read-only observation; nothing written to an EHR or sent to a payer by this buil
 no PHI in workflow_events, logs or alerts (rejected events are counted, never stored); every query scoped by clinic;
 human approval before consequential actions; exactly-once submission stays agent_loop's; every step audited; no
 auto-generated agents deployed.
+
+## 9. Observation v2 (frames, by-role reporting, automation candidates)
+
+**Frames.** The Ops Observer (0.4.0) registers its content script with `allFrames: true`. Chrome injects it only into
+frames whose own address matches an approved site, so a third-party frame inside an approved page is never observed;
+each frame checks its own address again before sending anything. Events from a frame carry `meta.frame = 1` (the only
+new field the server accepts). The screen is the frame's own path, which is what changes in EHRs that keep a fixed
+shell and draw each screen in a frame. The recorder's replay finds controls in the page and every frame inside it (more
+than one visible match anywhere = ambiguous = stop) and checks the expected screen against the page and its frames.
+`static/mock-emr/portal-frame.html` is a test shell that puts the portal in a frame.
+
+**By role, never by person.** Slow-task findings name a role only when at least `ROLE_MIN` (3) people in it did the
+task; smaller groups are pooled as "other staff", so a one-person role can't be read as that person. No staff reference
+appears in any finding. Each staff member sees their own numbers in the extension's options page ("What was recorded
+about you", `GET /api/program/me` with the device token): steps kept, by kind, and each task's typical time against the
+clinic's fastest quarter (only where 3+ people did it). Managers never see that page.
+
+**Automation candidates** (`mining.automation`, finding type `automation_candidate`, reference point `volume`): tasks
+done 15+ times, adding up to 4+ hours a month, and routine: 60%+ of runs on the same path of screens with a steady
+number of steps. The hours an agent could take over = total hours x routine share. They are opportunities, not
+problems: a clean clinic has them too, and the eval doesn't count them as false positives; it checks instead that the
+built-in non-routine task (working denials: same screens, a different back-and-forth each run) is never offered.
+Confirming one and pressing "Ask billers to record it" creates a recording request for that role
+(`program_record_requests`). The extension shows it in the popup ("Althais asks: record ..."), "Record it now" starts
+a recording linked to the request, and the upload marks the request recorded. From there it's the recorder's usual
+path: compile, dry run, approved live runs on test hosts.
+
+**Payer shifts, fixed in the same branch.** Weekly windows are now 7-day windows counted back from the newest date in
+the data (calendar weeks left a part-week of a few lines when data ended mid-week, and chance looked like a spike;
+the tests started failing on a Saturday). The decision uses the exact binomial tail (one-sided 3-sigma, p < 0.00135)
+instead of the normal approximation, which misfires on rare outcomes in small weeks. The last two windows are also
+tested together, so a two-week policy change shows even where one small week can't. The finding's fingerprint uses the
+calendar week, so a re-run the next day keeps the same finding and its decision.
+
+**Still not built:** desktop EHRs and Citrix (browser only); getting the extension installed (Web Store listing or
+managed install); screen-name maps per EHR family; tuning on a real clinic.
+
+## 10. OpenEMR demo clinic and agent work inside the EHR (`openemr.py`, extension 0.5.0)
+
+**The same clinic on both sides.** `python -m clinic_program.openemr_seed > seed.sql` builds the synthetic clinic in a
+fresh OpenEMR 8.4 database: the demo clinic's facility, three providers, four payers, 200 ZZTEST patients and 600
+visits with their fee sheets, in one transaction. "Load OpenEMR demo clinic" (Findings, test-mode clinics) loads the
+837/835 files for the same visits (fixed end date `openemr.END`, seed `openemr.SEED`, patient names on the claims) and
+approves `localhost:8300` for the extension. Claim S00042 is OpenEMR visit 100042.
+
+**EHR fix jobs.** On a confirmed finding Althais has an EHR workflow for (today: an E/M code denied as bundled because it
+was billed with no modifier), "Fix these visits in OpenEMR" creates one job per affected visit (5 at a time), each
+waiting for a person's approval. The Ops Observer runs approved jobs only when the person using that browser has
+turned "Let agents work here" on in its popup, one at a time, in its own tab, with a banner naming the visit, the
+step and the approver. Workflow `openemr_add_modifier`: open the visit (`encounter_top.php?set_pid&set_encounter`),
+open its fee sheet (`load_form.php?formname=fee_sheet`), check the screen and that no popup is open, type the
+modifier in the Modifiers cell of the E/M line (found by row text and column header: OpenEMR's fee-sheet inputs have no
+labels), read it back, Save, re-open, check it stayed. It stops and hands the visit to a person on a popup, the wrong
+screen (including OpenEMR's sign-in page), a missing, locked or ambiguous field, or a value that doesn't read back. A
+billed line's Modifiers cell is locked in OpenEMR; the seed leaves one denied visit billed, so the demo shows a real
+stop. Jobs go only to test hosts (localhost, 127.0.0.1, *.test). Values (patient and visit numbers) go only to an
+enrolled browser; lists show visit numbers. Every approval, start and outcome is in the audit log, with the path
+("screen (OpenEMR fee sheet)").
+
+**Tested** with the real extension in Chromium against a stand-in that reproduces OpenEMR's addresses and fee-sheet
+markup (`tests/fake_openemr.py`, `tests/test_ehr_agent_e2e.py`): 3 visits fixed and verified, the locked one and one
+with a popup stopped and left untouched, nothing before approval. The seed is checked against OpenEMR 8.4's schema
+(every column exists; all 3,249 statements parse). Not yet run against a live OpenEMR from here (Docker Hub isn't
+reachable from the build workspace); the runbook's first step on the demo laptop does that.

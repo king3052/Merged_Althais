@@ -22,7 +22,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 
 import agent_loop as al
-from clinic_program import dispatch, findings, observation, registry
+from clinic_program import discover, dispatch, findings, observation, registry
 from clinic_program.models import PhiRejection, WorkflowEvent
 from opsintel.api import _body, _db, _who
 
@@ -50,7 +50,7 @@ def state(request: Request, db=Depends(_db)):
                  for s in observation.staff_refs_for_clinic_observer(db, org) + observation.staff_refs_for_ops_observer(db, org)]
         known = {s["staff_ref"] for s in staff}
         staff += [{"staff_ref": ref, "name": "", "source": "role_only", "role": role} for ref, role in sorted(roles.items()) if ref not in known]
-    out = {"admin": admin, "period": observation.view(p), "recording": observation.is_recording(p), "events": n_events,
+    out = {"admin": admin, "test_mode": al.is_sandbox(org), "period": observation.view(p), "recording": observation.is_recording(p), "events": n_events,
            "refused": int(refused), "staff": staff, "findings": findings.ranked(db, org),
            "registry": [registry.view(db, org, r) for r in registry.entries(db, org)], **dispatch.view(db, org)}
     db.commit()
@@ -217,7 +217,16 @@ def demo(request: Request, db=Depends(_db)):
     if not al.is_sandbox(org):
         return _err(PermissionError("The synthetic clinic loads only into a test-mode clinic."), 403)
     from clinic_program import synthetic
-    return synthetic.load_into(db, org, u.email)
+    dataset = request.query_params.get("dataset", "")
+    out = synthetic.load_into(db, org, u.email, dataset=dataset)
+    if dataset == "openemr":                 # the extension watches the local OpenEMR as this clinic's EHR
+        from opsintel import observe as oob
+        pol = oob.policy(db, org)
+        sites = [s for s in oob.sites_of(pol) if s.get("match") != "localhost:8300"]
+        oob.update_policy(db, org, {"sites": sites + [{"match": "localhost:8300", "app": "openemr"}]}, u.email)
+        db.commit()
+        out["ehr"] = "OpenEMR at http://localhost:8300 (approved site for the extension)"
+    return out
 
 
 # ── the recorder (addendum, Change 2) ──────────────────────────────────────────────────────────────────────────
@@ -235,7 +244,8 @@ async def recording_upload(request: Request, db=Depends(_db)):
         return _err(PermissionError("This browser is paused."), 403)
     b = await _body(request)
     try:
-        r = recorder.save(db, org, str(b.get("name") or ""), str(b.get("host") or ""), observation._ref(org, "ops", e.pid), b.get("steps"))
+        r = recorder.save(db, org, str(b.get("name") or ""), str(b.get("host") or ""), observation._ref(org, "ops", e.pid), b.get("steps"),
+                          request_id=int(b.get("request_id") or 0))
     except recorder.RecorderError as x:
         return _err(x)
     return {"recording": recorder.view(r)}
@@ -249,7 +259,8 @@ def recordings(request: Request, db=Depends(_db)):
         return bad
     rows = db.scalars(select(recorder.Recording).where(recorder.Recording.org_key == org).order_by(recorder.Recording.id.desc()).limit(100))
     runs = db.scalars(select(recorder.WorkflowRun).where(recorder.WorkflowRun.org_key == org).order_by(recorder.WorkflowRun.id.desc()).limit(50))
-    return {"recordings": [recorder.view(r) for r in rows],
+    reqs = db.scalars(select(recorder.RecordRequest).where(recorder.RecordRequest.org_key == org).order_by(recorder.RecordRequest.id.desc()).limit(50))
+    return {"requests": [recorder.request_view(q) for q in reqs], "recordings": [recorder.view(r) for r in rows],
             "runs": [{"id": w.id, "recording_id": w.recording_id, "mode": w.mode, "status": w.status, "approved_by": w.approved_by,
                       "escalation": w.escalation, "at": w.created_at.isoformat() + "Z"} for w in runs]}
 
@@ -370,3 +381,116 @@ async def vbc_gaps(request: Request, db=Depends(_db)):
     db.commit()
     return Response(vbc.gaps_csv(org, pats), media_type="text/csv",
                     headers={"content-disposition": "attachment; filename=quality-gaps.csv"})
+
+
+# ── the staff member's own view, and recording requests (both from the extension, with its device token) ─────────
+
+def _device_staff(request, db):
+    """(org, enrollment, staff_ref, role, error) for the extension calling with its device token."""
+    from opsintel.observe_api import _device
+    org, e, bad = _device(db, request.headers.get("authorization", ""))
+    if bad:
+        return None, None, "", "", bad
+    ref = observation._ref(org, "ops", e.pid)
+    return org, e, ref, observation.roles(db, org).get(ref, "unknown"), None
+
+
+@router.get("/api/program/me")
+def about_me(request: Request, db=Depends(_db)):
+    """What observation recorded about the person asking, and how their tasks compare with the clinic's fastest quarter.
+    Only for them: findings shown to managers are by role (see discover._role_view)."""
+    from collections import Counter
+    from clinic_program import mining
+    org, e, ref, role, bad = _device_staff(request, db)
+    if bad:
+        return bad
+    p = observation.latest(db, org)
+    evs = observation.events(db, org, p.id) if p else []
+    mine = [x for x in evs if x["staff_ref"] == ref]
+    ts = mining.tasks(evs)
+    tasks = mining.about(ts, ref)[:20]
+    for t in tasks:
+        t["task"] = discover._short(t.pop("task_key"))
+    pv = observation.view(p, org)
+    return {"period": pv and {k: pv[k] for k in ("status", "start_date", "end_date")},
+            "role": role, "events": len(mine), "by_action": dict(Counter(x["action_type"] for x in mine)),
+            "days": mining.observed_days(mine) if mine else 0, "tasks": tasks,
+            "kept": "For each step: the kind of action, the screen (with record numbers removed), the time and how long it took.",
+            "shown_to_managers": "Findings by role only, never by person. A role is named only when 3 or more people in it did the task."}
+
+
+@router.get("/api/program/record-requests")
+def record_requests(request: Request, db=Depends(_db)):
+    from clinic_program import recorder
+    org, e, ref, role, bad = _device_staff(request, db)
+    if bad:
+        return bad
+    return {"requests": [recorder.request_view(q) for q in recorder.open_requests(db, org, role)]}
+
+
+# ── EHR fix jobs: the agent fixes the visit inside the EHR (OpenEMR demo; test hosts only) ─────────────────────────
+
+@router.post("/api/program/findings/{fid}/ehr-fix")
+async def ehr_fix(fid: int, request: Request, db=Depends(_db)):
+    from clinic_program import openemr
+    u, org, bad = _who(request, db, "biller")
+    if bad:
+        return bad
+    b = await _body(request)
+    f = db.scalar(select(findings.ProgramFinding).where(findings.ProgramFinding.org_key == org, findings.ProgramFinding.id == fid))
+    if f is None:
+        return _err(ValueError("No such finding."), 404)
+    try:
+        jobs = openemr.create_jobs(db, org, f, u.email, str(b.get("base") or "http://localhost:8300"), int(b.get("limit") or 5))
+    except openemr.EhrError as x:
+        return _err(x)
+    return {"jobs": [openemr.view(j) for j in jobs]}
+
+
+@router.get("/api/program/ehr-jobs")
+def ehr_jobs(request: Request, db=Depends(_db)):
+    from clinic_program import openemr
+    u, org, bad = _who(request, db, "biller")
+    if bad:
+        return bad
+    rows = db.scalars(select(openemr.EhrJob).where(openemr.EhrJob.org_key == org).order_by(openemr.EhrJob.id.desc()).limit(60))
+    return {"jobs": [openemr.view(j) for j in rows], "workflow": {k: openemr.WORKFLOW[k] for k in ("id", "name", "stop_on")},
+            "steps": [s["brief"] for s in openemr.WORKFLOW["steps"]]}
+
+
+@router.post("/api/program/ehr-jobs/approve")
+async def ehr_jobs_approve(request: Request, db=Depends(_db)):
+    from clinic_program import openemr
+    u, org, bad = _who(request, db, "biller")
+    if bad:
+        return bad
+    b = await _body(request)
+    return {"approved": openemr.approve(db, org, [int(i) for i in (b.get("ids") or [])], u.email)}
+
+
+@router.get("/api/program/ehr-jobs/next")
+def ehr_jobs_next(request: Request, db=Depends(_db)):
+    from clinic_program import openemr
+    org, e, ref, role, bad = _device_staff(request, db)
+    if bad:
+        return bad
+    if e.status != "active":
+        return {"job": None}
+    return {"job": openemr.next_job(db, org, ref)}
+
+
+@router.post("/api/program/ehr-jobs/{jid}/progress")
+async def ehr_jobs_progress(jid: int, request: Request, db=Depends(_db)):
+    from clinic_program import openemr
+    org, e, ref, role, bad = _device_staff(request, db)
+    if bad:
+        return bad
+    b = await _body(request)
+    try:
+        if b.get("final"):
+            openemr.finish(db, org, jid, ref, str(b.get("status") or ""), str(b.get("escalation") or ""))
+        else:
+            openemr.progress(db, org, jid, ref, int(b.get("step") or 0), str(b.get("outcome") or ""))
+    except openemr.EhrError as x:
+        return _err(x)
+    return {"ok": True}

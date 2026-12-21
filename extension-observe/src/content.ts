@@ -8,7 +8,7 @@
   const w = window as any;
   if (w.__althaisObserver) return;
   w.__althaisObserver = true;
-  if (window !== window.top) return;                // top frame only in Phase 1
+  const inFrame = window !== window.top;           // frames run their own copy; each frame's address is checked on its own
   const R = (globalThis as any).AlthaisRedact;
 
   interface Pol { sites: { match: string; app: string }[]; capture: Record<string, boolean>; healthcare_mode: boolean }
@@ -17,7 +17,8 @@
 
   const send = (action: string, extra: Record<string, unknown> = {}) => {
     if (!on || !pol) return;
-    const ev = { event_id: crypto.randomUUID(), ts: new Date().toISOString(), action, url: R.cleanUrl(location.href, hc()), source: "browser", ...extra };
+    const ev: any = { event_id: crypto.randomUUID(), ts: new Date().toISOString(), action, url: R.cleanUrl(location.href, hc()), source: "browser", ...extra };
+    if (inFrame) ev.meta = { ...(ev.meta || {}), frame: 1 };
     try { chrome.runtime.sendMessage({ t: "ev", ev }).catch(() => {}); } catch (e) { on = false; }   // extension reloaded
   };
   const hc = () => !!(pol && pol.healthcare_mode);
@@ -181,7 +182,7 @@
   // ── start: ask the background whether to observe here ───────────────────────────────────────────────────────────
   function apply(st: any) {
     pol = st && st.policy ? st.policy : null;
-    on = !!(st && st.observing && pol && R.siteFor(pol.sites, location.href));
+    on = !!(st && st.observing && pol && R.siteFor(pol.sites, location.href)) && !(st && st.agent_tab);   // the agent's tab isn't staff work
     if (on) nav();
   }
   chrome.runtime.sendMessage({ t: "hello" }).then(apply).catch(() => {});

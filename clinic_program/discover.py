@@ -32,7 +32,9 @@ PROVIDER_MIN_N, PROVIDER_RATIO = 20, 1.5
 UNDERPAY_MIN_N, UNDERPAY_K = 5, 3.0
 CHART_BASE_WEEKS, CHART_MIN_N = 4, 10
 DEFAULT_HOURLY = 25.0
-REF_WEIGHT = {"outcomes": 1.0, "rules": 0.9, "variance": 0.8, "peers": 0.6}
+REF_WEIGHT = {"outcomes": 1.0, "rules": 0.9, "variance": 0.8, "volume": 0.7, "peers": 0.6}
+# Findings that are opportunities, not problems: a clean clinic still has routine work worth handing to an agent.
+OPPORTUNITIES = ("automation_candidate",)
 
 
 def fingerprint(*parts) -> str:
@@ -122,7 +124,8 @@ def denial_patterns(a) -> List[dict]:
         out.append(_finding("denial_pattern", (payer, code, mods), f"{payer} denies {code} ({'no modifier' if mods == 'none' else 'with ' + mods}) {rate:.0%} of the time",
                             "outcomes", dollars=dollars, confidence="high" if n >= 30 and z >= 5 else "medium", text=text,
                             counts={"lines": n, "denied": x, "rate": round(rate, 3), "baseline_rate": round(base, 3), "z": round(z, 2),
-                                    "carc": top_carc, "carc_kind": kind, "lift": round(lift, 2), "usual_paid": round(each, 2)},
+                                    "carc": top_carc, "carc_kind": kind, "lift": round(lift, 2), "usual_paid": round(each, 2),
+                                    "payer": payer, "code": code, "mods": mods},
                             fix=fix, claims=[r.claim_id for r, _ in den]))
     return out
 
@@ -151,18 +154,34 @@ def provider_denials(a) -> List[dict]:
     return out
 
 
+SHIFT_P = 0.00135          # the one-sided tail of a 3-sigma limit
+
+
+def _binom_tail(x: int, n: int, p: float) -> float:
+    """P(X >= x) for X ~ Binomial(n, p)."""
+    return max(0.0, 1.0 - sum(math.comb(n, k) * p ** k * (1 - p) ** (n - k) for k in range(x)))
+
+
 def payer_shifts(a) -> List[dict]:
-    """A p-chart per payer: weekly denial rate against the payer's own baseline weeks (all but the last two)."""
+    """A p-chart per payer: weekly denial rate against the payer's own baseline weeks (all but the last two).
+    Weeks are 7-day windows counted back from the newest date in the data, not calendar weeks: data that ends mid-week
+    would otherwise leave a part-week of a few lines, where chance looks like a spike. A window is labelled with its
+    last day; its fingerprint uses the calendar week of that day, so re-running a day later keeps the same finding."""
     import datetime as dt
-    weeks: Dict[str, Dict[str, List[bool]]] = defaultdict(lambda: defaultdict(list))
+    rows = []
     for r, l in _lines(a):
         d = r.date or l.dos or r.dos
         try:
-            day = dt.date.fromisoformat(d)
+            rows.append((dt.date.fromisoformat(d), _payer(r.payer), lm._denied(l)))
         except (TypeError, ValueError):
             continue
-        wk = (day - dt.timedelta(days=day.weekday())).isoformat()
-        weeks[_payer(r.payer)][wk].append(lm._denied(l))
+    if not rows:
+        return []
+    last = max(d for d, _, _ in rows)
+    weeks: Dict[str, Dict[str, List[bool]]] = defaultdict(lambda: defaultdict(list))
+    for day, payer, denied in rows:
+        k = (last - day).days // 7
+        weeks[payer][(last - dt.timedelta(days=7 * k)).isoformat()].append(denied)
     out = []
     for payer, ws in weeks.items():
         order = sorted(ws)
@@ -174,18 +193,30 @@ def payer_shifts(a) -> List[dict]:
         bx = sum(sum(ws[w]) for w in base_weeks)
         bn = sum(len(ws[w]) for w in base_weeks)
         p = bx / bn if bn else 0.0
-        for w in recent:
-            n, x = len(ws[w]), sum(ws[w])
+        # Each recent window on its own, then the two together: a policy change that lasts two weeks shows on the
+        # combined lines even where a single small week can't (same exact test, same bar).
+        tries = [(w, ws[w], f"the 7 days to {w}") for w in recent]
+        if len(recent) == 2:
+            tries.append((recent[-1], ws[recent[0]] + ws[recent[1]], f"the 14 days to {recent[-1]}"))
+        for w, lines, span in tries:
+            n, x = len(lines), sum(lines)
             if n < CHART_MIN_N:
                 continue
             ucl = p + 3 * math.sqrt(max(p * (1 - p), 1e-9) / n)
-            if x / n > ucl and x / n >= p + 0.1:
-                out.append(_finding("payer_shift", (payer, w), f"{payer}'s denial rate jumped to {x / n:.0%} in the week of {w} (normally {p:.0%})",
+            # The decision uses the exact binomial tail, not the normal approximation behind the UCL: with a rare
+            # outcome and a small week (3 denials in 20 lines at a 3% baseline) the approximation calls chance a spike.
+            tail = _binom_tail(x, n, max(p, 1e-4))
+            if x / n >= p + 0.1 and tail < SHIFT_P:
+                wd = dt.date.fromisoformat(w)
+                out.append(_finding("payer_shift", (payer, (wd - dt.timedelta(days=wd.weekday())).isoformat()),
+                                    f"{payer}'s denial rate jumped to {x / n:.0%} in {span} (normally {p:.0%})",
                                     "outcomes", confidence="medium",
-                                    text=[f"Week of {w}: {x} of {n} lines denied ({x / n:.0%}). Over the {len(base_weeks)} weeks before, {p:.0%}; the upper control limit for this week's volume is {ucl:.0%}.",
+                                    text=[f"{span[0].upper() + span[1:]}: {x} of {n} lines denied ({x / n:.0%}). Over the {len(base_weeks)} weeks before, {p:.0%}. "
+                                          f"The chance of this many denials at the usual rate is {tail:.1g}.",
                                           "A payer changing its edits or policy usually shows up like this before anyone notices."],
-                                    counts={"week": w, "lines": n, "denied": x, "rate": round(x / n, 3), "baseline_rate": round(p, 3), "ucl": round(ucl, 3)},
-                                    fix=f"Check {payer}'s recent policy bulletins and the remark codes on this week's denials; hold similar claims until the cause is known"))
+                                    counts={"week": w, "span_days": 14 if span.startswith("the 14") else 7, "lines": n, "denied": x, "rate": round(x / n, 3),
+                                            "baseline_rate": round(p, 3), "ucl": round(ucl, 3), "p_value": float(f"{tail:.3g}")},
+                                    fix=f"Check {payer}'s recent policy bulletins and the remark codes on these denials; hold similar claims until the cause is known"))
                 break
     return out
 
@@ -270,6 +301,25 @@ def _short(task_key: str, n: int = 4) -> str:
     return " → ".join(names[:n]) + (" → …" if len(names) > n else "")
 
 
+ROLE_MIN = 3          # a role is named in a finding only when at least this many people in it did the task
+
+
+def _role_view(v: dict) -> List[dict]:
+    """Slow staff grouped by role. Roles with fewer than ROLE_MIN people doing the task are pooled as "other staff", so a
+    one-person role can't be read as that person. No staff reference leaves this function."""
+    people: Dict[str, int] = v.get("people_by_role", {})
+    groups: Dict[str, List[dict]] = defaultdict(list)
+    for x in v["slow"]:
+        r = x["role"] if people.get(x["role"], 0) >= ROLE_MIN and x["role"] != "unknown" else ""
+        groups[r].append(x)
+    out = []
+    for r, xs in groups.items():
+        out.append({"role_name": r.replace("_", " ") + ("s" if r else "") if r else "other staff", "named": bool(r),
+                    "median_min": round(sorted(x["median_min"] for x in xs)[len(xs) // 2], 1),
+                    "excess_hours_month": round(sum(x["excess_hours_month"] for x in xs), 1)})
+    return sorted(out, key=lambda x: (not x["named"], -x["excess_hours_month"]))
+
+
 def workflow_findings(events: List[dict], hourly: float = DEFAULT_HOURLY) -> List[dict]:
     if not events:
         return []
@@ -277,15 +327,21 @@ def workflow_findings(events: List[dict], hourly: float = DEFAULT_HOURLY) -> Lis
     days = mining.observed_days(events)
     out = []
     for v in mining.variance(ts, days):
-        worst = v["slow"][0]
-        out.append(_finding("slow_task", v["task_key"], f"Some staff take {worst['ratio']}x as long as the clinic's fastest on: {_short(v['task_key'])}",
+        # Reported by role, never by person: a manager reading "staff b4 is 4x slower" turns observation into
+        # surveillance. A role is named only when at least ROLE_MIN people in it did the task; otherwise "some staff".
+        roles = _role_view(v)
+        worst = max(x["ratio"] for x in v["slow"])
+        who = ", ".join(r["role_name"] for r in roles if r["named"]) or "some staff"
+        out.append(_finding("slow_task", v["task_key"], f"This task takes {who} up to {worst}x as long as the clinic's fastest: {_short(v['task_key'])}",
                             "variance", dollars=v["excess_hours_month"] * hourly, hours=v["excess_hours_month"],
                             confidence="high" if v["runs"] >= 60 else "medium",
-                            text=[f"{v['staff']} people did this task {v['runs']} times. The clinic's best performers take {v['benchmark_min']} min (25th percentile of each person's median).",
-                                  *[f"Staff {s['staff_ref'][:6]} ({s['role'].replace('_', ' ')}): {s['median_min']} min median over {s['runs']} runs, {s['ratio']}x; {s['excess_hours_month']} extra hours a month." for s in v["slow"][:3]]],
-                            counts={"staff": v["staff"], "runs": v["runs"], "benchmark_min": v["benchmark_min"], "medians_min": v["medians_min"],
-                                    "slow": [{k: s[k] for k in ("staff_ref", "role", "runs", "median_min", "ratio", "excess_hours_month")} for s in v["slow"]]},
-                            fix="Have a fast performer show the slower ones their path (screen recording or side-by-side), and check for a missing shortcut or permission"))
+                            text=[f"{v['staff']} people did this task {v['runs']} times. The clinic's fastest quarter take {v['benchmark_min']} min (25th percentile of each person's typical time).",
+                                  *[(f"{r['role_name'].capitalize()}: typical {r['median_min']} min, {r['excess_hours_month']} extra hours a month across the role."
+                                     if r["named"] else f"Other staff: {r['excess_hours_month']} extra hours a month.") for r in roles],
+                                  "Shown by role, not by person. Each staff member can see their own numbers in the extension."],
+                            counts={"staff": v["staff"], "runs": v["runs"], "benchmark_min": v["benchmark_min"],
+                                    "by_role": [{k: r[k] for k in ("role_name", "named", "median_min", "excess_hours_month")} for r in roles]},
+                            fix="Have someone in the fastest quarter walk the role through their path, and check for a missing shortcut or permission"))
     for r in mining.rework(ts, days):
         out.append(_finding("rework_loop", r["task_key"], f"{r['rate']:.0%} of runs loop back on: {_short(r['task_key'])}", "variance",
                             dollars=r["hours_month"] * hourly, hours=r["hours_month"], confidence="medium",
@@ -307,6 +363,15 @@ def workflow_findings(events: List[dict], hourly: float = DEFAULT_HOURLY) -> Lis
                                   "Half of each run is counted as the second entry (values aren't observed, so this is an estimate)."],
                             counts={k: d[k] for k in ("runs", "median_min", "hours_month")} | {"apps": d["apps"]},
                             fix="Capture once and fill the second system (Autofill), after a person checks each fill"))
+    for c in mining.automation(ts, days):
+        out.append(_finding("automation_candidate", c["task_key"], f"Worth handing to an agent: {_short(c['task_key'])} ({c['runs_month']} times a month)",
+                            "volume", dollars=c["agent_hours_month"] * hourly, hours=c["agent_hours_month"], confidence="medium",
+                            text=[f"Done about {c['runs_month']} times a month by {c['people']} people, typically {c['median_min']} min each: {c['hours_month']} hours a month.",
+                                  f"{c['same_path']:.0%} of runs follow the same screens with a similar number of steps, so about {c['agent_hours_month']} of those hours are routine enough for an agent.",
+                                  "Next step: someone who does it records it once with \"Record this task\" in the extension. Nothing runs until a person approves."],
+                            counts={k: c[k] for k in ("runs", "runs_month", "median_min", "hours_month", "same_path", "routine", "agent_hours_month", "role", "people")}
+                                   | {"path": c["path"]},
+                            fix="Confirm, then send a recording request: the extension asks the people in this role to record the task the next time they do it"))
     return out
 
 
@@ -324,7 +389,7 @@ def run(a=None, events: Optional[List[dict]] = None, hourly: float = DEFAULT_HOU
 
 
 def score(f: dict, hourly: float = DEFAULT_HOURLY) -> float:
-    value = f["estimated_dollars"] + (f["estimated_hours_per_month"] * hourly if f["finding_type"] not in ("slow_task", "rework_loop", "double_entry") else 0)
+    value = f["estimated_dollars"] + (f["estimated_hours_per_month"] * hourly if f["finding_type"] not in ("slow_task", "rework_loop", "double_entry", "automation_candidate") else 0)
     conf = {"high": 1.0, "medium": 0.8, "low": 0.5}.get(f["confidence"], 0.5)
     return round(value * REF_WEIGHT.get(f["reference_point_used"], 0.5) * conf + (5 if f["finding_type"] in ("payer_shift", "slow_handoff") else 0), 2)
 

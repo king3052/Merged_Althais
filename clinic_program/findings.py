@@ -147,7 +147,16 @@ def view(f: ProgramFinding, history: Optional[List[FindingEvent]] = None) -> dic
             "evidence": {"text": ev.get("text") or [], "counts": ev.get("counts") or {}, "claims": len(ev.get("claims") or []), "peer": ev.get("peer")},
             "decision": next((h.new for h in reversed(history or []) if h.new in DECIDERS), None),
             "decided_by": f.decided_by, "decided_at": f.decided_at.isoformat() + "Z" if f.decided_at else None, "decision_note": f.decision_note,
-            "history": [{"from": h.old, "to": h.new, "by": h.by, "note": h.note, "at": h.at.isoformat() + "Z"} for h in (history or [])]}
+            "history": [{"from": h.old, "to": h.new, "by": h.by, "note": h.note, "at": h.at.isoformat() + "Z"} for h in (history or [])],
+            "ehr_fixable": _ehr_fixable(f)}
+
+
+def _ehr_fixable(f) -> bool:
+    from clinic_program import openemr
+    try:
+        return openemr.fixable(f) is not None
+    except Exception:                    # noqa: BLE001  (a view never fails on this)
+        return False
 
 
 def ranked(db: Session, org: str, include_closed: bool = False) -> List[dict]:

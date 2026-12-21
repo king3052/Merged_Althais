@@ -371,7 +371,9 @@ def _ops_hook(db: Session, org: str, enrollment, rows: List[dict]) -> None:
     if not is_recording(current(db, org)):
         return
     role = roles(db, org).get(_ref(org, "ops", enrollment.pid), "unknown")
-    store(db, org, "ops_obs", [project_ops(org, enrollment.pid, r, role) for r in rows])
+    # Kinds of action the program has no use for (tab_leave: the person switched away) are left out, not refused:
+    # a refusal means "looked like patient data" and raises an alert.
+    store(db, org, "ops_obs", [project_ops(org, enrollment.pid, r, role) for r in rows if r.get("action") in OPS_ACTIONS])
 
 
 def register_hooks() -> None:

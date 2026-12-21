@@ -15,7 +15,8 @@ Control: check-in (alike), code review handoff (picked up within ~15 minutes).
 Claims (837/835) over 90 days, ~600 visits, 4 payers, stable rates with a little noise, a 3% background of
 medical-necessity denials (CARC 50). Injected:
     denial_pattern  AETNA denies 99214 billed with 12002 and no modifier 25 (CARC 97), 85% of the time
-    payer_shift     UHC starts denying 99213 for missing information (CARC 16) in the last two weeks
+    payer_shift     UHC starts denying office visits (99213, 99214) for missing information (CARC 16) in the last two
+                    7-day windows
     missed_charges  16 visits bill the injection (96372) without the drug
     underpayment    BCBS allows 12 lines of 99213 at $60 against its usual $95
 
@@ -36,6 +37,7 @@ SCREENS = {
     "charges": ["ehr:/encounters/:id | encounter", "ehr:/charges/:id | charges", "ehr:/charges/:id/review | charge review", "ehr:/claims/:id | claim"],
     "scrub": ["ehr:/claims/:id | claim", "clearinghouse:/claims/:id | scrub", "clearinghouse:/claims/:id/submit | submit"],
     "coding": ["ehr:/claims/:id | claim", "ehr:/claims/:id/coding | coding"],
+    "denials": ["ehr:/denials | denials", "ehr:/claims/:id | claim", "ehr:/claims/:id/notes | claim notes"],
 }
 STAFF = [("fd1", "front_desk"), ("fd2", "front_desk"), ("fd3", "front_desk"), ("b1", "biller"), ("b2", "biller"), ("b3", "biller"),
          ("b4", "biller"), ("c1", "coder")]
@@ -113,6 +115,16 @@ def workflow(days: int = 10, end: Optional[dt.date] = None, seed: int = 11, inje
                 else:
                     t2 = _task(ev, who, "biller", day, t2, SCREENS["scrub"], SCRUB_MIN, rng)
                 t2 += dt.timedelta(minutes=rng.randint(7, 15))
+        # billers b1-b3: working denials, a NON-routine task (the control for automation candidates): the same screens
+        # every time, but going back and forth between the claim and its notes a different number of times, so no single
+        # path dominates. Every run revisits (no clean runs: not a rework finding) and ends on the notes screen (no handoff).
+        for who in ("b1", "b2", "b3"):
+            t3 = at(14, 30 + rng.randint(0, 20))
+            for _ in range(2):
+                path = SCREENS["denials"][:3]
+                for _ in range(rng.choice([1, 1, 2, 3, 4])):
+                    path = path + [SCREENS["denials"][1], SCREENS["denials"][2]]
+                t3 = _task(ev, who, "biller", day, t3, path, 8.0, rng) + dt.timedelta(minutes=rng.randint(5, 10))
         # coder: picks up the claims billers' charge entry ends on, within minutes (a fast handoff: the control)
         t = at(BILLER_PICKUP_HOUR, 20) if inject else at(8, 50)
         for _ in range(8):
@@ -130,9 +142,17 @@ CHARGE = {"99213": 150.0, "99214": 210.0, "12002": 260.0, "87880": 40.0, "96372"
 AETNA_BUNDLE_RATE, UHC_SHIFT_RATE, MISSED_DRUG, UNDERPAID, UNDERPAID_AT = 0.85, 0.6, 16, 12, 60.0
 
 
-def claims(end: Optional[dt.date] = None, visits: int = 600, seed: int = 7, inject: bool = True) -> Tuple[List[Tuple[str, bytes]], dict]:
+def claims(end: Optional[dt.date] = None, visits: int = 600, seed: int = 7, inject: bool = True,
+           names: bool = False) -> Tuple[List[Tuple[str, bytes]], dict]:
     """(files, truth numbers). Every claim is answered; remit dates trail the visit by 14 days. inject=False: no problems
-    (the 3% background of medical-necessity denials stays: a clean clinic still has some)."""
+    (the 3% background of medical-necessity denials stays: a clean clinic still has some). names=True: each claim carries
+    the synthetic patient the OpenEMR demo clinic has for it (clinic_program/openemr.py), instead of DOE, PAT."""
+    files, truth, _ = plan(end, visits, seed, inject, names)
+    return files, truth
+
+
+def plan(end: Optional[dt.date] = None, visits: int = 600, seed: int = 7, inject: bool = True, names: bool = False):
+    """(files, truth, sent claims): the claims as sent, for building the same clinic inside an EHR."""
     rng = random.Random(seed)
     end = end or dt.date.today()
     start = end - dt.timedelta(days=103)            # visits over 90 days; the last remits land ~ today
@@ -164,7 +184,7 @@ def claims(end: Optional[dt.date] = None, visits: int = 600, seed: int = 7, inje
             lines = [("99213", [], CHARGE["99213"], 1), ("87880", ["QW"] if payer == "MEDICARE" else [], CHARGE["87880"], 1)]
         else:
             lines = [("99213", [], CHARGE["99213"], 1)]
-        recent = dos >= end - dt.timedelta(days=14 + 14)  # answered in the last two weeks
+        recent = dos >= end - dt.timedelta(days=12 + 14)  # answered in the last two 7-day windows (remits run to end + 1)
         rlines = []
         for code, mods, charge, units in lines:
             allowed = round(rates[code] * rng.uniform(0.98, 1.02), 2)
@@ -174,7 +194,7 @@ def claims(end: Optional[dt.date] = None, visits: int = 600, seed: int = 7, inje
                 if rng.random() < AETNA_BUNDLE_RATE:
                     adjs, paid, allowed = [("CO", "97", charge)], 0.0, None
                     truth["aetna_bundle_denied"] += 1
-            elif inject and payer == "UHC" and code == "99213" and recent:
+            elif inject and payer == "UHC" and code in ("99213", "99214") and recent:
                 truth["uhc_shift_lines"] += 1
                 if rng.random() < UHC_SHIFT_RATE:
                     adjs, paid, allowed = [("CO", "16", charge)], 0.0, None
@@ -190,6 +210,9 @@ def claims(end: Optional[dt.date] = None, visits: int = 600, seed: int = 7, inje
                 adjs, paid, allowed = [("CO", "50", charge)], 0.0, None
             rlines.append((code, mods, charge, paid, allowed, adjs, units))
         sent.append({"id": cid, "payer": payer, "ind": ind, "dos": dos.isoformat(), "lines": lines, "prov": rng.choice(["SMITH", "PATEL", "LEE"])})
+        if names:
+            from clinic_program import openemr
+            sent[-1]["patient"] = openemr.patient_for(payer, i)["claim_name"]
         remits_by_date.setdefault((payer, paid_on.isoformat(), ind), []).append(
             {"id": cid, "charge": sum(l[2] for l in lines), "paid": round(sum(l[3] for l in rlines), 2), "dos": dos.isoformat(), "lines": rlines,
              "prov": sent[-1]["prov"]})
@@ -197,7 +220,7 @@ def claims(end: Optional[dt.date] = None, visits: int = 600, seed: int = 7, inje
     for (payer, day, ind), cs in sorted(remits_by_date.items()):
         files.append((f"synthetic-{payer}-{day}.835", lm.build_835(payer, day, cs, ind).encode()))
     truth["span_start"], truth["span_end"] = start.isoformat(), end.isoformat()
-    return files, truth
+    return files, truth, sent
 
 
 # ── ground truth ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -226,14 +249,18 @@ def ground_truth(days: int, claim_truth: dict, months: float) -> List[dict]:
 
 # ── loading into a test-mode clinic ──────────────────────────────────────────────────────────────────────────────
 
-def load_into(db, org: str, who: str) -> dict:
+def load_into(db, org: str, who: str, dataset: str = "") -> dict:
     """Test-mode clinics only (the API checks): a consented, active observation period, 5 days of synthetic workflow
     stored through the same PHI check as real events, 90 days of synthetic 837/835 through the agents' own upload, then
     discovery. Labelled synthetic everywhere."""
     import agent_loop as al
     import monitor
     from clinic_program import findings, observation
-    files, _ = claims()
+    if dataset == "openemr":                               # the same clinic the OpenEMR seed builds (clinic_program/openemr.py)
+        from clinic_program import openemr
+        files, _ = claims(end=openemr.END, seed=openemr.SEED, names=True)
+    else:
+        files, _ = claims()
     monitor.add_uploads(db, org, files)                   # Phase 0 first: the history the day-1 assessment reads
     db.commit()
     p = observation.current(db, org)

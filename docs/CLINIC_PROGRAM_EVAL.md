@@ -1,6 +1,6 @@
 # Clinic program eval (synthetic)
 
-Generated 2026-12-18T06:47:37Z by `python -m clinic_program.evaluate` (10 seeds per scenario).
+Generated 2026-12-19T15:30:50Z by `python -m clinic_program.evaluate` (10 seeds per scenario).
 
 **These are synthetic results.** The clinics, staff, claims and payers are made up, and the problems were built in on purpose. They show the detectors find what was injected and stay quiet on a clean clinic. They are **not** real-world accuracy: real clinics mix tasks, have partial data and payers that don't behave like a generator.
 
@@ -8,8 +8,8 @@ Generated 2026-12-18T06:47:37Z by `python -m clinic_program.evaluate` (10 seeds 
 
 | Problem | Finding type | Detected | Dispatched correctly | Expected dispatch | Median estimate error |
 |---|---|---|---|---|---|
-| slow_biller | `slow_task` | 10/10 | 10/10 | engineering | 1.9% |
-| rework_loop | `rework_loop` | 10/10 | 10/10 | engineering | 11.1% |
+| slow_biller | `slow_task` | 10/10 | 10/10 | engineering | 1.0% |
+| rework_loop | `rework_loop` | 10/10 | 10/10 | engineering | 2.9% |
 | slow_handoff | `slow_handoff` | 10/10 | 10/10 | engineering | n/a (no dollar/hour truth) |
 | aetna_bundle | `denial_pattern` | 10/10 | 10/10 | denials | 0.8% |
 | uhc_shift | `payer_shift` | 10/10 | 10/10 | pre_send | n/a (no dollar/hour truth) |
@@ -22,22 +22,29 @@ False positives: **0** across 10 runs.
 
 | Problem | Finding type | Detected | Dispatched correctly | Expected dispatch | Median estimate error |
 |---|---|---|---|---|---|
-| slow_biller | `slow_task` | 10/10 | 10/10 | engineering | 3.6% |
-| rework_loop | `rework_loop` | 9/10 | 9/10 | engineering | 13.8% |
+| slow_biller | `slow_task` | 10/10 | 10/10 | engineering | 2.9% |
+| rework_loop | `rework_loop` | 10/10 | 10/10 | engineering | 6.8% |
 | slow_handoff | `slow_handoff` | 10/10 | 10/10 | engineering | n/a (no dollar/hour truth) |
 | aetna_bundle | `denial_pattern` | 9/10 | 9/10 | denials | 0.2% |
 | uhc_shift | `payer_shift` | 6/10 | 6/10 | pre_send | n/a (no dollar/hour truth) |
 | missed_drug | `missed_charges` | 10/10 | 10/10 | denials | n/a (no dollar/hour truth) |
 | bcbs_underpaid | `underpayment` | 10/10 | 10/10 | appeals | 0.4% |
 
-False positives: **1** across 10 runs.
-
-Examples:
-- `payer_shift`: AETNA's denial rate jumped to 23% in the week of 2026-12-07 (normally 6%)
+False positives: **0** across 10 runs.
 
 ## Clean clinic (nothing injected)
 
-False positives: **0** across 10 runs (every finding on a clean clinic counts as one).
+False positives: **0** across 10 runs (every problem finding on a clean clinic counts as one).
+
+## Automation candidates
+
+Opportunities, not problems: a clean clinic still has routine work worth handing to an agent, so they aren't false positives. The check is that the non-routine task built in (working denials: the same screens, a different back-and-forth every run) is never offered.
+
+| Scenario | Candidates per run | Non-routine task offered |
+|---|---|---|
+| strong | 3.5 | 0 |
+| subtle | 4.0 | 0 |
+| clean | 4.0 | 0 |
 
 ## How to read this
 

@@ -136,7 +136,10 @@ def variance(ts: List[dict], days: int) -> List[dict]:
                                  "ratio": round(m / bench, 1), "excess_hours_month": round(excess_h, 1)})
         if slow:
             slow.sort(key=lambda x: -x["excess_hours_month"])
-            out.append({"task_key": key, "staff": len(eligible), "runs": sum(len(r) for r in eligible.values()),
+            people = defaultdict(int)
+            for rs in eligible.values():
+                people[rs[0]["role"]] += 1
+            out.append({"task_key": key, "staff": len(eligible), "runs": sum(len(r) for r in eligible.values()), "people_by_role": dict(people),
                         "benchmark_min": round(bench / 60000, 1), "slow": slow,
                         "excess_hours_month": round(sum(x["excess_hours_month"] for x in slow), 1),
                         "medians_min": sorted(round(v / 60000, 1) for v in meds.values())})
@@ -239,4 +242,67 @@ def variants(ts: List[dict]) -> List[dict]:
         total = sum(paths.values())
         top = max(paths.items(), key=lambda kv: kv[1])
         out.append({"task_key": key, "runs": total, "variants": len(paths), "top_path_share": round(top[1] / total, 2)})
+    return sorted(out, key=lambda x: -x["runs"])
+
+
+# ── automation candidates: frequent, time-consuming tasks done the same way most of the time ─────────────────────
+
+AUTO_MIN_RUNS, AUTO_MIN_HOURS, AUTO_MIN_SAME = 15, 4.0, 0.6
+
+
+def automation(ts: List[dict], days: int) -> List[dict]:
+    """Tasks worth recording once and handing to an agent: done often (AUTO_MIN_RUNS+ runs), adding up to AUTO_MIN_HOURS+
+    a month, and routine: most runs follow the same path of screens (AUTO_MIN_SAME+) with a similar number of steps.
+    'Routine' is the share of runs on the most common path x how steady the step count is; the hours an agent could take
+    over are estimated as total hours x that routine share (a run that strays from the path stays with a person)."""
+    out = []
+    by_key: Dict[str, List[dict]] = defaultdict(list)
+    for t in ts:
+        by_key[t["task_key"]].append(t)
+    for key, runs in by_key.items():
+        if len(runs) < AUTO_MIN_RUNS:
+            continue
+        paths: Dict[str, int] = defaultdict(int)
+        for r in runs:
+            paths[" > ".join(r["path"])] += 1
+        top_path, top_n = max(paths.items(), key=lambda kv: kv[1])
+        same = top_n / len(runs)
+        steps = [r["steps"] for r in runs]
+        mean = sum(steps) / len(steps)
+        cv = (sum((s - mean) ** 2 for s in steps) / len(steps)) ** 0.5 / mean if mean else 1.0
+        routine = same * (0.5 + 0.5 * max(0.0, 1 - cv))
+        med = median([r["ms"] for r in runs])
+        n_month = per_month(len(runs), days)
+        hours = med / 3_600_000 * n_month
+        if same < AUTO_MIN_SAME or hours < AUTO_MIN_HOURS:
+            continue
+        roles: Dict[str, int] = defaultdict(int)
+        for r in runs:
+            roles[r["role"]] += 1
+        out.append({"task_key": key, "path": top_path.split(" > "), "runs": len(runs), "runs_month": round(n_month),
+                    "median_min": round(med / 60000, 1), "hours_month": round(hours, 1), "same_path": round(same, 2),
+                    "routine": round(routine, 2), "agent_hours_month": round(hours * routine, 1),
+                    "role": max(roles.items(), key=lambda kv: kv[1])[0], "people": len({r["staff_ref"] for r in runs})})
+    return sorted(out, key=lambda x: -x["agent_hours_month"])
+
+
+def about(ts: List[dict], staff_ref: str) -> List[dict]:
+    """One person's own tasks against the clinic's fastest quarter (only where 3+ people did the task, so the benchmark
+    says nothing about any one colleague). For the staff member themselves; never shown to a manager."""
+    out = []
+    by_key: Dict[str, List[dict]] = defaultdict(list)
+    for t in ts:
+        by_key[t["task_key"]].append(t)
+    for key, runs in by_key.items():
+        mine = [r for r in runs if r["staff_ref"] == staff_ref]
+        if not mine:
+            continue
+        per: Dict[str, List[float]] = defaultdict(list)
+        for r in runs:
+            if r["loops"] == 0:
+                per[r["staff_ref"]].append(r["ms"])
+        meds = [median(v) for v in per.values() if len(v) >= 3]
+        out.append({"task_key": key, "runs": len(mine), "my_median_min": round(median([r["ms"] for r in mine]) / 60000, 1),
+                    "loops": sum(1 for r in mine if r["loops"]),
+                    "fastest_quarter_min": round(quantile(meds, 0.25) / 60000, 1) if len(meds) >= MIN_STAFF else None})
     return sorted(out, key=lambda x: -x["runs"])
