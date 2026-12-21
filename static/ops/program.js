@@ -100,7 +100,8 @@
     var open = S.findings.filter(function (f) { return f.status === 'proposed'; }).length;
     var btn = '<div class=row><button class="btn" onclick="OpsProgram.discover(this)">Run discovery</button>' +
       (S.admin && S.test_mode ? '<button class="btn ghost" onclick="OpsProgram.demo(this)">Load SYNTHETIC clinic</button>' : '') +
-      (S.admin && S.test_mode ? '<button class="btn ghost" onclick="OpsProgram.demoEmr(this)">Load OpenEMR demo clinic</button>' : '') + '</div>';
+      (S.admin && S.test_mode ? '<button class="btn ghost" onclick="OpsProgram.demoEmr(this)">Load OpenEMR demo clinic</button>' : '') +
+      (S.admin ? '<a class="btn ghost" href="#observation">Install the extension</a>' : '') + '</div>';
     var body = S.findings.length ? S.findings.map(card).join('') : '<div class="panel muted" style="padding:18px">No findings yet. Start an observation period, connect the clinic\'s claim and payment files, then run discovery.</div>';
     return header('Findings', 'What Althais found in this clinic\'s own records and observed work, priced in dollars and hours against reference points: payer outcomes, the clinic\'s own best performers, billing rules. ' +
       (open ? open + ' waiting for your answer.' : ''), btn) + '<div class=pg-wrap><div>' + body + '</div><div><div id=pg-ehr></div>' + dispatchesHTML() + '</div></div>' +

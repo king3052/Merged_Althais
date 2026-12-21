@@ -14,6 +14,8 @@ steps:
     env:
       - PROJECT_ID=$PROJECT_ID
       - SKIP_BUILD=1
+      # demo clinics on the live site are in test mode: sandbox clearinghouse, synthetic data only, demo loaders shown
+      - EXTRA_ENV=BILLING_SANDBOX_ORGS=Althais Demo Clinic|Althais Demo Clinic 2
       - IMAGE=us-central1-docker.pkg.dev/$PROJECT_ID/althais/app:$SHORT_SHA
     args: ["deploy/gcloud-deploy.sh"]
 images: ["us-central1-docker.pkg.dev/$PROJECT_ID/althais/app:$SHORT_SHA"]

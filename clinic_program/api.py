@@ -217,6 +217,11 @@ def demo(request: Request, db=Depends(_db)):
     if not al.is_sandbox(org):
         return _err(PermissionError("The synthetic clinic loads only into a test-mode clinic."), 403)
     from clinic_program import synthetic
+    import monitor
+    from sqlalchemy import select as _sel
+    if db.scalar(_sel(monitor.PaymentFile.id).where(monitor.PaymentFile.org_key == org).limit(1)):
+        # a second load adds a second set of claims with the same claim numbers: the findings and the visits an EHR fix opens stop matching
+        return _err(ValueError("This clinic already has claim data. Make a new test clinic for a clean demo."), 409)
     dataset = request.query_params.get("dataset", "")
     out = synthetic.load_into(db, org, u.email, dataset=dataset)
     if dataset == "openemr":                 # the extension watches the local OpenEMR as this clinic's EHR

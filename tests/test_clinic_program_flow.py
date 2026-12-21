@@ -76,6 +76,14 @@ def test_the_demo_is_refused_outside_test_mode(monkeypatch):
     assert c.post("/api/program/demo").status_code == 403
 
 
+def test_the_demo_loads_once_per_clinic(clinic):
+    """A second load (either dataset) would stack claims with the same claim numbers: refused, nothing added."""
+    for q in ("", "?dataset=openemr"):
+        r = clinic["admin"].post("/api/program/demo" + q)
+        assert r.status_code == 409, r.text
+        assert "already has claim data" in r.json()["error"]
+
+
 def test_billers_decide_admins_dispatch(clinic):
     f = _find(clinic["biller"], "rework_loop")
     assert clinic["biller"].post(f"/api/program/findings/{f['id']}/decide", json={"decision": "rejected"}).status_code == 400   # needs a reason
