@@ -32,7 +32,7 @@ from opsintel.api import _body, _db, _who
 router = APIRouter()
 NO_STORE = {"Cache-Control": "no-store"}
 EXT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "extension-observe")
-EXT_FILES = ("manifest.json", "background.js", "content.js", "redact.js", "popup.html", "popup.js", "options.html", "options.js",
+EXT_FILES = ("manifest.json", "background.js", "content.js", "redact.js", "agent.js", "popup.html", "popup.js", "options.html", "options.js",
              "ui.css", "icon16.png", "icon32.png", "icon48.png", "icon128.png", "README.md")
 MAX_BODY = 1024 * 1024
 
