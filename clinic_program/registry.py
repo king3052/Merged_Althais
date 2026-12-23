@@ -8,10 +8,11 @@ An agent graduates from shadow to approval_required only when its eval score is 
 Registry rows are per clinic (seeded from CATALOGUE), so one clinic can disable an agent without touching another.
 
 Execution hierarchy (addendum, Change 1): every step lists the paths it can take, in order of preference:
-    1 clearinghouse   X12 through Claim.MD (claims, eligibility, status, remits)
+    1 clearinghouse   X12 (test-mode clinics today: the sandbox or Claim.MD's test account)
     2 ehr_api         the EHR's own API (athena, Oracle Health, Open Dental...)
     3 screen          screen automation, only when 1 and 2 can't do the step (recorder.py; never on Epic without
                       written permission)
+    4 clinic          Althais prepares it, the clinic sends it from its own system and confirms (agent_rollout.py)
 paths_for(org) says which are available for this clinic right now and why; choose() picks the first available, and the
 path every step used is written to the audit log.
 """
@@ -27,7 +28,7 @@ from sqlalchemy.orm import Session
 import agent_loop as al
 from clinic_program.models import AgentRegistryEntry
 
-PATHS = ("clearinghouse", "ehr_api", "screen")
+PATHS = ("clearinghouse", "ehr_api", "screen", "clinic")
 
 # step -> the paths that can do it, in order. "kind" is what the step does in the EHR or with the payer.
 STEP_PATHS = {
@@ -35,7 +36,7 @@ STEP_PATHS = {
     "read_claims": ("clearinghouse", "ehr_api", "screen"),
     "check_status": ("clearinghouse", "ehr_api", "screen"),
     "build_correction": (),                                    # internal: no outside system
-    "submit_correction": ("clearinghouse", "ehr_api", "screen"),
+    "submit_correction": ("clearinghouse", "ehr_api", "screen", "clinic"),
     "draft_letter": (),
     "reconcile": ("clearinghouse",),
     "install_check": (),
@@ -147,9 +148,7 @@ def match(db: Session, org: str, finding_type: str) -> Optional[AgentRegistryEnt
 def _clearinghouse(org: str) -> dict:
     if al.is_sandbox(org):
         return {"available": True, "why": "Test mode: the sandbox clearinghouse (no payer receives anything)."}
-    if os.environ.get("CLAIMMD_TEST_ACCOUNT_KEY"):
-        return {"available": True, "why": "Claim.MD's test account."}
-    return {"available": False, "why": "No clearinghouse connection yet (Claim.MD test account or sandbox)."}
+    return {"available": False, "why": "Althais has no live clearinghouse connection for this clinic yet."}
 
 
 def _ehr_api(db: Session, org: str, write: bool) -> dict:
@@ -182,6 +181,8 @@ def paths_for(db: Session, org: str, step: str) -> List[dict]:
             st = _clearinghouse(org)
         elif path == "ehr_api":
             st = _ehr_api(db, org, step in WRITES)
+        elif path == "clinic":
+            st = {"available": True, "why": "Althais prepares it; the clinic sends it from its own system and confirms."}
         else:
             st = _screen(db, org)
         out.append({"path": path, **st})

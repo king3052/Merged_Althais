@@ -16,6 +16,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import sessionmaker
 
 import agent_loop as al
+import agent_rollout as ro
 
 BIN = (sorted(glob.glob("/usr/lib/postgresql/*/bin")) or [""])[-1]
 PORT = 55439
@@ -51,6 +52,8 @@ def pg():
     with eng.begin() as c:
         assert al.enable_rls(c)
         al.enable_rls(c)                                   # idempotent
+        ro.AgentRollout.__table__.create(c)
+        assert ro.enable_rls(c) and ro.enable_rls(c)
     yield eng
     eng.dispose()
     _as_pg(f"{BIN}/pg_ctl -D {d}/data stop -m fast >/dev/null")
@@ -100,3 +103,17 @@ def test_scope_survives_commits(pg):
         c.add(al.AgentTask(org_key="Clinic C", type="nightly_sweep", status="queued", payload="{}"))
         c.commit()
         assert len(c.scalars(select(al.AgentTask).where(al.AgentTask.type == "nightly_sweep")).all()) == 2
+
+
+def test_a_clinics_rollout_stage_is_its_own(pg):
+    with _session(pg, "Clinic D") as d:
+        d.add(ro.AgentRollout(org_key="Clinic D", stage="pilot"))
+        d.commit()
+        d.add(ro.AgentRollout(org_key="Clinic E", stage="live"))
+        with pytest.raises(DBAPIError):                                   # can't set another clinic's stage
+            d.commit()
+        d.rollback()
+    with _session(pg, "Clinic E") as x:
+        assert x.scalars(select(ro.AgentRollout)).all() == []
+        assert x.execute(text("UPDATE agent_rollouts SET stage = 'live'")).rowcount == 0
+        x.commit()

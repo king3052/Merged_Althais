@@ -30,7 +30,7 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
-from sqlalchemy import DateTime, Float, Integer, String, Text, UniqueConstraint, select
+from sqlalchemy import DateTime, Float, Integer, String, Text, UniqueConstraint, and_, or_, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 import crypto_box
@@ -181,7 +181,9 @@ def match(db: Session, remits: List["lm.Remit"], org: Optional[str] = None) -> d
             by_claim.setdefault(r.claim_id, []).append(r)
     if not by_claim:
         return out
-    q = select(RecoveryCase).where(RecoveryCase.claim_id.in_(list(by_claim)[:5000]), RecoveryCase.status.in_(OPEN_STATES))
+    ids = list(by_claim)[:5000]          # a clinic's billing system may give the corrected claim a new number (kept in reference)
+    q = select(RecoveryCase).where(or_(RecoveryCase.claim_id.in_(ids), and_(RecoveryCase.sent_via == "clinic", RecoveryCase.reference.in_(ids))),
+                                   RecoveryCase.status.in_(OPEN_STATES))
     if org is not None:
         q = q.where(RecoveryCase.org_key == org)
     else:
@@ -196,7 +198,8 @@ def match(db: Session, remits: List["lm.Remit"], org: Optional[str] = None) -> d
             # paid the same day it was sent (Claim.MD's test payer does this): a new payer claim number shows it's the
             # answer to the corrected claim, not the old denial read again
             return bool(sent_day and d >= sent_day and r.payer_claim_id and r.payer_claim_id != case.payer_claim_id)
-        newer = [r for r in by_claim.get(case.claim_id, []) if is_newer(r)]
+        renumbered = case.reference if case.sent_via == "clinic" and case.reference != case.claim_id else ""
+        newer = [r for r in by_claim.get(case.claim_id, []) + (by_claim.get(renumbered, []) if renumbered else []) if is_newer(r)]
         if org is None:
             npi = _billing_npi(_open(case))
             newer = [r for r in newer if npi and r.payee_npi == npi]

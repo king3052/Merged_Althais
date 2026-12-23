@@ -106,6 +106,8 @@ import demo_api
 app.include_router(demo_api.router)
 import agent_review   # the agents' review queue, ledger and audit log (agent_loop.py)
 app.include_router(agent_review.router)
+import agent_rollout  # how far the agents may go at each clinic; the hand-off; /admin/agents
+app.include_router(agent_rollout.router)
 from opsintel import api as opsintel_api   # operational intelligence: connectors, graph, discovery (docs/OPS_PLATFORM.md)
 app.include_router(opsintel_api.router)
 from opsintel import observe_api, freight_app   # observation (docs/AUTONOMOUS_PLATFORM_PLAN.md) + the SYNTHETIC freight app it observes

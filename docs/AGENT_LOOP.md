@@ -31,7 +31,7 @@ Phase 1 makes the revenue loop measurable: a clinic's files come in, the agents 
 
 - **One clinic at a time.** Every table has `org_key`, and every query filters on it. On Postgres the six tables have row-level security with FORCE. A session sees only the clinic set by `agent_loop.tenant()` or `scope()`. `GET /api/admin/agent/status` says whether the policies actually bind the app's database user (a superuser or `BYPASSRLS` role ignores them).
 - **No auto-submit.** Only approved or edited proposals are sent, from a person's click.
-- **Never production in Phase 1.** Sends go to the sandbox (clinics in `BILLING_SANDBOX_ORGS`) or to Claim.MD's test account (`CLAIMMD_TEST_ACCOUNT_KEY`, kept in Secret Manager). With neither set, an approval waits.
+- **Never a production clearinghouse.** Test-mode clinics (`BILLING_SANDBOX_ORGS`) send to the sandbox, or to Claim.MD's test account when they are also in `CLAIMMD_TEST_ORGS`. A real clinic's fix is handed to the clinic to send (docs/AGENT_ROLLOUT.md).
 - **Exactly once.** `agent_submissions.idempotency_key` is unique, derived from the clinic, the proposal and the approved edits (not the file bytes, which carry a timestamp). It is committed before the clearinghouse call.
   - A definite rejection can be retried, and the attempt count goes up.
   - A timeout or crash leaves the send as `unknown`, and it is never retried until a person checks Claim.MD.
@@ -42,7 +42,7 @@ Phase 1 makes the revenue loop measurable: a clinic's files come in, the agents 
 
 ## Running it
 
-- Test mode: put the clinic in `BILLING_SANDBOX_ORGS`, or set `CLAIMMD_TEST_ACCOUNT_KEY`. Then upload an 837 and its 835 on the Agent review tab, approve a proposal, and upload the payer's answering 835.
+- Test mode: put the clinic in `BILLING_SANDBOX_ORGS`. Then upload an 837 and its 835 on the Agent review tab, approve a proposal, and upload the payer's answering 835.
 - Eval: `python agent_eval.py`. It exits non-zero if any case is wrong. Run it before and after any change to the rules, a model or a prompt.
 
 ## Phase 2: the appeal agent and playbooks

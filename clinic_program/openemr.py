@@ -289,6 +289,9 @@ def approve(db: Session, org: str, ids: List[int], who: str) -> int:
 
 def next_job(db: Session, org: str, staff_ref: str) -> Optional[dict]:
     """For the extension: the oldest approved job, with its workflow and values (handed only to an enrolled browser)."""
+    import agent_rollout
+    if agent_rollout.paused(db, org):
+        return None
     if db.scalar(select(EhrJob.id).where(EhrJob.org_key == org, EhrJob.status == "running", EhrJob.ran_on == staff_ref)):
         return None                                        # one at a time per browser
     j = db.scalar(select(EhrJob).where(EhrJob.org_key == org, EhrJob.status == "approved").order_by(EhrJob.id))

@@ -64,6 +64,9 @@ async def upload(request: Request, files: List[UploadFile] = File(...), db=Depen
     u, org, bad = _who(request, db)
     if bad:
         return bad
+    import agent_rollout
+    if not al.is_sandbox(org) and not agent_rollout.baa_on_file(db, org):
+        return JSONResponse({"error": "Record the signed BAA at Clinic setup before uploading patient files."}, status_code=403)
     pairs, total = [], 0
     for f in files[:200]:
         data = await f.read(lm.MAX_FILE + 1)
@@ -89,9 +92,18 @@ def proposals(request: Request, status: str = "open", db=Depends(_db)):
     u, org, bad = _who(request, db)
     if bad:
         return bad
+    import agent_rollout
     subs = {s.proposal_id: s for s in db.scalars(select(al.AgentSubmission).where(al.AgentSubmission.org_key == org)).all()}
-    out = _proposals(db, org, "" if status == "all" else status)
+    real = not al.is_sandbox(org)
+    if status == "ready":                              # handed off: approved, and the clinic hasn't sent it yet
+        out = [p for p in _proposals(db, org) if p["id"] in subs and subs[p["id"]].status == "ready"]
+        for p in out:
+            p.update(agent_rollout.card(db, org, p["id"]))
+        out.sort(key=lambda p: p["deadline"] or "9999")
+    else:
+        out = _proposals(db, org, "" if status == "all" else status)
     for p in out:
+        p["attest"] = agent_rollout.coding_changes(p["edits"]) if real else []
         s = subs.get(p["id"])
         p["submission"] = {"id": s.id, "status": s.status, "environment": s.environment, "reference": s.reference, "message": s.message} if s else None
     return {"proposals": out, "connector": _connector_label(org)}
@@ -99,7 +111,7 @@ def proposals(request: Request, status: str = "open", db=Depends(_db)):
 
 def _connector_label(org: str) -> str:
     c = al.phase1_connector(org)
-    return c.label if c is not None else ""
+    return c.label if c is not None else "your own billing system (Althais prepares each fix; you send it)"
 
 
 @router.post("/api/agent/proposals/{pid}/approve")
@@ -111,7 +123,7 @@ async def approve(pid: int, request: Request, db=Depends(_db)):
     if body.get("confirm") is not True:
         return JSONResponse({"error": "Confirm to approve and send."}, status_code=400)
     try:
-        al.decide(db, org, pid, u.email, "approve", body.get("reason") or "")
+        al.decide(db, org, pid, u.email, "approve", body.get("reason") or "", attested=body.get("attest") is True)
         return al.submit(db, org, pid, u.email)
     except LookupError as e:
         return _err(e, 404)
@@ -130,7 +142,7 @@ async def edit(pid: int, request: Request, db=Depends(_db)):
     if body.get("confirm") is not True:
         return JSONResponse({"error": "Confirm to approve the edited claim and send it."}, status_code=400)
     try:
-        al.decide(db, org, pid, u.email, "edit", body.get("reason") or "", body.get("edits"))
+        al.decide(db, org, pid, u.email, "edit", body.get("reason") or "", body.get("edits"), attested=body.get("attest") is True)
         return al.submit(db, org, pid, u.email)
     except LookupError as e:
         return _err(e, 404)
@@ -411,6 +423,7 @@ async def admin_eval(request: Request, db=Depends(_db)):
 
 PAGE = """<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Agent review</title><style>/*STYLE*/
+[hidden]{display:none!important}
 .tabs{display:flex;gap:6px;margin:14px 0}.tabs button{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .tabs button.on{background:var(--ink);color:#fff}
 .drop{border:1px dashed var(--line);border-radius:3px;padding:18px;text-align:center;color:var(--ink2);background:var(--card);cursor:pointer}
@@ -427,16 +440,20 @@ textarea,input.ed{font:13px inherit;border:1px solid var(--line);border-radius:3
 .testbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--accent-soft);border-radius:4px;padding:8px 12px;margin:8px 0;font-size:14px}
 .letter{white-space:pre-wrap;font:13px/1.55 ui-monospace,Menlo,monospace;background:#fff;border:1px solid var(--line);border-radius:3px;padding:12px;max-height:420px;overflow:auto}
 mark{background:#fde68a}.chart{background:#f0fdf4;border-left:3px solid var(--good);padding:8px 12px;margin:8px 0;font-size:13.5px}.chart div{margin:3px 0}.muted{color:var(--muted)}a.btn{display:inline-block;padding:6px 12px;border:1px solid var(--line);border-radius:3px;text-decoration:none;color:var(--ink);font-size:14px}
+.ro{border:1px solid var(--line);border-radius:4px;background:var(--card);padding:10px 14px;margin:10px 0;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.ro.off{border-color:var(--bad)}.ro span{flex:1;min-width:240px}
+.sent a.btn{font-size:13px;padding:6px 12px;line-height:1.35}.steps{margin:10px 0;padding-left:22px;font-size:14px}.steps li{padding:3px 0}.att{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin-top:10px}.att input{margin-top:3px}
+.sent{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:10px;font-size:13px}.sent input{font:14px inherit;padding:5px 7px;border:1px solid var(--line);border-radius:3px;background:var(--card);color:var(--ink)}
 .ok{color:var(--good)}.err{color:var(--bad)}.pill{display:inline-block;padding:1px 8px;border-radius:9px;background:var(--accent-soft);font-size:12px}
 </style></head><body><main>
 <h1>Agent review</h1>
-<p class=sub>The agents read your payment files, find claims they can fix, and propose the fix: a corrected claim, or an appeal letter. Nothing goes out until you approve it. Sends go to <b id=conn>…</b> only.</p>
+<p class=sub>The agents read your payment files, find claims they can fix, and propose the fix: a corrected claim, or an appeal letter. Nothing goes out until you approve it. Fixes go to <b id=conn>…</b>.</p>
+<div class=ro id=ro hidden></div>
 <div class=strip id=strip></div>
 <div class=testbar id=testbar hidden><b>Test mode</b> · made-up claims, nothing reaches a payer
 <button class=ghost onclick=rs()>Reset the test clinic</button><button class=ghost onclick=sa()>Simulate the payer's answer</button></div>
 <div class=drop id=drop>Drop 835 / 837 files here, or click to choose<input id=pick type=file multiple hidden></div>
 <p id=msg></p>
-<div class=tabs><button data-t=queue class=on>Review queue</button><button data-t=done>Decided</button><button data-t=ledger>Ledger</button><button data-t=playbooks>Playbooks</button><button data-t=activity>Activity</button></div>
+<div class=tabs><button data-t=queue class=on>Review queue</button><button data-t=ready id=rtab hidden>Ready to send</button><button data-t=done>Decided</button><button data-t=ledger>Ledger</button><button data-t=playbooks>Playbooks</button><button data-t=activity>Activity</button></div>
 <div id=out></div>
 <p class=more>/*CPT*/</p>
 <script>
@@ -479,21 +496,38 @@ let h=`<div class=prop id=p${p.id}><h3>${e(p.kind==='resend'?'Send again':'Corre
 <div class=ev><b>Why:</b> ${e(ev.why)}<br><b>Payer said:</b> ${ev.carc?e(ev.carc)+' '+e(ev.carcText):'nothing yet'} · <b>Fix:</b> ${e(fx(ev.rule))}</div>
 ${(p.flags||[]).map(f=>`<div class=flag>${f.severity==='error'?'Blocked: ':'Check: '}${e(f.message)}</div>`).join('')}
 <div class=ver>Rules ${e(p.rulesVersion)} · model: ${e(p.model)} · clinic profile v${p.profileVersion} · task ${p.taskId}</div>`;
-if(p.status==='open'){h+=`<div class=bar><button onclick=ap(${p.id}) ${p.blocked?'disabled title="The rules engine found a problem"':''}>Approve and send</button>
+if(p.status==='open'){h+=`${p.attest.length&&!p.blocked?`<label class=att><input type=checkbox id=a${p.id}> I checked the visit note, and it supports ${e(p.attest.join(' and '))}.</label>`:''}
+<div class=bar><button onclick=ap(${p.id}) ${p.blocked?'disabled title="The rules engine found a problem"':''}>${window.TEST?'Approve and send':'Approve'}</button>
 <button class=ghost onclick=ed(${p.id})>Edit</button><button class='ghost' onclick=rj(${p.id})>Reject</button><span id=r${p.id}></span></div><div id=x${p.id}></div>`}
 else{h+=`<div class=bar><span class=pill>${e(p.status)}</span> by ${e(p.decidedBy)} ${p.reason?'· '+e(p.reason):''}
 ${sub?` · send: <b class='${sub.status==='sent'?'ok':'err'}'>${e(sub.status)}</b> ${e(sub.environment)} ${e(sub.reference)}`:''}
-${(p.status==='approved'||p.status==='edited')&&(!sub||sub.status==='failed')?`<button class=ghost onclick=sd(${p.id})>Send</button>`:''}</div>
+${(p.status==='approved'||p.status==='edited')&&(!sub||sub.status==='failed')?`<button class=ghost onclick=sd(${p.id})>${window.TEST?'Send':'Prepare to send'}</button><span id=r${p.id}></span>`:''}</div>
 ${sub&&sub.message?`<div class=ev>${e(sub.message)}</div>`:''}`}
 return h+'</div>'}
+function rcard(p){const L=!!p.letter;return `<div class=prop id=p${p.id}><h3>${L?'Letter':p.kind==='resend'?'Send again':'Corrected claim'} · ${e(p.payer)} · ${m(p.dollars)}</h3>
+<div class=ev>Claim ${e(p.claimRef)} · visit ${e(p.dos)} · approved by ${e(p.decidedBy)}${p.deadline?` · <b>payer deadline ${e(p.deadline)}</b>`:''}</div>
+<ol class=steps>${p.steps.map(s=>`<li>${e(s)}</li>`).join('')}</ol>
+<div class=sent><label>Date sent<br><input type=date id=d${p.id} value="${today()}" max="${today()}"></label>${L?'':`<label>New claim number, if your system gave one<br><input id=c${p.id} maxlength=64></label>`}
+<button onclick=sn(${p.id})>I sent it</button><a class='btn ghost' href='/api/agent/proposals/${p.id}/${L?'letter.pdf':'claim.837'}'>Download ${L?'the letter':'the claim file (837)'}</a><button class=ghost onclick=wd(${p.id})>Not sending</button></div><div id=r${p.id}></div></div>`}
+const today=()=>{const t=new Date();return new Date(t-t.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+function sn(id){const c=$('c'+id);act(id,()=>post(`/api/agent/proposals/${id}/sent`,{confirm:true,sent_on:$('d'+id).value,claim_number:c?c.value:''}))}
+function wd(id){const r=prompt('Why is this one not being sent?');if(r)act(id,()=>post(`/api/agent/proposals/${id}/withdraw`,{reason:r}))}
+async function ro(){try{const s=await j('/api/agent/rollout'),b=$('ro');$('rtab').hidden=s.test_mode;$('rtab').textContent='Ready to send'+(s.results.ready?` (${s.results.ready})`:'');
+const btn=s.admin&&!(s.paused&&s.paused_by_althais)?`<button class=ghost onclick=pz(${!s.paused})>${s.paused?'Turn the agents back on':'Pause the agents'}</button>`:'';
+const t=s.paused?e(s.pause_reason?`Agents paused${s.paused_by_althais?' by Althais':''}: ${s.pause_reason}`:`Agents paused${s.paused_by_althais?' by Althais':''}.`):s.stage==='shadow'?'<b>Shadow mode.</b> Review the proposals as you normally would. Nothing is prepared or sent yet; your decisions show how often the agents get it right.':
+s.stage==='pilot'?`<b>Pilot.</b> ${s.today} of ${s.cap} fixes prepared today.`:'<b>Live.</b>';
+b.className='ro'+(s.paused?' off':'');b.innerHTML=`<span>${t}</span>${btn}`;b.hidden=s.test_mode&&!s.paused}catch(x){}}
+async function pz(on){let r='';if(on){r=prompt('Pause every agent at this clinic? Add a reason if you like.');if(r===null)return}try{await post('/api/agent/rollout/'+(on?'pause':'resume'),{reason:r});load()}catch(x){$('msg').innerHTML='<span class=err>'+e(x.message)+'</span>'}}
 async function strip(){try{const s=await j('/api/agent/summary');const st=(k,l,x,c)=>`<div class='st ${c||''}'><div class=k>${l}</div><div class=v>${k==='paid'?m(x.dollars):x.count}</div><div class=s>${k==='paid'?x.count+' claim(s)':m(x.dollars)}</div></div>`;
 $('strip').innerHTML=st('found','Found',s.found)+st('proposed','Proposed',s.proposed)+st('approved','Approved',s.approved)+st('sent','Sent, waiting',s.sent)+st('paid','Paid',s.paid,'paid');
 $('testbar').hidden=!s.testMode;window.TEST=s.testMode}catch(x){}}
 async function rs(){if(!confirm('Reset the test clinic and load the demo claims?'))return;$('msg').textContent='Resetting…';try{const d=await post('/api/agent/demo/reset',{confirm:true});$('msg').textContent=d.proposals+' proposals ready.';tab='queue';sel();load()}catch(x){$('msg').innerHTML='<span class=err>'+e(x.message)+'</span>'}}
 async function sa(){$('msg').textContent='The payer is answering…';try{const d=await post('/api/agent/demo/answer');$('msg').textContent=d.answered?d.answered+' test payment(s) received and reconciled.':'Nothing is waiting on the payer.';tab='ledger';sel();load()}catch(x){$('msg').innerHTML='<span class=err>'+e(x.message)+'</span>'}}
 function sel(){document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===tab))}
-async function load(){strip();const o=$('out');o.innerHTML='Loading…';try{
-if(tab==='queue'||tab==='done'){const d=await j('/api/agent/proposals?status='+(tab==='queue'?'open':'all'));$('conn').textContent=d.connector||'nowhere yet (set up the test clearinghouse)';
+async function load(){ro();await strip();const o=$('out');o.innerHTML='Loading…';try{
+if(tab==='ready'){const d=await j('/api/agent/proposals?status=ready');$('conn').textContent=d.connector;
+o.innerHTML=d.proposals.length?d.proposals.map(rcard).join(''):'<p class=sub>Nothing ready. Approved fixes appear here with the exact steps to send them.</p>'}
+else if(tab==='queue'||tab==='done'){const d=await j('/api/agent/proposals?status='+(tab==='queue'?'open':'all'));$('conn').textContent=d.connector||'nowhere yet (set up the test clearinghouse)';
 const ps=tab==='queue'?d.proposals:d.proposals.filter(p=>p.status!=='open');window.P={};ps.forEach(p=>P[p.id]=p);
 o.innerHTML=ps.length?ps.map(card).join(''):'<p class=sub>Nothing waiting. Upload payment files above.</p>'}
 else if(tab==='ledger'){const d=await j('/api/agent/ledger');const t=d.totals;
@@ -511,16 +545,17 @@ else{const d=await j('/api/agent/audit');o.innerHTML=`<p class='${d.verify.ok?'o
 ${d.rows.map(r=>`<tr><td style='white-space:nowrap'>${e(r.at)}</td><td>${e(r.actor)}</td><td>${e(r.action)}</td><td>${r.task||''}</td><td>${r.proposal||''}</td><td>${e(r.version)}</td><td>${e(r.detail)}</td></tr>`).join('')}</table></div>`}
 }catch(x){o.innerHTML='<p class=err>'+e(x.message)+'</p>'}}
 async function act(id,f){const s=$('r'+id)||$('msg');try{const d=await f();s&&(s.textContent=d.message||d.status||'Done');setTimeout(load,600)}catch(x){(s||$('msg')).innerHTML='<span class=err>'+e(x.message)+'</span>'}}
-function ap(id){if(confirm('Approve this corrected claim and send it to '+$('conn').textContent+'?'))act(id,()=>post(`/api/agent/proposals/${id}/approve`,{confirm:true}))}
-function sd(id){if(confirm('Send it now?'))act(id,()=>post(`/api/agent/proposals/${id}/send`,{confirm:true}))}
+function ap(id){const c=$('a'+id);if(c&&!c.checked){$('r'+id).innerHTML='<span class=err>Check the visit note, then tick the box.</span>';return}
+if(confirm(window.TEST?'Approve this corrected claim and send it to '+$('conn').textContent+'?':'Approve this fix?'))act(id,()=>post(`/api/agent/proposals/${id}/approve`,{confirm:true,attest:!!(c&&c.checked)}))}
+function sd(id){if(!window.TEST||confirm('Send it now?'))act(id,()=>post(`/api/agent/proposals/${id}/send`,{confirm:true}))}
 async function pb(id,a){try{await post(`/api/agent/playbooks/${id}/${a}`);load()}catch(x){$('msg').innerHTML='<span class=err>'+e(x.message)+'</span>'}}
 function rj(id){$('x'+id).innerHTML=`<textarea id=t${id} rows=2 placeholder="Why is this wrong? (required: it teaches the playbooks)"></textarea><div class=bar><button class=bad onclick=rj2(${id})>Reject</button></div>`}
 function rj2(id){act(id,()=>post(`/api/agent/proposals/${id}/reject`,{reason:$('t'+id).value}))}
 function ed(id){const p=P[id];$('x'+id).innerHTML=`<p class=ev>Change the edits (one per line: <code>add_modifier CODE MOD</code>, <code>add_line CODE CHARGE</code>, <code>set_member_id VALUE</code>):</p>
 <textarea id=e${id} rows=3>${e((p.edits||[]).map(x=>[x.op,x.code||x.value||'',x.mod||x.charge||''].join(' ').trim()).join('\\n'))}</textarea>
-<input class=ed id=w${id} placeholder="What did you change, and why?"><div class=bar><button onclick=ed2(${id})>Approve edited claim and send</button></div>`}
+<input class=ed id=w${id} placeholder="What did you change, and why?">${window.TEST?'':`<label class=att><input type=checkbox id=b${id}> I checked the visit note, and it supports these changes.</label>`}<div class=bar><button onclick=ed2(${id})>Approve the edited claim${window.TEST?' and send':''}</button></div>`}
 function ed2(id){const edits=$('e'+id).value.split('\\n').map(s=>s.trim().split(/\\s+/)).filter(a=>a[0]).map(a=>a[0]==='set_member_id'?{op:a[0],value:a[1]}:a[0]==='add_line'?{op:a[0],code:(a[1]||'').toUpperCase(),charge:Number(a[2]||0),units:1}:{op:a[0],code:(a[1]||'').toUpperCase(),mod:(a[2]||'').toUpperCase()});
-if(confirm('Send the edited claim to '+$('conn').textContent+'?'))act(id,()=>post(`/api/agent/proposals/${id}/edit`,{confirm:true,edits,reason:$('w'+id).value}))}
+const b=$('b'+id);if(confirm(window.TEST?'Send the edited claim to '+$('conn').textContent+'?':'Approve the edited claim?'))act(id,()=>post(`/api/agent/proposals/${id}/edit`,{confirm:true,edits,reason:$('w'+id).value,attest:!!(b&&b.checked)}))}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));tab=b.dataset.t;load()});
 const d=$('drop'),pk=$('pick');d.onclick=()=>pk.click();
 async function up(fs){if(!fs.length)return;const fd=new FormData();[...fs].forEach(f=>fd.append('files',f,f.name));$('msg').textContent='Reading the files…';
