@@ -49,7 +49,9 @@ BASE_WORDS = {"schedule", "scheduling", "visit", "visits", "check-in", "checkin"
               "messages", "view", "edit", "new", "list", "detail", "details", "history", "ledger", "payments", "remits", "era",
               "appeal", "appeals", "denial", "denials", "scrubber", "rejections", "status",
               # Althais's own test screens (the mock EMR and payer portal), so a recorded workflow can tell them apart
-              "static", "mock-emr", "mock-dental", "portal.html", "register.html", "patient.html", "claim.html", "chart.html", "index.html"}
+              "static", "mock-emr", "mock-dental", "portal.html", "register.html", "patient.html", "claim.html", "chart.html", "index.html",
+              # OpenEMR's own screen files (fixed names in its code), so its screens can be told apart
+              "interface", "main", "main.php", "tabs", "finder", "dynamic_finder.php", "patient_file", "encounter_top.php", "forms.php", "load_form.php", "view_form.php", "fee_sheet", "demographics.php", "patient_select.php", "billing_report.php", "front_payment.php", "pos_checkout.php", "messages.php", "index.php", "login.php", "encounters.php"}
 
 
 def vocabulary(extra=()) -> set:

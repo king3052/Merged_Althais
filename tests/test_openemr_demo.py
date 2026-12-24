@@ -122,3 +122,9 @@ def test_the_extension_download_has_every_script_the_manifest_and_background_loa
     loaded = set(re.findall(r'"(\w+\.js)"', (root / "background.js").read_text())) | {"background.js", "popup.js", "options.js"}
     assert loaded <= set(observe_api.EXT_FILES), loaded - set(observe_api.EXT_FILES)
     assert all((root / f).exists() for f in observe_api.EXT_FILES)
+
+
+def test_every_demo_provider_has_a_username():
+    """OpenEMR leaves users without one out of its provider list, then refuses to save a fee sheet: every agent run would stop at Save."""
+    rows = [l for l in openemr.seed_sql().splitlines() if "INTO users" in l or "INTO `users`" in l]
+    assert rows and all("'demo_" in r for r in rows)

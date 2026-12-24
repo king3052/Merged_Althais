@@ -66,7 +66,7 @@ def test_an_approved_frame_is_observed_with_its_own_screen_and_an_unapproved_one
 def test_the_extension_registers_its_content_script_in_frames():
     bg = (ROOT / "extension-observe" / "background.js").read_text()
     assert "allFrames: true" in bg and "have[0].allFrames" in bg        # an old top-frame-only registration is replaced
-    assert json.loads((ROOT / "extension-observe" / "manifest.json").read_text())["version"] == "0.5.0"
+    assert json.loads((ROOT / "extension-observe" / "manifest.json").read_text())["version"] == "0.5.1"
 
 
 def test_the_server_keeps_the_frame_flag_and_nothing_else_new():
@@ -183,3 +183,13 @@ def test_about_me_answers_only_with_the_device_token_and_only_about_its_owner(cl
     assert me.status_code == 200 and me.json()["role"] == "biller" and me.json()["events"] == 0     # this browser sent nothing
     assert "never by person" in me.json()["shown_to_managers"]
     assert c.get("/api/program/me").status_code == 401
+
+
+def test_openemr_screens_are_told_apart_and_names_still_hidden():
+    """The browser and server lists match; OpenEMR's own screen words pass; anything else in a path or label is hidden."""
+    from opsintel import observe as oob
+    src = (ROOT / "extension-observe" / "src" / "redact.ts").read_text().splitlines()
+    ts = lambda n: set(json.loads(next(l for l in src if l.startswith("const " + n)).split("(", 1)[1].rsplit(")", 1)[0]))   # noqa: E731
+    assert ts("ALTHAIS_HC_ROUTES") == set(oob.HC_ROUTE_WORDS) and ts("ALTHAIS_HC_WORDS") == set(oob.HC_WORDS)
+    assert {"finder", "patient_file", "fee_sheet"} <= oob.HC_ROUTE_WORDS and "fee sheet" in oob.HC_WORDS
+    assert not {"zztest-004", "drew", "jane-doe", "jane doe"} & (oob.HC_ROUTE_WORDS | oob.HC_WORDS)
