@@ -111,7 +111,7 @@ def seed_sql() -> str:
     for key, (uid, fn, ln, npi) in PROVIDERS.items():
         out.append(_row("users", {"id": uid, "username": f"demo_{ln.lower()}", "fname": fn, "lname": ln, "authorized": 1, "active": 1, "npi": npi,
                                   "facility_id": FACILITY_ID, "facility": "Lone Star Urgent Care (synthetic)", "calendar": 1,
-                                  "specialty": "Urgent care (synthetic)", "billname": f"{ln}, {fn}"}))
+                                  "specialty": "Urgent care (synthetic)", "info": "", "billname": f"{ln}, {fn}"}))
     for payer, (iid, cms) in PAYER_IDS.items():
         out.append(_row("insurance_companies", {"id": iid, "name": f"{payer} (synthetic)", "cms_id": cms, "ins_type_code": 1 if payer != "MEDICARE" else 2,
                                                 "inactive": 0}))
@@ -185,6 +185,74 @@ WORKFLOW = {
 }
 
 
+INSURANCE = {
+    "id": "openemr_insurance_check",
+    "name": "Check insurance before a visit",
+    "params": ["pid", "eid"],
+    "done": "Coverage is active. The note is on the appointment, saved and checked.",
+    # "read" keeps a value in the browser for a later step (as {$name}); it is never shown in the banner or sent to Althais.
+    "steps": [
+        {"n": 1, "brief": "Open the patient's chart", "action": "goto", "path": "/interface/patient_file/summary/demographics.php?set_pid={pid}",
+         "say": "Open the patient's chart"},
+        {"n": 2, "brief": "Read the insurance on file", "action": "read", "panel": "Insurance", "label": "Policy Number", "save": "member", "say": "Read the insurance on file"},
+        {"n": 3, "brief": "Read the date of birth", "action": "read", "panel": "Demographics", "label": "DOB", "save": "dob", "say": "Read the date of birth"},
+        {"n": 4, "brief": "Open the payer portal", "action": "goto", "site": "portal", "path": "/static/mock-emr/eligibility.html", "say": "Open the payer portal"},
+        {"n": 5, "brief": "Enter the member ID", "action": "fill_field", "label": "Member ID", "value": "{$member}", "say": "Enter the member ID"},
+        {"n": 6, "brief": "Enter the date of birth", "action": "fill_field", "label": "Date of birth", "value": "{$dob}", "say": "Enter the date of birth"},
+        {"n": 7, "brief": "Ask the payer", "action": "click", "name": "Check eligibility", "stays": True, "say": "Ask the payer if coverage is active"},
+        {"n": 8, "brief": "Stop unless coverage is active", "action": "require", "label": "Coverage status", "equals": "Active", "say": "Read the payer's answer",
+         "otherwise": {"Inactive": "The payer says this coverage has ended. Someone should call the patient for new insurance before the visit.",
+                       "Not found": "The payer can't find this member. Someone should check the insurance card on file."}},
+        {"n": 9, "brief": "Read the copay", "action": "read", "label": "Copay", "save": "copay", "say": "Read the copay"},
+        {"n": 10, "brief": "Open the appointment", "action": "goto", "path": "/interface/main/calendar/add_edit_event.php?eid={eid}", "say": "Open the appointment"},
+        {"n": 11, "brief": "Write the note, read it back", "action": "fill_field", "label": "Comments", "add": True, "value": "{note}", "say": "Write the result on the appointment, then read it back"},
+        {"n": 12, "brief": "Save", "action": "click", "name": "Save", "say": "Save the appointment"},
+        {"n": 13, "brief": "Re-open the appointment", "action": "goto", "path": "/interface/main/calendar/add_edit_event.php?eid={eid}", "say": "Re-open the appointment"},
+        {"n": 14, "brief": "Check the note stayed", "action": "verify_field", "label": "Comments", "value": "{note}", "say": "Check the note was saved"},
+    ],
+    "note": "Insurance checked {today}: active, copay {$copay}",
+    "stop_on": ["coverage that isn't active", "a member the payer can't find", "a popup", "an unexpected screen", "a note that doesn't read back"],
+}
+WORKFLOWS = {w["id"]: w for w in (WORKFLOW, INSURANCE)}
+
+# The next working day's appointments at the demo clinic: (event id, time, patient id). Two need a person: one patient's
+# coverage has ended, one isn't found (static/mock-emr/eligibility.html answers for the made-up payers).
+APPT_BASE = 900000
+APPOINTMENTS = [(APPT_BASE + 1, "09:00", 3), (APPT_BASE + 2, "09:15", 58), (APPT_BASE + 3, "09:30", 112), (APPT_BASE + 4, "10:00", 21),
+                (APPT_BASE + 5, "10:15", 164), (APPT_BASE + 6, "10:45", 77), (APPT_BASE + 7, "11:00", 135), (APPT_BASE + 8, "11:30", 40)]
+
+
+def next_workday(d: Optional[dt.date] = None) -> dt.date:
+    d = (d or dt.date.today()) + dt.timedelta(days=1)
+    while d.weekday() > 4:
+        d += dt.timedelta(days=1)
+    return d
+
+
+def appointments_sql(day: Optional[dt.date] = None) -> str:
+    """The demo day's schedule in OpenEMR. Safe to run again: it replaces only its own rows, with empty notes. With no day
+    given, MySQL picks the next working day when it runs."""
+    d = _q(day.isoformat()) if day else "DATE_ADD(CURDATE(), INTERVAL CASE DAYOFWEEK(CURDATE()) WHEN 6 THEN 3 WHEN 7 THEN 2 ELSE 1 END DAY)"
+    provs = [p[0] for p in PROVIDERS.values()]
+    cols = ("pc_eid, pc_catid, pc_multiple, pc_aid, pc_pid, pc_title, pc_time, pc_hometext, pc_topic, pc_informant, pc_eventDate, pc_endDate, "
+            "pc_duration, pc_startTime, pc_endTime, pc_eventstatus, pc_sharing, pc_apptstatus, pc_facility, pc_billing_location, pc_room")
+
+    def row(eid, cat, prov, pid, title, start, end, dur):
+        return (f"INSERT INTO `openemr_postcalendar_events` ({cols}) VALUES ({eid}, {cat}, 0, '{prov}', '{pid}', '{title}', NOW(), '', 1, '1', @d, @d, "
+                f"{dur}, '{start}:00', '{end}:00', 1, 1, '-', {FACILITY_ID}, {FACILITY_ID}, '');")
+    out = ["-- Althais demo clinic: the next working day's schedule. SYNTHETIC DATA ONLY. Generated by clinic_program/openemr.py",
+           "SET NAMES utf8mb4;", f"SET @d = {d};",
+           f"DELETE FROM `openemr_postcalendar_events` WHERE `pc_eid` BETWEEN {APPT_BASE + 1} AND {APPT_BASE + 99};",
+           f"UPDATE `users` SET `info` = '', `username` = CONCAT('demo_', LOWER(`lname`)) WHERE `id` IN ({', '.join(map(str, provs))});"]
+    for i, p in enumerate(provs):                           # "in office" all day, or OpenEMR asks before every save
+        out.append(row(APPT_BASE + 91 + i, 2, p, "", "In Office", "08:00", "17:00", 0))
+    for i, (eid, at, pid) in enumerate(APPOINTMENTS):
+        h, m = map(int, at.split(":"))
+        end = f"{h + (m + 15) // 60:02d}:{(m + 15) % 60:02d}"
+        out.append(row(eid, 5, provs[i % len(provs)], pid, "Office Visit", at, end, 900))
+    return "\n".join(out) + "\n"
+
+
 def is_test_host(base: str) -> bool:
     h = (urlsplit(base).hostname or "").lower()
     return h in ("localhost", "127.0.0.1") or h.endswith(".test") or h.endswith(".localhost")
@@ -238,14 +306,66 @@ def fixable(f) -> Optional[dict]:
     return None
 
 
+def workflow_for(f) -> str:
+    """The EHR workflow that handles this finding, or ""."""
+    if fixable(f) is not None:
+        return WORKFLOW["id"]
+    if f.finding_type == "automation_candidate":
+        from clinic_program import registry
+        ev = json.loads(f.evidence or "{}") if isinstance(f.evidence, str) else (f.evidence or {})
+        if registry.is_insurance_check(ev.get("counts") or {}):
+            return INSURANCE["id"]
+    return ""
+
+
 def _now():
     return dt.datetime.utcnow()
 
 
+def _seconds(j: EhrJob) -> int:
+    """How long the agent worked on it: from its first logged step to its end."""
+    log = json.loads(j.log or "[]")
+    if j.status not in ("done", "stopped") or not log:
+        return 0
+    return max(1, int((j.updated_at - dt.datetime.fromisoformat(log[0]["at"].rstrip("Z"))).total_seconds()))
+
+
 def view(j: EhrJob) -> dict:
     return {"id": j.id, "finding_id": j.finding_id, "claim_id": j.claim_id, "visit": j.visit, "workflow": j.workflow, "status": j.status,
-            "approved_by": j.approved_by, "step": j.step, "steps": len(WORKFLOW["steps"]), "log": json.loads(j.log or "[]"),
+            "approved_by": j.approved_by, "step": j.step, "steps": len(WORKFLOWS.get(j.workflow, WORKFLOW)["steps"]), "seconds": _seconds(j), "log": json.loads(j.log or "[]"),
             "escalation": j.escalation, "updated_at": j.updated_at.isoformat() + "Z"}
+
+
+def create_insurance_jobs(db: Session, org: str, finding, who: str, base: str, portal: str) -> List[EhrJob]:
+    """One job per appointment on the demo clinic's next working day, waiting for a person's approval. Appointments with a
+    job still open are skipped; a finished one can be checked again. `portal` is Althais's own made-up payer portal."""
+    from clinic_program import findings, registry
+    if workflow_for(finding) != INSURANCE["id"]:
+        raise EhrError("Althais has no EHR workflow for this kind of finding yet.")
+    if finding.status not in ("confirmed", "dispatched"):
+        raise EhrError("Confirm the finding first.")
+    if not is_test_host(base):
+        raise EhrError("EHR runs go only to a test system (localhost or a .test host) until the clinic's BAA and the vendor's terms allow more.")
+    if next((r.status for r in registry.entries(db, org) if r.agent_id == "insurance_check"), "") != "approval_required":
+        raise EhrError("The insurance check agent is turned off for this clinic (Agent registry).")
+    open_ = set(db.scalars(select(EhrJob.claim_id).where(EhrJob.org_key == org, EhrJob.workflow == INSURANCE["id"],
+                                                         EhrJob.status.in_(("waiting", "approved", "running")))))
+    out = []
+    for eid, at, pid in APPOINTMENTS:
+        if f"appt-{eid}" in open_:
+            continue
+        j = EhrJob(org_key=org, finding_id=finding.id, claim_id=f"appt-{eid}", workflow=INSURANCE["id"], visit=at,
+                   params=seal({"pid": pid, "eid": eid, "base": base.rstrip("/"), "portal": portal.rstrip("/")}))
+        db.add(j)
+        out.append(j)
+    if not out:
+        raise EhrError("These appointments already have a check waiting or running.")
+    db.flush()
+    if finding.status == "confirmed":
+        findings.move(db, finding, "dispatched", who, f"insurance check agent: {len(out)} appointments, waiting for approval")
+    al.audit(db, org, who, "program_ehr_jobs_created", detail=f"finding {finding.id}: {len(out)} appointments to check ({INSURANCE['id']}), waiting for approval")
+    db.commit()
+    return out
 
 
 def create_jobs(db: Session, org: str, finding, who: str, base: str, limit: int = 5) -> List[EhrJob]:
@@ -305,7 +425,8 @@ def next_job(db: Session, org: str, staff_ref: str) -> Optional[dict]:
     j.status, j.ran_on, j.updated_at = "running", staff_ref[:32], _now()
     al.audit(db, org, f"staff:{staff_ref[:8]}", "program_ehr_job_started", detail=f"job {j.id}, visit {j.visit}, approved by {j.approved_by}")
     db.commit()
-    return {"id": j.id, "workflow": WORKFLOW, "params": {k: str(p[k]) for k in WORKFLOW["params"]}, "base": p["base"],
+    wf = WORKFLOWS[j.workflow]
+    return {"id": j.id, "workflow": wf, "params": {k: str(p[k]) for k in wf["params"]}, "base": p["base"], "portal": p.get("portal", ""),
             "approved_by": j.approved_by, "visit": j.visit}
 
 
@@ -327,7 +448,7 @@ def finish(db: Session, org: str, jid: int, staff_ref: str, status: str, escalat
         raise EhrError("done or stopped")
     j.status, j.escalation, j.updated_at = status, escalation[:400], _now()
     al.audit(db, org, f"staff:{staff_ref[:8]}", "program_ehr_job_" + status,
-             detail=f"job {j.id}, visit {j.visit}, path: screen (OpenEMR fee sheet), approved by {j.approved_by}" + (f": {escalation[:200]}" if escalation else ""))
+             detail=f"job {j.id}, visit {j.visit}, path: screen (OpenEMR, {j.workflow}), approved by {j.approved_by}" + (f": {escalation[:200]}" if escalation else ""))
     db.commit()
     return j
 

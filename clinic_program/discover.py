@@ -63,7 +63,8 @@ def _finding(ftype: str, key, title: str, ref: str, *, dollars: float = 0.0, hou
     return {"finding_type": ftype, "fingerprint": fingerprint(ftype, key), "title": title, "reference_point_used": ref,
             "estimated_dollars": round(max(dollars, 0.0), 2), "estimated_hours_per_month": round(max(hours, 0.0), 1),
             "confidence": confidence, "suggested_fix": fix,
-            "evidence": {"text": text, "counts": counts, "claims": sorted(set(claims or []))[:500]}}
+            "evidence": {"text": text, "counts": counts, "claims": sorted(set(claims or []))[:500],
+                         **({"task_key": key} if isinstance(key, str) and " > " in key else {})}}
 
 
 # ── outcomes ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -295,6 +296,19 @@ def underpayments(a) -> List[dict]:
 
 # ── workflow (variance) ─────────────────────────────────────────────────────────────────────────────────────────
 
+# Everyday tasks named by the screens only they use (first match wins); anything else is named by its path.
+TASK_NAMES = [(("eligibility",), "Check insurance before a visit"), (("intake", "registration"), "Register a new patient"),
+              (("orders", "refills"), "Answer a refill request"), (("phone:", "refills"), "Take a refill message"),
+              (("schedule/search", "schedule/new"), "Book a follow-up"), (("documents", "visits/:id"), "Check a patient in")]
+
+
+def task_name(task_key: str) -> str:
+    for words, name in TASK_NAMES:
+        if all(w in task_key for w in words):
+            return name
+    return _short(task_key)
+
+
 def _short(task_key: str, n: int = 4) -> str:
     parts = task_key.split(" > ")
     names = [p.split(" | ")[-1] if " | " in p else p for p in parts]
@@ -314,7 +328,7 @@ def _role_view(v: dict) -> List[dict]:
         groups[r].append(x)
     out = []
     for r, xs in groups.items():
-        out.append({"role_name": r.replace("_", " ") + ("s" if r else "") if r else "other staff", "named": bool(r),
+        out.append({"role_name": ("front desk staff" if r == "front_desk" else r.replace("_", " ") + "s") if r else "other staff", "named": bool(r),
                     "median_min": round(sorted(x["median_min"] for x in xs)[len(xs) // 2], 1),
                     "excess_hours_month": round(sum(x["excess_hours_month"] for x in xs), 1)})
     return sorted(out, key=lambda x: (not x["named"], -x["excess_hours_month"]))
@@ -326,13 +340,14 @@ def workflow_findings(events: List[dict], hourly: float = DEFAULT_HOURLY) -> Lis
     ts = mining.tasks(events)
     days = mining.observed_days(events)
     out = []
+    from clinic_program.registry import is_insurance_check as has_agent
     for v in mining.variance(ts, days):
         # Reported by role, never by person: a manager reading "staff b4 is 4x slower" turns observation into
         # surveillance. A role is named only when at least ROLE_MIN people in it did the task; otherwise "some staff".
         roles = _role_view(v)
         worst = max(x["ratio"] for x in v["slow"])
         who = ", ".join(r["role_name"] for r in roles if r["named"]) or "some staff"
-        out.append(_finding("slow_task", v["task_key"], f"This task takes {who} up to {worst}x as long as the clinic's fastest: {_short(v['task_key'])}",
+        out.append(_finding("slow_task", v["task_key"], f"This task takes {who} up to {worst}x as long as the clinic's fastest: {task_name(v['task_key'])}",
                             "variance", dollars=v["excess_hours_month"] * hourly, hours=v["excess_hours_month"],
                             confidence="high" if v["runs"] >= 60 else "medium",
                             text=[f"{v['staff']} people did this task {v['runs']} times. The clinic's fastest quarter take {v['benchmark_min']} min (25th percentile of each person's typical time).",
@@ -343,35 +358,37 @@ def workflow_findings(events: List[dict], hourly: float = DEFAULT_HOURLY) -> Lis
                                     "by_role": [{k: r[k] for k in ("role_name", "named", "median_min", "excess_hours_month")} for r in roles]},
                             fix="Have someone in the fastest quarter walk the role through their path, and check for a missing shortcut or permission"))
     for r in mining.rework(ts, days):
-        out.append(_finding("rework_loop", r["task_key"], f"{r['rate']:.0%} of runs loop back on: {_short(r['task_key'])}", "variance",
+        out.append(_finding("rework_loop", r["task_key"], f"{r['rate']:.0%} of runs loop back on: {task_name(r['task_key'])}", "variance",
                             dollars=r["hours_month"] * hourly, hours=r["hours_month"], confidence="medium",
                             text=[f"{r['looped']} of {r['runs']} runs went back to a screen they had left; looping runs take {r['extra_min_per_loop']} min longer than the clinic's clean runs of the same task.",
-                                  "Screens revisited most: " + ", ".join(r["loop_screens"])],
+                                  "Screens revisited most: " + ", ".join(s.split(" | ")[-1] for s in r["loop_screens"])],
                             counts={k: r[k] for k in ("runs", "looped", "rate", "extra_min_per_loop", "hours_month")},
                             fix="Find what sends people back (usually a missing field caught late, or an edit the system rejects) and add the check up front"))
     for h in mining.handoffs(ts):
         out.append(_finding("slow_handoff", (h["from_role"], h["to_role"], h["screen"]),
                             f"Work waits {h['median_wait_hours']} h between {h['from_role'].replace('_', ' ')} and {h['to_role'].replace('_', ' ')}",
                             "variance", confidence="medium",
-                            text=[f"{h['handoffs']} handoffs on {h['screen']}: median wait {h['median_wait_hours']} h; the fastest quarter of the same handoff waits {h['fastest_quarter_hours']} h or less.",
-                                  "This is delay (days added to the revenue cycle), not extra staff hours."],
+                            text=[f"{h['handoffs']} handoffs on {h['screen'].split(' | ')[-1]}: median wait {h['median_wait_hours']} h; the fastest quarter of the same handoff waits {h['fastest_quarter_hours']} h or less.",
+                                  "This is waiting time, not extra staff hours."],
                             counts=dict(h), fix="Set a same-day pickup for this queue, or notify the next person when work lands"))
     for d in mining.double_entry(ts, days):
-        out.append(_finding("double_entry", d["task_key"], f"The same task types into {len(d['apps'])} systems: {', '.join(d['apps'])}", "variance",
+        out.append(_finding("double_entry", d["task_key"], f"The same task types into {len(d['apps'])} systems: {', '.join('EHR' if a == 'ehr' else a.replace('-', ' ') for a in d['apps'])}" + ("" if "→" in task_name(d["task_key"]) else f" ({task_name(d['task_key']).lower()})"), "variance",
                             dollars=d["hours_month"] * hourly, hours=d["hours_month"], confidence="low",
                             text=[f"{d['runs']} runs edit fields in {', '.join(d['apps'])}; median {d['median_min']} min a run.",
                                   "Half of each run is counted as the second entry (values aren't observed, so this is an estimate)."],
                             counts={k: d[k] for k in ("runs", "median_min", "hours_month")} | {"apps": d["apps"]},
                             fix="Capture once and fill the second system (Autofill), after a person checks each fill"))
     for c in mining.automation(ts, days):
-        out.append(_finding("automation_candidate", c["task_key"], f"Worth handing to an agent: {_short(c['task_key'])} ({c['runs_month']} times a month)",
+        out.append(_finding("automation_candidate", c["task_key"], f"Worth handing to an agent: {task_name(c['task_key'])} ({c['runs_month']} times a month)",
                             "volume", dollars=c["agent_hours_month"] * hourly, hours=c["agent_hours_month"], confidence="medium",
                             text=[f"Done about {c['runs_month']} times a month by {c['people']} people, typically {c['median_min']} min each: {c['hours_month']} hours a month.",
                                   f"{c['same_path']:.0%} of runs follow the same screens with a similar number of steps, so about {c['agent_hours_month']} of those hours are routine enough for an agent.",
+                                  "Althais already has an agent for this task. Nothing runs until a person approves." if has_agent(c) else
                                   "Next step: someone who does it records it once with \"Record this task\" in the extension. Nothing runs until a person approves."],
                             counts={k: c[k] for k in ("runs", "runs_month", "median_min", "hours_month", "same_path", "routine", "agent_hours_month", "role", "people")}
                                    | {"path": c["path"]},
-                            fix="Confirm, then send a recording request: the extension asks the people in this role to record the task the next time they do it"))
+                            fix="Confirm, then let the insurance check agent do the routine ones and hand the rest to a person" if has_agent(c) else
+                                "Confirm, then send a recording request: the extension asks the people in this role to record the task the next time they do it"))
     return out
 
 

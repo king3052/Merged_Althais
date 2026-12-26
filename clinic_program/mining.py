@@ -98,8 +98,14 @@ def _task(staff: str, evs: List[dict]) -> Optional[dict]:
 
 
 def observed_days(events: List[dict]) -> int:
+    """Working days observed. A day with only a handful of steps (under a tenth of the usual) isn't one: counting it would
+    shrink every monthly number."""
     import datetime as dt
-    return max(1, len({dt.datetime.utcfromtimestamp(e["ts"] / 1000).date() for e in events}))
+    per: Dict[object, int] = defaultdict(int)
+    for e in events:
+        per[dt.datetime.utcfromtimestamp(e["ts"] / 1000).date()] += 1
+    usual = median(list(per.values())) if per else 0
+    return max(1, sum(1 for n in per.values() if n >= usual * 0.1))
 
 
 def per_month(runs: int, days: int) -> float:

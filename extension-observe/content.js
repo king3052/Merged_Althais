@@ -17,7 +17,7 @@
     const send = (action, extra = {}) => {
         if (!on || !pol)
             return;
-        const ev = { event_id: crypto.randomUUID(), ts: new Date().toISOString(), action, url: R.cleanUrl(location.href, hc()), source: "browser", ...extra };
+        const ev = { event_id: crypto.randomUUID(), ts: new Date().toISOString(), action, url: R.cleanUrl(location.href, hc(), pol && R.siteFor(pol.sites, location.href)), source: "browser", ...extra };
         if (inFrame)
             ev.meta = { ...(ev.meta || {}), frame: 1 };
         try {
@@ -157,7 +157,7 @@
     // ── navigation, including single-page apps ──────────────────────────────────────────────────────────────────────
     let href = "", pageAt = Date.now();
     function nav() {
-        const now = R.cleanUrl(location.href, hc());
+        const now = R.cleanUrl(location.href, hc(), pol && R.siteFor(pol.sites, location.href));
         if (now === href)
             return;
         const prev = href;

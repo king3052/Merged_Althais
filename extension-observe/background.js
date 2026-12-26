@@ -226,7 +226,8 @@ var Bg;
     // ── tabs and idle ──────────────────────────────────────────────────────────────────────────────────────────────
     let active = null;
     async function tabEvent(action, url, extra = {}) {
-        enqueue({ event_id: crypto.randomUUID(), ts: new Date().toISOString(), action, url: R.cleanUrl(url), source: "browser", ...extra });
+        const pol = (await get()).state?.policy; // the same address rules as the page script
+        enqueue({ event_id: crypto.randomUUID(), ts: new Date().toISOString(), action, url: R.cleanUrl(url, !!(pol && pol.healthcare_mode), pol ? R.siteFor(pol.sites, url) : null), source: "browser", ...extra });
     }
     async function activated(tabId, url) {
         const s = await get();
@@ -270,9 +271,9 @@ var Bg;
     });
     let run = null, agentTabId = 0, polling = false;
     const PACE = 900; // ms between steps: a person watching can follow along
-    const fillIn = (t, p) => String(t || "").replace(/\{(\w+)\}/g, (_m, k) => p[k] ?? "");
+    const fillIn = (t, p) => String(t || "").replace(/\{(\$?\w+)\}/g, (_m, k) => p[k] ?? "");
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    const bannerFor = (r, text, state = "running") => ({ state, title: `Visit ${r.job.visit} · ${r.job.workflow.name}`, text, note: `Approved by ${r.job.approved_by} · read-back on every field · stops on anything unexpected` });
+    const bannerFor = (r, text, state = "running") => ({ state, title: `${/:/.test(r.job.visit) ? r.job.visit + " appointment" : "Visit " + r.job.visit} · ${r.job.workflow.name}`, text, note: `Approved by ${r.job.approved_by} · read-back on every field · stops on anything unexpected` });
     async function report(r, body) {
         try {
             await call(`/api/program/ehr-jobs/${r.job.id}/progress`, { method: "POST", body: JSON.stringify(body) });
@@ -308,7 +309,7 @@ var Bg;
         }
         else
             await chrome.tabs.update(agentTabId, { active: true });
-        run = { job, tabId: agentTabId, i: 0, waiting: false, gotoPending: false, expectPath: "", deadline: 0, banner: null };
+        run = { job, tabId: agentTabId, i: 0, waiting: false, gotoPending: false, expectPath: "", deadline: 0, banner: null, vars: {} };
         await advance();
     }
     async function stopRun(r, why) {
@@ -320,7 +321,7 @@ var Bg;
     }
     async function finishRun(r) {
         const p = r.job.params;
-        r.banner = bannerFor(r, `Done: modifier ${p.modifier} is on the ${p.em_code} line, saved and checked.`, "done");
+        r.banner = bannerFor(r, "Done: " + (r.job.workflow.done || `modifier ${p.modifier} is on the ${p.em_code} line, saved and checked.`), "done");
         chrome.tabs.sendMessage(r.tabId, { t: "agent_banner", banner: r.banner }, { frameId: 0 }).catch(() => { });
         await report(r, { final: true, status: "done" });
         run = null;
@@ -332,13 +333,20 @@ var Bg;
             if (r.i >= steps.length)
                 return finishRun(r);
             const st = { ...steps[r.i] };
-            for (const k of ["path", "row", "value", "say"])
+            for (const k of ["path", "row", "say"])
                 if (st[k])
                     st[k] = fillIn(st[k], p);
+            // Values read from a page earlier in this job ({$name}) only ever go into a field: not the address, the banner or a report.
+            if (st.value) {
+                const mine = { today: new Date().toLocaleDateString("en-US"), ...p };
+                for (const k of Object.keys(r.vars))
+                    mine["$" + k] = r.vars[k];
+                st.value = fillIn(st.value === "{note}" ? r.job.workflow.note : st.value, mine);
+            }
             r.banner = bannerFor(r, `Step ${st.n} of ${steps.length}: ${st.say}`);
             if (st.action === "goto") {
-                const url = r.job.base + st.path;
-                if (!url.startsWith(r.job.base + "/"))
+                const root = st.site === "portal" ? r.job.portal : r.job.base, url = root + st.path;
+                if (!root || !url.startsWith(root + "/"))
                     return stopRun(r, "A step pointed outside the EHR.");
                 Object.assign(r, { waiting: true, gotoPending: true, expectPath: new URL(url).pathname, deadline: Date.now() + 25000 });
                 await chrome.tabs.update(r.tabId, { url });
@@ -358,6 +366,8 @@ var Bg;
             await report(r, { step: st.n, outcome: res.outcome });
             if (!res.ok)
                 return stopRun(r, res.why || "Something on the page wasn't as expected.");
+            if (st.save)
+                r.vars[st.save] = String(res.value || "");
             r.i++;
             if (res.navigates) {
                 Object.assign(r, { waiting: true, gotoPending: false, expectPath: "", deadline: Date.now() + 25000 });
@@ -373,7 +383,7 @@ var Bg;
             return r && tabId === r.tabId ? r.banner : null;
         if (r.expectPath && path !== r.expectPath) {
             const login = /login/i.test(path);
-            stopRun(r, login ? "OpenEMR asked to sign in. Sign in in this browser, then approve the visit again." : `Expected ${r.expectPath}, but the EHR showed ${path}.`);
+            stopRun(r, login ? "OpenEMR asked to sign in. Sign in in this browser, then approve the visit again." : `Expected ${r.expectPath}, but the page was ${path}.`);
             return r.banner;
         }
         r.waiting = false;

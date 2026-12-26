@@ -64,6 +64,58 @@
         return [...document.querySelectorAll("button,input[type=submit],input[type=button],[role=button]")]
             .filter((b) => visible(b) && norm(b.value && b.tagName === "INPUT" ? b.value : b.textContent) === name);
     }
+    // The one visible field with this label: its <label>, its aria-label, or the text right before it ("Comments:").
+    const bare = (s) => norm(s).replace(/\s*:$/, "").toLowerCase();
+    function fields(label) {
+        const want = bare(label), hit = new Set();
+        const ok = (el) => !!el && el.matches("input:not([type=hidden]):not([type=button]):not([type=submit]),textarea,select") && visible(el);
+        for (const el of [...document.querySelectorAll("input,textarea,select")])
+            if (bare(el.getAttribute("aria-label")) === want && ok(el))
+                hit.add(el);
+        if (hit.size)
+            return [...hit];
+        for (const l of [...document.querySelectorAll("label,td,th,span,b,strong,div")]) {
+            const own = norm([...l.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(" "));
+            if (bare(own) !== want || !visible(l))
+                continue;
+            const by = l.tagName === "LABEL" && l.htmlFor ? document.getElementById(l.htmlFor) : null;
+            const near = by || l.querySelector("input,textarea,select") || (l.nextElementSibling && (l.nextElementSibling.matches("input,textarea,select") ? l.nextElementSibling : l.nextElementSibling.querySelector("input,textarea,select")))
+                || (l.parentElement && l.parentElement.querySelectorAll("input:not([type=hidden]),textarea,select").length === 1 ? l.parentElement.querySelector("input:not([type=hidden]),textarea,select") : null);
+            if (ok(near))
+                hit.add(near);
+        }
+        return [...hit];
+    }
+    // Text shown next to a label ("Policy Number: ZZ123", a <dt>/<dd> pair, a table row). Every visible match is returned.
+    function shown(label) {
+        const want = bare(label), out = [];
+        for (const l of [...document.querySelectorAll("strong,b,span,dt,th,td,label")]) {
+            if (l.children.length || bare(l.textContent) !== want || !visible(l))
+                continue;
+            const box = l.closest("td") || l, n = (box !== l && !norm(box.textContent).replace(norm(l.textContent), "").trim() ? box : l).nextElementSibling;
+            const v = n ? norm(n.innerText) : "";
+            if (v)
+                out.push(v);
+        }
+        return [...new Set(out)];
+    }
+    async function until(f, good, ms) {
+        const end = Date.now() + ms;
+        let v = f();
+        while (!good(v) && Date.now() < end) {
+            await new Promise((r) => setTimeout(r, 150));
+            v = f();
+        }
+        return v;
+    }
+    function mark(label) {
+        const el = [...document.querySelectorAll("strong,b,span,dt,th,td,label")].find((l) => !l.children.length && bare(l.textContent) === bare(label) && visible(l));
+        const box = el && el.parentElement;
+        if (el && box) {
+            el.scrollIntoView({ block: "center" });
+            (el.tagName === "DT" ? el.nextElementSibling || el : box).style.outline = "3px solid #7c6cf6";
+        }
+    }
     async function run(step) {
         const d = dialogOpen();
         if (d)
@@ -95,6 +147,52 @@
                 return { ok: false, outcome: "stopped_readback", why: `The ${step.column} field reads "${norm(el.value)}" after typing, not "${step.value}".` };
             return { ok: true, outcome: step.action === "fill_cell" ? "filled_and_read_back" : "verified" };
         }
+        if (step.action === "read" || step.action === "require") {
+            if (step.panel && !shown(step.label).length) { // the section is folded: open it first
+                const p = [...document.querySelectorAll("a,button")].filter((x) => visible(x) && norm(x.textContent) === step.panel && (x.hasAttribute("aria-expanded") || x.dataset.toggle));
+                if (p.length !== 1)
+                    return { ok: false, outcome: p.length ? "stopped_ambiguous" : "stopped_missing", why: `${p.length || "No"} "${step.panel}" section${p.length > 1 ? "s" : ""} on this screen.` };
+                p[0].scrollIntoView({ block: "center" });
+                p[0].click();
+            }
+            const v = await until(() => shown(step.label), (x) => x.length > 0, 9000);
+            if (!v.length)
+                return { ok: false, outcome: "stopped_missing", why: `No "${step.label}" on this screen.` };
+            if (v.length > 1)
+                return { ok: false, outcome: "stopped_ambiguous", why: `More than one "${step.label}" on this screen. A person needs to say which one.` };
+            mark(step.label);
+            await new Promise((r) => setTimeout(r, 350));
+            if (step.action === "read")
+                return { ok: true, outcome: "read", value: v[0] };
+            if (v[0] === step.equals)
+                return { ok: true, outcome: "as_required" };
+            return { ok: false, outcome: "stopped_answer", why: (step.otherwise || {})[v[0]] || `${step.label} isn't "${step.equals}". A person needs to look.` };
+        }
+        if (step.action === "fill_field" || step.action === "verify_field") {
+            const f = await until(() => fields(step.label), (x) => x.length > 0, 4000);
+            if (!f.length)
+                return { ok: false, outcome: "stopped_missing", why: `No "${step.label}" field on this screen.` };
+            if (f.length > 1)
+                return { ok: false, outcome: "stopped_ambiguous", why: `${f.length} "${step.label}" fields. A person needs to say which one.` };
+            const el = f[0];
+            if (el.disabled || el.readOnly)
+                return { ok: false, outcome: "stopped_locked", why: `The "${step.label}" field is locked.` };
+            el.scrollIntoView({ block: "center" });
+            el.style.outline = "3px solid #7c6cf6";
+            if (step.action === "verify_field") {
+                if (!norm(el.value).includes(norm(step.value)))
+                    return { ok: false, outcome: "stopped_readback", why: `The "${step.label}" field doesn't show what the agent saved.` };
+                return { ok: true, outcome: "verified" };
+            }
+            if (!norm(step.value))
+                return { ok: false, outcome: "stopped_missing", why: `Nothing to type in "${step.label}".` };
+            const was = norm(el.value), want = step.add && was ? (was.includes(norm(step.value)) ? was : was + " | " + step.value) : step.value; // never replaces a note someone wrote
+            setValue(el, want);
+            await new Promise((r) => setTimeout(r, 250));
+            if (norm(el.value) !== norm(want))
+                return { ok: false, outcome: "stopped_readback", why: `The "${step.label}" field didn't keep what was typed.` };
+            return { ok: true, outcome: "filled_and_read_back" };
+        }
         if (step.action === "click") {
             const b = buttons(step.name);
             if (!b.length)
@@ -103,7 +201,9 @@
                 return { ok: false, outcome: "stopped_ambiguous", why: `${b.length} "${step.name}" buttons. A person needs to say which one.` };
             b[0].style.outline = "3px solid #7c6cf6";
             setTimeout(() => b[0].click(), 400); // answer first: the click submits and the page goes away
-            return { ok: true, outcome: "clicked", navigates: true };
+            if (step.stays)
+                await new Promise((r) => setTimeout(r, 500)); // the answer appears on this page
+            return { ok: true, outcome: "clicked", navigates: !step.stays };
         }
         return { ok: false, outcome: "stopped_unknown", why: `Unknown step "${step.action}".` };
     }

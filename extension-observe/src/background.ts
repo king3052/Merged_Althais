@@ -185,7 +185,8 @@ namespace Bg {
   // ── tabs and idle ──────────────────────────────────────────────────────────────────────────────────────────────
   let active: { tabId: number; url: string; at: number } | null = null;
   async function tabEvent(action: string, url: string, extra: Record<string, unknown> = {}) {
-    enqueue({ event_id: crypto.randomUUID(), ts: new Date().toISOString(), action, url: R.cleanUrl(url), source: "browser", ...extra });
+    const pol = (await get()).state?.policy;                 // the same address rules as the page script
+    enqueue({ event_id: crypto.randomUUID(), ts: new Date().toISOString(), action, url: R.cleanUrl(url, !!(pol && pol.healthcare_mode), pol ? R.siteFor(pol.sites, url) : null), source: "browser", ...extra });
   }
   async function activated(tabId: number, url?: string) {
     const s = await get();
@@ -219,13 +220,13 @@ namespace Bg {
   // Only when the person using this browser has turned "Let Althais agents work in this browser" on (popup), and only
   // jobs a person approved in Althais. Each step is checked on the page (agent.js) and anything unexpected stops the job
   // and hands it to a person. Observation is paused in the agent's tab: the agent's typing isn't staff work.
-  type Run = { job: any; tabId: number; i: number; waiting: boolean; gotoPending: boolean; expectPath: string; deadline: number; banner: any };
+  type Run = { job: any; tabId: number; i: number; waiting: boolean; gotoPending: boolean; expectPath: string; deadline: number; banner: any; vars: Record<string, string> };
   let run: Run | null = null, agentTabId = 0, polling = false;
   const PACE = 900;                                   // ms between steps: a person watching can follow along
-  const fillIn = (t: string, p: Record<string, string>) => String(t || "").replace(/\{(\w+)\}/g, (_m, k) => p[k] ?? "");
+  const fillIn = (t: string, p: Record<string, string>) => String(t || "").replace(/\{(\$?\w+)\}/g, (_m, k) => p[k] ?? "");
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const bannerFor = (r: Run, text: string, state = "running") =>
-    ({ state, title: `Visit ${r.job.visit} · ${r.job.workflow.name}`, text, note: `Approved by ${r.job.approved_by} · read-back on every field · stops on anything unexpected` });
+    ({ state, title: `${/:/.test(r.job.visit) ? r.job.visit + " appointment" : "Visit " + r.job.visit} · ${r.job.workflow.name}`, text, note: `Approved by ${r.job.approved_by} · read-back on every field · stops on anything unexpected` });
   async function report(r: Run, body: any) {
     try { await call(`/api/program/ehr-jobs/${r.job.id}/progress`, { method: "POST", body: JSON.stringify(body) }); } catch (e) { /* the job stays running; the server shows it */ }
   }
@@ -244,7 +245,7 @@ namespace Bg {
     if (agentTabId) { try { tab = await chrome.tabs.get(agentTabId); } catch (e) { tab = null; } }
     if (!tab) { tab = await chrome.tabs.create({ url: "about:blank", active: true }); agentTabId = tab.id || 0; }
     else await chrome.tabs.update(agentTabId, { active: true });
-    run = { job, tabId: agentTabId, i: 0, waiting: false, gotoPending: false, expectPath: "", deadline: 0, banner: null };
+    run = { job, tabId: agentTabId, i: 0, waiting: false, gotoPending: false, expectPath: "", deadline: 0, banner: null, vars: {} };
     await advance();
   }
   async function stopRun(r: Run, why: string) {
@@ -256,7 +257,7 @@ namespace Bg {
   }
   async function finishRun(r: Run) {
     const p = r.job.params;
-    r.banner = bannerFor(r, `Done: modifier ${p.modifier} is on the ${p.em_code} line, saved and checked.`, "done");
+    r.banner = bannerFor(r, "Done: " + (r.job.workflow.done || `modifier ${p.modifier} is on the ${p.em_code} line, saved and checked.`), "done");
     chrome.tabs.sendMessage(r.tabId, { t: "agent_banner", banner: r.banner }, { frameId: 0 }).catch(() => {});
     await report(r, { final: true, status: "done" });
     run = null;
@@ -267,11 +268,17 @@ namespace Bg {
       const r = run, steps = r.job.workflow.steps, p = r.job.params;
       if (r.i >= steps.length) return finishRun(r);
       const st: any = { ...steps[r.i] };
-      for (const k of ["path", "row", "value", "say"]) if (st[k]) st[k] = fillIn(st[k], p);
+      for (const k of ["path", "row", "say"]) if (st[k]) st[k] = fillIn(st[k], p);
+      // Values read from a page earlier in this job ({$name}) only ever go into a field: not the address, the banner or a report.
+      if (st.value) {
+        const mine: Record<string, string> = { today: new Date().toLocaleDateString("en-US"), ...p };
+        for (const k of Object.keys(r.vars)) mine["$" + k] = r.vars[k];
+        st.value = fillIn(st.value === "{note}" ? r.job.workflow.note : st.value, mine);
+      }
       r.banner = bannerFor(r, `Step ${st.n} of ${steps.length}: ${st.say}`);
       if (st.action === "goto") {
-        const url = r.job.base + st.path;
-        if (!url.startsWith(r.job.base + "/")) return stopRun(r, "A step pointed outside the EHR.");
+        const root = st.site === "portal" ? r.job.portal : r.job.base, url = root + st.path;
+        if (!root || !url.startsWith(root + "/")) return stopRun(r, "A step pointed outside the EHR.");
         Object.assign(r, { waiting: true, gotoPending: true, expectPath: new URL(url).pathname, deadline: Date.now() + 25000 });
         await chrome.tabs.update(r.tabId, { url });
         setTimeout(() => { if (run === r && r.waiting && Date.now() >= r.deadline) stopRun(r, "The EHR page didn't finish loading."); }, 25500);
@@ -284,6 +291,7 @@ namespace Bg {
       res = res || { ok: false, outcome: "stopped_error", why: "No answer from the page." };
       await report(r, { step: st.n, outcome: res.outcome });
       if (!res.ok) return stopRun(r, res.why || "Something on the page wasn't as expected.");
+      if (st.save) r.vars[st.save] = String(res.value || "");
       r.i++;
       if (res.navigates) {
         Object.assign(r, { waiting: true, gotoPending: false, expectPath: "", deadline: Date.now() + 25000 });
@@ -297,7 +305,7 @@ namespace Bg {
     if (!r || tabId !== r.tabId || !r.waiting) return r && tabId === r.tabId ? r.banner : null;
     if (r.expectPath && path !== r.expectPath) {
       const login = /login/i.test(path);
-      stopRun(r, login ? "OpenEMR asked to sign in. Sign in in this browser, then approve the visit again." : `Expected ${r.expectPath}, but the EHR showed ${path}.`);
+      stopRun(r, login ? "OpenEMR asked to sign in. Sign in in this browser, then approve the visit again." : `Expected ${r.expectPath}, but the page was ${path}.`);
       return r.banner;
     }
     r.waiting = false;
