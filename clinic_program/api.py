@@ -90,7 +90,7 @@ def task_map(request: Request, db=Depends(_db)):
     if bad:
         return bad
     from clinic_program import taskmap
-    return taskmap.build(observation.events(db, org), findings.ranked(db, org))
+    return taskmap.for_org(db, org)
 
 
 @router.get("/api/program")

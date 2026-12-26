@@ -66,8 +66,8 @@
       empty('No applications approved. Nothing is observed until at least one is.')) +
       (ed ? '<div class=row style="padding:12px 14px;border-top:1px solid var(--line2)"><input id=obs-app placeholder="Application name" style="width:180px"><input id=obs-match placeholder="tms.example.com or host/path" style="flex:1">' +
         '<button class=btn onclick="OpsObserve.addSite(this)">Approve</button>' +
-        (p.sites.some(function (s) { return s.match.indexOf('/synthetic/freight') > 0; }) ? '' : '<button class="btn ghost" onclick="OpsObserve.freight(this)">Approve the SYNTHETIC freight apps</button>') + '</div>' +
-        '<div class="small muted" style="padding:0 14px 12px">Use a host (all of it) or a host and path prefix. Query strings and record ids in paths are never stored. The <a href="/synthetic/freight/" target=_blank>synthetic freight apps</a> on ' + e(host) + ' are made up, for trying this out.</div>' : '') + '</div>';
+        (!ME.demo || p.sites.some(function (s) { return s.match.indexOf('/synthetic/freight') > 0; }) ? '' : '<button class="btn ghost" onclick="OpsObserve.freight(this)">Approve the SYNTHETIC freight apps</button>') + '</div>' +
+        '<div class="small muted" style="padding:0 14px 12px">Use a host (all of it) or a host and path prefix. Query strings and record ids in paths are never stored. ' + (ME.demo ? 'The <a href="/synthetic/freight/" target=_blank>synthetic freight apps</a> on ' + e(host) + ' are made up, for trying this out.' : '') + '</div>' : '') + '</div>';
 
     var capture = '<div class="panel obs-cap">' + Object.keys(CAP).map(function (k) {
       return '<label><input type=checkbox data-cap="' + k + '"' + (p.capture[k] ? ' checked' : '') + (ed ? '' : ' disabled') + '><span><b>' + CAP[k][0] + '</b><span class="small muted">' + CAP[k][1] + '</span></span></label>';

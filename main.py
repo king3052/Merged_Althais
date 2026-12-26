@@ -144,6 +144,8 @@ import clinic_program            # observe -> discover -> dispatch (docs/CLINIC_
 from clinic_program import api as clinic_program_api
 clinic_program.register()
 app.include_router(clinic_program_api.router)
+from clinic_program import admin_page as clinic_program_admin   # /admin/watching
+app.include_router(clinic_program_admin.router)
 import tebra   # Tebra (Kareo) PM connection, see tebra.py
 app.include_router(tebra.router)
 import claim_attachments   # X-rays, perio charts and narratives sent with a claim (PWK + PDF), see claim_attachments.py

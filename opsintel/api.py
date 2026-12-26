@@ -808,7 +808,7 @@ def page(request: Request, db=Depends(_db)):
     if bad is not None:
         return HTMLResponse(html.escape(json.loads(bad.body).get("error", "Not allowed.")), status_code=bad.status_code)
     from opsintel.page import PAGE
-    me = {"name": u.full_name or u.email.split("@")[0], "email": u.email, "role": u.role, "org": u.organization,
+    me = {"name": u.full_name or u.email.split("@")[0], "email": u.email, "role": u.role, "org": u.organization, "demo": al.is_sandbox(org),            # a test clinic: made-up data loaders and sandboxes show
           "test_site": bool(os.environ.get("TEST_SITE"))}      # test.althais.com: the sidebar adds Start here (try_page.py)
     me_json = json.dumps(me).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")   # safe inside <script>
     from opsintel import ops_console      # TEMPORARY: Ops Console — remove when Ops views are fully ported (docs/DEPLOY.md)

@@ -4,6 +4,7 @@ Every number is counted from observed steps, none is estimated by a model. Peopl
 at least three people in it did the task (discover.ROLE_MIN), and no staff reference leaves this module."""
 from __future__ import annotations
 
+import bisect
 from collections import defaultdict
 from typing import Dict, List
 
@@ -21,10 +22,10 @@ def _screen(tpl: str) -> dict:
 def _where(runs: List[dict], by_session: Dict, path: List[str]) -> List[dict]:
     """Median seconds spent on each screen of the task's usual path, over the runs that follow it."""
     spent: Dict[int, List[int]] = defaultdict(list)
+    runs = [r for r in runs if r["path"] == path][-400:]         # the latest few hundred settle a median
     for r in runs:
-        if r["path"] != path:
-            continue
-        evs = [e for e in by_session[r["staff_ref"]] if r["start"] <= e["ts"] <= r["end"]]
+        mine, at = by_session[r["staff_ref"]]
+        evs = mine[bisect.bisect_left(at, r["start"]):bisect.bisect_right(at, r["end"])]
         i, t0 = 0, evs[0]["ts"]
         for e in evs[1:]:
             if i + 1 < len(path) and e["screen_template"] == path[i + 1]:
@@ -42,6 +43,7 @@ def build(events: List[dict], findings: List[dict]) -> dict:
     by_staff: Dict[str, List[dict]] = defaultdict(list)
     for e in sorted(events, key=lambda e: e["ts"]):
         by_staff[e["staff_ref"]].append(e)
+    by_staff = {k: (v, [e["ts"] for e in v]) for k, v in by_staff.items()}
     flags: Dict[str, List[dict]] = defaultdict(list)
     for f in findings:
         key = (f.get("task_key") or "")
@@ -71,3 +73,25 @@ def build(events: List[dict], findings: List[dict]) -> dict:
     out.sort(key=lambda t: -t["hours_month"])
     return {"steps": len(events), "days": days, "people": len(by_staff), "apps": sorted({a for t in out for a in t["apps"]}), "runs": len(ts), "tasks": out,
             "findings": len(findings)}
+
+
+_CACHE: Dict[str, tuple] = {}
+
+
+def for_org(db, org: str) -> dict:
+    """build() for a clinic, remembered until its steps or its findings change (two weeks of steps take seconds to read)."""
+    from sqlalchemy import func, select
+
+    from clinic_program import findings, observation
+    from clinic_program.models import ProgramFinding, WorkflowEvent
+    n, last = db.execute(select(func.count(), func.max(WorkflowEvent.id)).where(WorkflowEvent.org_key == org)).one()
+    fs = db.execute(select(func.count(), func.max(ProgramFinding.id)).where(ProgramFinding.org_key == org, ProgramFinding.status.in_(("proposed", "confirmed", "dispatched")))).one()
+    # while people are working the count moves all the time: the picture may lag by up to 2% of the steps
+    have = _CACHE.get(org)
+    if have and have[0] == tuple(fs) and n >= have[1] and n - have[1] <= have[1] * 0.02:
+        return have[2]
+    out = build(observation.events(db, org) if last else [], findings.ranked(db, org))
+    if len(_CACHE) > 200:
+        _CACHE.clear()
+    _CACHE[org] = (tuple(fs), n, out)
+    return out

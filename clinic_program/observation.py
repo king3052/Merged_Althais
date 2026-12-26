@@ -150,6 +150,12 @@ def record_consent(db: Session, org: str, who: str, signer: str, title: str, dat
     p.consent_date, p.consent_recorded_by, p.consent_recorded_at = d.isoformat(), who[:255], _now()
     _audit(db, org, who, "consent_recorded", f"signed {p.consent_date} by {p.consent_title}")
     db.commit()
+    if not p.baa_confirmed and not al.is_sandbox(org):       # the clinic now waits on Althais: tell the team
+        try:
+            import ops_alerts
+            ops_alerts.notify("A clinic is ready and waiting for its BAA to be confirmed", org, detail="Confirm it at /admin/watching")
+        except Exception:                                    # noqa: BLE001
+            pass
     return p
 
 

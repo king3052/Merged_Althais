@@ -336,6 +336,26 @@ def audit(db: Session, org: str, actor: str, action: str, *, task_id: int = 0, p
     return r
 
 
+def resign_after_rename(db: Session, org: str, old: str) -> None:
+    """A clinic's name is part of every audit row's signature. When an admin renames it, the chain is checked under the old
+    name first, then signed again under the new one, and the rename itself is recorded. A chain that was already broken is
+    left broken: re-signing it would hide that."""
+    rows = db.scalars(select(AgentAudit).where(AgentAudit.org_key == org).order_by(AgentAudit.id)).all()
+    prev = "0" * 64
+    for r in rows:                                            # as signed, with the old name
+        if r.prev_hash != prev or hashlib.sha256("|".join([r.prev_hash, old] + [_row_material(r)[len(r.prev_hash) + len(r.org_key) + 2:]]).encode()).hexdigest() != r.row_hash:
+            return
+        prev = r.row_hash
+    prev = "0" * 64
+    for r in rows:
+        r.prev_hash = prev
+        r.row_hash = hashlib.sha256(_row_material(r).encode()).hexdigest()
+        r.sig = hmac.new(_audit_key(), r.row_hash.encode(), hashlib.sha256).hexdigest()
+        prev = r.row_hash
+    db.flush()
+    audit(db, org, "althais-admin", "clinic_renamed", detail=f"was {old}")
+
+
 def verify_audit(db: Session, org: str) -> dict:
     rows = db.scalars(select(AgentAudit).where(AgentAudit.org_key == org).order_by(AgentAudit.id)).all()
     prev = "0" * 64

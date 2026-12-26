@@ -45,14 +45,25 @@ def keys_for(db: Session, org: str) -> list:
     return [org] if shared or ns == org else [org, ns]
 
 
+def pin(db: Session, key: str) -> None:
+    """Many tables have row-level security on Postgres: a session sees only the clinic it's pinned to, and with none pinned
+    it sees nothing and says nothing. Everything here reads and deletes one key at a time, pinned to it."""
+    import agent_loop
+    agent_loop.scope(db, key)
+    db.execute(text("SELECT 1"))                 # begins the transaction, which sets the pin
+    if db.bind.dialect.name == "postgresql":
+        db.execute(text("SELECT set_config(:k, :v, true)"), {"k": agent_loop.RLS_SETTING, "v": key})
+
+
 def counts(db: Session, org: str) -> dict:
-    keys = keys_for(db, org)
     out = {}
-    for t in _org_key_tables(db):
-        n = db.execute(text(f'SELECT COUNT(*) FROM "{t}" WHERE org_key IN ({",".join(":k" + str(i) for i in range(len(keys)))})'),
-                       {f"k{i}": k for i, k in enumerate(keys)}).scalar() or 0
-        if n:
-            out[t] = int(n)
+    tables = _org_key_tables(db)
+    for k in keys_for(db, org):
+        pin(db, k)
+        for t in tables:
+            n = db.execute(text(f'SELECT COUNT(*) FROM "{t}" WHERE org_key = :k'), {"k": k}).scalar() or 0
+            if n:
+                out[t] = out.get(t, 0) + int(n)
     n = db.execute(text("SELECT COUNT(*) FROM staff_files WHERE document_id IN (SELECT id FROM staff_documents WHERE org_key = :k)"), {"k": org}).scalar() or 0
     if n:
         out["staff_files"] = int(n)
@@ -74,8 +85,10 @@ def export_zip(db: Session, org: str) -> bytes:
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         tables = {}
         for t in _org_key_tables(db):
-            rows = db.execute(text(f'SELECT * FROM "{t}" WHERE org_key IN ({",".join(":k" + str(i) for i in range(len(keys)))})'),
-                              {f"k{i}": k for i, k in enumerate(keys)}).mappings().all()
+            rows = []
+            for k in keys:
+                pin(db, k)
+                rows += db.execute(text(f'SELECT * FROM "{t}" WHERE org_key = :k'), {"k": k}).mappings().all()
             if rows:
                 tables[t] = len(rows)
                 z.writestr(f"tables/{t}.json", json.dumps([{k: _json(v) for k, v in r.items()} for r in rows], indent=1, default=str))

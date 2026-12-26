@@ -2162,13 +2162,29 @@ async def admin_rename_clinic(org_key: str, request: Request, db: Session = Depe
         return {"ok": True, "org_key": name}
     if name.lower() != org_key.lower() and name.lower() in _clinic_names(db):
         return JSONResponse({"error": "A clinic with that name is already in Althais."}, status_code=409)
+    import clinic_data
+    from clinic_program import observation
+    clinic_data.pin(db, org_key)
+    if observation.current(db, org_key) is not None:         # staff's add-ons are enrolled under the clinic's name
+        return JSONResponse({"error": "This clinic is being watched, and its staff's add-ons are tied to its name. End its observation period first, then rename it."}, status_code=409)
     try:
-        for table in _inspect(engine).get_table_names():
-            if table != "admin_audit_log" and any(c["name"] == "org_key" for c in _inspect(engine).get_columns(table)):
-                db.execute(text(f'UPDATE "{table}" SET org_key = :new WHERE org_key = :old'), {"new": name, "old": org_key})
+        tables = _org_key_tables(db)                         # looked up before anything is locked
+        if db.bind.dialect.name == "postgresql":
+            db.execute(text("SET LOCAL lock_timeout = '8s'"))
+        forced = [r[0] for r in db.execute(text("SELECT relname FROM pg_class WHERE relforcerowsecurity"))] if db.bind.dialect.name == "postgresql" else []
+        for t in forced:                                     # a row can't move between clinics under row-level security: lifted inside this transaction only
+            db.execute(text(f'ALTER TABLE "{t}" NO FORCE ROW LEVEL SECURITY'))
+        for table in tables:
+            db.execute(text(f'UPDATE "{table}" SET org_key = :new WHERE org_key = :old'), {"new": name, "old": org_key})
         for u in db.scalars(select(User)):
             if (u.organization or "").strip() == org_key:
                 u.organization = name
+        db.flush()
+        for t in forced:
+            db.execute(text(f'ALTER TABLE "{t}" FORCE ROW LEVEL SECURITY'))
+        import agent_loop
+        clinic_data.pin(db, name)
+        agent_loop.resign_after_rename(db, name, org_key)
         db.commit()
     except Exception:
         db.rollback()
@@ -2291,11 +2307,16 @@ async def admin_remove_clinic(org_key: str, request: Request, db: Session = Depe
             for model in (UserActivity, PasswordResetToken, EmailVerificationToken, OrgMembership, UserSession):
                 db.query(model).filter(model.user_id.in_(ids)).delete(synchronize_session=False)
         db.execute(text("DELETE FROM staff_files WHERE document_id IN (SELECT id FROM staff_documents WHERE org_key = :k)"), {"k": org_key})
-        for table in _org_key_tables(db):
-            for k in keys:
+        for k in keys:
+            clinic_data.pin(db, k)               # row-level security hides a clinic's rows from any session not pinned to it
+            for table in _org_key_tables(db):
                 db.execute(text(f'DELETE FROM "{table}" WHERE org_key = :k'), {"k": k})
         for u in members:
             db.delete(u)
+        db.flush()
+        left = {t: n for t, n in clinic_data.counts(db, org_key).items() if t not in ("access_log",)}
+        if left:                                 # never certify a deletion that didn't happen
+            raise RuntimeError("rows left: " + ", ".join(sorted(left)))
         db.commit()
     except Exception:
         db.rollback()

@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 import agent_loop as al
-from clinic_program import mining, observation, phi
+from clinic_program import observation, phi
 from clinic_program.models import WorkflowEvent
 from opsintel import models as om
 from opsintel import observe as ob
@@ -90,7 +90,8 @@ def state(db: Session, org: str) -> dict:
         if e.status == "revoked":
             continue
         ref = observation._ref(org, "ops", e.pid)
-        quiet = e.last_seen_at is None or now - e.last_seen_at > dt.timedelta(days=2)
+        seen = e.last_seen_at or e.consent_at
+        quiet = seen is None or now - seen > dt.timedelta(days=2)
         steps = counts.get(ref, 0)
         st = "paused" if e.status == "paused" else "quiet" if quiet else "on" if steps else "joined"
         people.append({"id": e.id, "name": _label(e.label).get("label") or e.pid, "role": roles.get(ref, "unknown"), "staff_ref": ref, "state": st,
@@ -109,12 +110,11 @@ def state(db: Session, org: str) -> dict:
     v = observation.view(p) if p is not None and p.status != "complete" else None
     done = {"start": v is not None, "consent": bool(v and v["consent"]["recorded"]), "baa": bool(v and (v["baa_confirmed"] or v["test_mode"])),
             "sites": bool(sites), "people": bool(people or invited), "watching": bool(v and v["status"] == "active")}
-    evs = observation.events(db, org) if sum(counts.values()) and sum(counts.values()) < 400_000 else []
     prog = None
     if v:
         total = (dt.date.fromisoformat(v["end_date"]) - dt.date.fromisoformat(v["start_date"])).days + 1
         day = (dt.datetime.utcnow().date() - dt.date.fromisoformat(v["start_date"])).days + 1
-        prog = {"day": max(0, min(day, total)), "of": total, "days_with_work": mining.observed_days(evs) if evs else 0}
+        prog = {"day": max(0, min(day, total)), "of": total}
     order = ("start", "consent", "baa", "sites", "people", "watching")
     return {"done": done, "next": next((k for k in order if not done[k]), ""), "sites": sites, "people": people, "invited": invited, "progress": prog,
             "steps": sum(counts.values()), "roles": [r for r in ROLES], "store_url": store_url()}
