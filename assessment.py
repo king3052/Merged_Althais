@@ -284,7 +284,11 @@ def from_files(pairs: List[Tuple[str, bytes]], clinic: str = "", data_basis: str
 
 
 def sample(today: Optional[dt.date] = None) -> dict:
-    return from_files(lm.sample_files(), clinic="Sample Urgent Care", data_basis="synthetic", today=today or dt.date(2026, 11, 1))
+    """The same made-up clinic every day, with its dates moved along (in whole weeks, so weekend visits stay weekend visits): no
+    deadline on it has already passed."""
+    today = today or dt.date.today()
+    start = dt.date(2026, 7, 1) + dt.timedelta(weeks=(today - dt.date(2026, 11, 1)).days // 7)
+    return from_files(lm.sample_files(start=start), clinic="Sample Urgent Care", data_basis="synthetic", today=today)
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
