@@ -59,15 +59,15 @@ def _ms(t: dt.datetime) -> int:
 
 
 def _task(events: List[dict], who: str, role: str, day: dt.date, start: dt.datetime, screens: List[str], minutes: float,
-          rng: random.Random) -> dt.datetime:
+          rng: random.Random, weights: Optional[Dict[str, float]] = None) -> dt.datetime:
     """Emit one task's events: a view per screen and an edit every <= 2.5 minutes, ending with a submit."""
     total_ms = max(int(minutes * 60_000 * rng.uniform(0.9, 1.1)), 30_000)
-    per = total_ms / len(screens)
+    share = [(weights or {}).get(s, 1.0) for s in screens]
     t = start
     for i, s in enumerate(screens):
         events.append({"staff_ref": ref(who), "role": role, "screen_template": s, "action_type": "view", "ts": _ms(t), "duration_ms": 0,
                        "session_id": _sid(who, day)})
-        left = per
+        left = total_ms * share[i] / sum(share)
         while left > 150_000:
             t += dt.timedelta(milliseconds=150_000)
             left -= 150_000
@@ -129,6 +129,68 @@ def workflow(days: int = 10, end: Optional[dt.date] = None, seed: int = 11, inje
         t = at(BILLER_PICKUP_HOUR, 20) if inject else at(8, 50)
         for _ in range(8):
             t = _task(ev, "c1", "coder", day, t, SCREENS["coding"], 3.0, rng) + dt.timedelta(minutes=rng.randint(10, 20))
+    return sorted(ev, key=lambda e: e["ts"])
+
+
+# ── the office-work clinic: everyday tasks only, no claims (dataset "office") ─────────────────────────────────────
+
+OFFICE = {
+    "insurance": ["ehr:/schedule | schedule", "ehr:/patients/:id/insurance | insurance", "payer-portal:/eligibility | eligibility",
+                  "payer-portal:/eligibility/results | coverage", "ehr:/appointments/:id | appointment"],
+    "registration": ["intake-forms:/forms/:id | intake", "ehr:/patients/new | registration"],
+    "arrival": ["ehr:/schedule | schedule", "ehr:/patients/:id | patient", "ehr:/patients/:id/documents | documents", "ehr:/visits/:id | visit"],
+    "message": ["phone:/messages/new | new", "ehr:/messages/refills | messages"],
+    "refill": ["ehr:/messages/refills | messages", "ehr:/patients/:id/chart | chart", "ehr:/orders/new | orders"],
+    "followup": ["ehr:/schedule/search | search", "ehr:/schedule/new | scheduling"],
+}
+OFFICE_STAFF = [("office-fd1", "front_desk"), ("office-fd2", "front_desk"), ("office-fd3", "front_desk"), ("office-fd4", "front_desk"),
+                ("office-ma1", "clinician"), ("office-ma2", "clinician"), ("office-ma3", "clinician")]
+OFFICE_SLOW, OFFICE_SLOW_FACTOR, ARRIVAL_LOOP_RATE = "office-fd4", 3.0, 0.5
+# where the time goes in an insurance check: mostly the payer portal (signing in, finding the member, reading the page)
+OFFICE_WEIGHTS = dict(zip(OFFICE["insurance"], (0.5, 0.8, 2.0, 1.2, 0.7)))
+
+
+def office_workflow(days: int = 5, end: Optional[dt.date] = None, seed: int = 11) -> List[dict]:
+    """Observed work at a made-up clinic, with everyday problems injected and nothing about claims or payers' payments:
+        insurance     4 front-desk staff check coverage 5 times a day each, ~6 min, same way 85% of the time  -> automation_candidate
+        registration  the intake form is retyped into the EHR, flipping between the two windows               -> double_entry
+        arrival       half of check-ins go back to the patient screen for something missed (+4 min)            -> rework_loop
+        message/refill  refill messages taken in the morning wait for a clinician until mid-afternoon          -> slow_handoff
+        followup      booking a follow-up takes one person 3x as long                                         -> slow_task"""
+    rng = random.Random(seed)
+    end = end or dt.date.today()
+    ev: List[dict] = []
+    for day in workdays(end, days):
+        for who, role in OFFICE_STAFF:
+            t = dt.datetime.combine(day, dt.time(8, rng.randint(0, 12)))
+            gap = lambda lo, hi: dt.timedelta(minutes=rng.randint(lo, hi))   # noqa: E731
+            if role == "clinician":
+                t = dt.datetime.combine(day, dt.time(14, 30 + rng.randint(0, 15)))
+                for _ in range(4):
+                    path = list(OFFICE["refill"][:2])
+                    for _ in range(rng.choice([1, 1, 2, 3])):              # back and forth between message and chart
+                        path += [OFFICE["refill"][0], OFFICE["refill"][1]]
+                    t = _task(ev, who, role, day, t, path + [OFFICE["refill"][2]], 5.0, rng) + gap(6, 12)
+                continue
+            for _ in range(2):
+                t = _task(ev, who, role, day, t, OFFICE["message"], 1.2, rng) + gap(6, 14)
+            queue = ["insurance"] * 5 + ["registration"] * 2 + ["arrival"] * 5 + ["followup"] * 4
+            rng.shuffle(queue)
+            for kind in queue:
+                path, mins = list(OFFICE[kind]), {"insurance": 6.0, "registration": 7.0, "arrival": 4.0, "followup": 3.0}[kind]
+                if kind == "insurance" and rng.random() < 0.15:            # member not found: back to the chart, search again
+                    path, mins = path[:3] + [path[1], path[2]] + path[3:], 8.5
+                if kind == "arrival" and rng.random() < ARRIVAL_LOOP_RATE:
+                    path, mins = path[:3] + [path[1], path[2]] + path[3:], 8.0
+                if kind == "registration":
+                    for _ in range(rng.choice([1, 2, 2, 3])):
+                        path += OFFICE["registration"]
+                if kind == "followup" and who == OFFICE_SLOW:
+                    mins *= OFFICE_SLOW_FACTOR
+                n0 = len(ev)
+                t = _task(ev, who, role, day, t, path, mins, rng, OFFICE_WEIGHTS if kind == "insurance" else None) + gap(6, 14)
+                if kind == "registration":                                # typing in both windows
+                    ev += [dict(e, action_type="edit", ts=e["ts"] + 9000) for e in ev[n0:] if e["action_type"] == "view"]
     return sorted(ev, key=lambda e: e["ts"])
 
 
@@ -259,9 +321,12 @@ def load_into(db, org: str, who: str, dataset: str = "") -> dict:
     if dataset == "openemr":                               # the same clinic the OpenEMR seed builds (clinic_program/openemr.py)
         from clinic_program import openemr
         files, _ = claims(end=openemr.END, seed=openemr.SEED, names=True)
+    elif dataset == "office":                              # everyday office work only: no claim or payment files at all
+        files = []
     else:
         files, _ = claims()
-    monitor.add_uploads(db, org, files)                   # Phase 0 first: the history the day-1 assessment reads
+    if files:
+        monitor.add_uploads(db, org, files)               # Phase 0 first: the history the day-1 assessment reads
     db.commit()
     p = observation.current(db, org)
     if p is None:
@@ -271,9 +336,9 @@ def load_into(db, org: str, who: str, dataset: str = "") -> dict:
                                    "Synthetic demo (no real consent)")
     if p.status == "pending_consent":
         observation.set_status(db, org, who, "activate")
-    for name, role in STAFF:
+    for name, role in (OFFICE_STAFF if dataset == "office" else STAFF):
         observation.set_role(db, org, who, ref(name), role)
-    ev = workflow(days=5, end=dt.date.today() - dt.timedelta(days=1))   # finished days only: nothing is in the future
+    ev = (office_workflow if dataset == "office" else workflow)(days=5, end=dt.date.today() - dt.timedelta(days=1))   # finished days only: nothing is in the future
     for e in ev:
         e["source_event_id"] = hashlib.sha256(f"{org}|{e['staff_ref']}|{e['ts']}|{e['screen_template']}|{e['action_type']}".encode()).hexdigest()[:16]
     stored = observation.store(db, org, "synthetic", ev)

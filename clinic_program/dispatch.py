@@ -66,12 +66,16 @@ def dispatch(db: Session, org: str, fid: int, who: str) -> Dispatch:
     why = agent_rollout.paused(db, org)
     if why:
         raise DispatchError(why)
+    if f.finding_type == "automation_candidate" and not al.is_sandbox(org):
+        return _engineering(db, org, f, who)                 # recording and replaying a task is for test systems: here, people at Althais build it
     if f.finding_type == "automation_candidate":
         return _record_request(db, org, f, who)
     agent = registry.match(db, org, f.finding_type)
     if agent is None:
         return _engineering(db, org, f, who)
     spec = registry.BY_ID.get(agent.agent_id, {})
+    if agent.agent_id == "autofill" and not al.is_sandbox(org):
+        return _engineering(db, org, f, who)                 # shadow mode would only note it down; a clinic that asks gets a person
     paths = _paths(db, org, agent.agent_id, f.id, who)
     if agent.status == "approval_required" and spec.get("case_kinds"):
         cases = _cases_for(db, org, f, spec["case_kinds"])
@@ -137,6 +141,12 @@ def _engineering(db: Session, org: str, f: ProgramFinding, who: str) -> Dispatch
     d = Dispatch(org_key=org, finding_id=f.id, agent_id="", mode="engineering", engineering_case_id=case.id,
                  summary=json.dumps({"engineering_case": case.id}), status="open", by=who[:255])
     db.add(d)
+    if not al.is_sandbox(org):
+        try:
+            import ops_alerts
+            ops_alerts.notify("A clinic asked Althais to fix something it found", org, detail=f"case {case.id}: {f.finding_type}, about {f.estimated_hours_per_month} hours a month")
+        except Exception:                                    # noqa: BLE001
+            pass
     al.audit(db, org, who, "program_engineering_case", detail=f"case {case.id} for finding {f.id} ({f.finding_type})")
     findings.move(db, f, "dispatched", who, f"engineering case {case.id}: no agent handles {f.finding_type} yet")
     db.commit()

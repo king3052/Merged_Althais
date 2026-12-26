@@ -90,7 +90,7 @@ td{padding:10px 14px;border-bottom:1px solid var(--line2);vertical-align:middle}
   <nav class=nav id=nav></nav>
   <div class=theme id=theme role=group aria-label="Color theme"></div>
   <div class=foot><b style="color:var(--ink);font-weight:500">Althais team</b><span id=sess></span>
-    <a href="/admin/classic">Classic admin (brand colors, palette)</a><a href="/ops">Ops console</a><button id=logout>Sign out</button></div>
+    <a href="/admin/watching">Clinics being watched</a><a href="/admin/agents">Agent rollout</a><a href="/admin/classic">Classic admin (brand colors, palette)</a><a href="/ops">Ops console</a><button id=logout>Sign out</button></div>
 </aside>
 <main class=main><div class=view id=view></div></main>
 </div>

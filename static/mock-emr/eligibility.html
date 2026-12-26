@@ -1,0 +1,35 @@
+<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Eligibility · Made-up payer portal (synthetic)</title>
+<style>*{box-sizing:border-box}body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;background:#f4f6f4;color:#1b2a24}
+header{background:#1f5c4a;color:#fff;padding:16px 28px;display:flex;align-items:center;gap:14px;font-weight:600;font-size:18px}.tag{font-size:13px;font-weight:500;background:#fde7c7;color:#6b4100;border-radius:4px;padding:3px 9px}
+main{max-width:1080px;margin:32px auto;padding:0 24px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:24px;align-items:start}@media(max-width:760px){main{grid-template-columns:1fr}}
+section{background:#fff;border:1px solid #d5ddd8;border-radius:10px;padding:24px}h2{font-size:18px;margin:0 0 16px}
+label{display:block;font-size:14px;font-weight:500;margin:0 0 16px}input{display:block;width:100%;height:44px;margin-top:6px;border:1px solid #b9c6bf;border-radius:6px;padding:0 12px;font:inherit}
+button{height:44px;padding:0 20px;border:0;border-radius:6px;background:#1f5c4a;color:#fff;font:inherit;font-weight:600;cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #8fc7b3;outline-offset:1px}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:12px 24px}dt{color:#55665e}dd{margin:0;text-align:right;font-weight:600}.muted{color:#55665e;font-size:14px;margin:0}
+.ok{color:#0b6b47}.no{color:#a3281a}</style></head><body>
+<header>Payer portal <span class=tag>made-up test site: no real plans or members</span></header>
+<main><section><h2>Check eligibility</h2><form id=f autocomplete=off>
+<label>Member ID<input id=member aria-label="Member ID"></label>
+<label>Date of birth<input id=dob aria-label="Date of birth" placeholder="YYYY-MM-DD"></label>
+<button type=submit>Check eligibility</button></form></section>
+<section aria-live=polite><h2>Coverage</h2><div id=out><p class=muted>Enter a member ID and date of birth.</p></div></section></main>
+<script>
+// Answers only for the made-up clinic's made-up patients (clinic_program/openemr.py): member ID ZZxx00042 is patient 42.
+// Two of them need a person: one plan has ended, one member can't be found. Nothing typed here leaves the page.
+(function () {
+  var ENDED = { 21: 1 }, UNKNOWN = { 135: 1 }, PLAN = ['PPO', 'HMO', 'POS'], COPAY = [25, 30, 40, 50];
+  function dob(n) { return new Date(Date.UTC(1960, 0, 1) + ((n - 1) * 97 % 15000) * 864e5).toISOString().slice(0, 10); }
+  function row(k, v, c) { return '<dt>' + k + '</dt><dd' + (c ? ' class=' + c : '') + '>' + v + '</dd>'; }
+  document.getElementById('f').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var m = /^ZZ[A-Z]{2}(\d{5})$/.exec(document.getElementById('member').value.trim().toUpperCase()), n = m ? +m[1] : 0;
+    var out = document.getElementById('out'), born = document.getElementById('dob').value.trim();
+    out.innerHTML = '<p class=muted>Asking the plan…</p>';
+    setTimeout(function () {
+      if (!n || n > 200 || UNKNOWN[n] || born !== dob(n)) { out.innerHTML = '<dl>' + row('Coverage status', 'Not found', 'no') + '</dl><p class=muted style="margin-top:16px">No member matches this ID and date of birth.</p>'; return; }
+      if (ENDED[n]) { out.innerHTML = '<dl>' + row('Coverage status', 'Inactive', 'no') + row('Plan', PLAN[n % 3]) + row('Coverage ended', 'November 30') + '</dl>'; return; }
+      out.innerHTML = '<dl>' + row('Coverage status', 'Active', 'ok') + row('Plan', PLAN[n % 3]) + row('Copay', '$' + COPAY[n % 4]) + row('Deductible left', '$' + (n * 37 % 1500)) + row('Referral needed', n % 3 === 1 ? 'Yes' : 'No') + '</dl>';
+    }, 700);
+  });
+})();
+</script></body></html>

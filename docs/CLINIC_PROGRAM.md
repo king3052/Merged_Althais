@@ -212,3 +212,42 @@ markup (`tests/fake_openemr.py`, `tests/test_ehr_agent_e2e.py`): 3 visits fixed 
 with a popup stopped and left untouched, nothing before approval. The seed is checked against OpenEMR 8.4's schema
 (every column exists; all 3,249 statements parse). Not yet run against a live OpenEMR from here (Docker Hub isn't
 reachable from the build workspace); the runbook's first step on the demo laptop does that.
+
+## 11. Office work: the discovery map and the insurance check agent (extension 0.6.0)
+
+**Demo clinic with no claims.** "Load demo clinic" (Findings, test-mode clinics; `POST /api/program/demo?dataset=office`)
+loads five days of made-up office work for seven people (`synthetic.office_workflow`) and no 837/835 files. Discovery finds
+the injected problems from watched steps alone: a routine task, uneven times, a rework loop, double entry and a slow
+handoff. Until a clinic has claim files (`has_claims`), billing agents and the day-1 revenue assessment are hidden.
+
+**The map** (`taskmap.py`, `GET /api/program/map`) is on the Discovery Agent and Findings pages: each task's runs, median
+time, hours a month, usual path and median time per screen. Counts only; a role is named at 3+ people, a person never.
+A day with under a tenth of the usual steps isn't counted as a working day.
+
+**Insurance check** (`openemr.INSURANCE`): 14 steps per appointment. Read the member ID and date of birth from the chart, ask
+the payer portal, stop unless coverage is active, write a note on the appointment, save, re-open, check. An existing
+note is added to, never replaced. Values read from a page stay in the browser: never in the banner, an address, a report
+or Althais. The portal is Althais's own made-up page (`/static/mock-emr/eligibility.html`), not a real payer. The eight
+appointments are the seed's (`openemr.APPOINTMENTS`); reading a real clinic's schedule isn't built. EHR runs stay limited to
+test hosts, a person confirms the finding and approves the jobs, and the registry can turn the agent off.
+
+    python -m clinic_program.openemr_seed --appointments > appointments.sql     # before each demo: next workday, notes cleared
+
+**Fixed on the way:** in healthcare mode, a site approved by path (`site.com/provider`) was never recorded, because the
+privacy filter blanked the approved path before the approval check. Clinics need extension 0.6.0 for this.
+
+**Tested** on a real OpenEMR 8.4.1 (6 of 8 appointments noted and read back, 2 handed to a person) and end to end against
+the stand-in (`tests/test_insurance_agent_e2e.py`, `tests/test_office_agents.py`).
+
+## 12. Watching a real clinic, start to finish
+
+1. **The clinic signs up.** Connecting a system can be skipped. Setup ends at **Watch your clinic** (`guide.py`, `/api/program/setup`).
+2. **The clinic sets it up:** agreement, dates, which sites to watch, and one personal link per staff member (7 days, one person).
+3. **Althais confirms the signed BAA** at `/admin/watching`. Collection can't start before this. The same page lists every clinic, who joined, and screens we didn't recognise.
+4. **Staff join** at `/observer` (public; the key is in the URL fragment, so it never reaches the server log). `/observer/consent` is the printable form. Set `OBSERVER_STORE_URL` once the add-on is in the Chrome Web Store.
+5. **It runs itself** (`upkeep.py`, hourly from `main.py`): discovery about once a day when new steps arrived, counting steps up to 3 days late; the period ends on its last day after one more discovery; steps past the retention are deleted.
+6. **The clinic confirms a finding** and presses **Ask Althais to fix this**. That opens an engineering case and alerts the team. It does not run an agent.
+
+Agents that work inside an EHR run only for clinics in `BILLING_SANDBOX_ORGS`; the server refuses the rest (`openemr._test_only`). Lifting that for a clinic needs its EHR vendor's permission.
+
+Not supported: EHRs that aren't web pages, a live payer connection, and reading a real EHR's schedule.

@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 
+import agent_loop as al
 from opsintel import discovery, discovery_agent as da, engine, modeling, registry
 from opsintel import models as m
 from opsintel import platform as pf
@@ -154,7 +155,7 @@ def onboarding(request: Request, db=Depends(_db)):
     pol = autonomy.get(db, org)
     db.commit()
     return {"profile": da.profile_view(p), "steps": da.ONBOARDING_STEPS, "industries": [{"key": n, "label": registry.get(n).label} for n in registry.names()],
-            "access_levels": da.ACCESS_LEVELS, "mode": pol.mode, "can_edit": u.role == "admin",
+            "access_levels": da.ACCESS_LEVELS, "mode": pol.mode, "can_edit": u.role == "admin", "test_mode": al.is_sandbox(org),
             "connectors": [{"id": c.id, "name": c.name, "kind": c.kind, "health": c.health, "synthetic": bool(c.synthetic), "simulated": bool(c.simulated),
                             "industry": c.industry, "last_sync": da._iso(c.last_sync_at)} for c in cons],
             "assessment": da.understanding(db, org) if p and p.agent_active else None,

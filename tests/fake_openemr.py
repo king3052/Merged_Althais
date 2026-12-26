@@ -25,6 +25,8 @@ class FakeOpenEMR:
         self.sessions = {}                   # cookie -> {"pid", "encounter"}
         self.popup_visits = set(popup_visits)
         self.saves = []
+        self.notes = {eid: '' for eid, _, _ in openemr.APPOINTMENTS}     # appointment -> its Comments field
+        self.locked_notes = set()
 
     def start(self):
         app = self
@@ -69,6 +71,11 @@ class FakeOpenEMR:
                     return self._send("<p>Encounter forms</p>")
                 if u.path == "/interface/patient_file/encounter/load_form.php" and q.get("formname") == "fee_sheet":
                     return self._send(self._fee_sheet(s))
+                if u.path == "/interface/patient_file/summary/demographics.php":
+                    s["pid"] = int(q.get("set_pid") or s["pid"])
+                    return self._send(self._chart(s["pid"]))
+                if u.path == "/interface/main/calendar/add_edit_event.php":
+                    return self._send(self._appointment(int(q["eid"])))
                 return self._send("<p>Not found</p>", 404)
 
             def do_POST(self):
@@ -77,12 +84,39 @@ class FakeOpenEMR:
                 form = dict(urllib.parse.parse_qsl(self.rfile.read(n).decode()))
                 if s is None:
                     return self._send("", 302, [("Location", "/interface/login/login.php?site=default")])
+                if self.path.startswith("/interface/main/calendar/"):
+                    eid = int(dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))["eid"])
+                    app.notes[eid] = form.get("form_comments", "")
+                    return self._send("<p></p>")
                 lines = app.lines.get(s["encounter"], [])
                 for i, l in enumerate(lines):
                     if not l["billed"] and f"bill[{i + 1}][mod]" in form:
                         l["mod"] = form[f"bill[{i + 1}][mod]"].strip()
                 app.saves.append(s["encounter"])
                 return self._send("<p>Saved. Redirecting...</p>")
+
+            def _chart(self, pid):
+                # the dashboard's folded cards, with OpenEMR's own markup for a label and its value
+                import datetime as dt
+                payer = openemr.PAYER_ORDER[(pid - 1) // openemr.PER_PAYER]
+                dob = (dt.date(1960, 1, 1) + dt.timedelta(days=((pid - 1) * 97) % 15000)).isoformat()
+
+                def card(name, cid, body):
+                    return (f"<section class=card><h6><a class='text-left' href='#' data-toggle='collapse' aria-expanded='true' onclick=\"var c=document.getElementById('{cid}');"
+                            f"setTimeout(function(){{c.style.display=c.style.display=='none'?'block':'none'}},200);return false\">{name}<i class='fa'></i></a></h6>"
+                            f"<div id='{cid}' style='display:none'>{body}</div></section>")
+                return (f"<title>Dashboard</title><h2>Medical Record Dashboard</h2>"
+                        + card("Demographics", "d", f"<table><tr><td class='label_custom'><span id='label_DOB'>DOB:</span></td><td class='text data'>{dob}</td></tr></table>")
+                        + card("Insurance", "i", f"<div class='list-group-item'><strong>Policy Number:</strong> <span class='text-right'>ZZ{payer[:2]}{pid:05d}</span></div>"
+                                                 f"<div class='list-group-item'><strong>Copay:</strong> <span></span></div>"))
+
+            def _appointment(self, eid):
+                ro = " readonly" if eid in app.locked_notes else ""
+                return (f"<title>Edit Event</title><form method=post action='/interface/main/calendar/add_edit_event.php?eid={eid}'>"
+                        f"<div class='form-row'><div class='col-sm'><label>Title:</label><input name=form_title value='Office Visit'></div></div>"
+                        f"<div class='form-row'><div class='col-sm form-group'><label>Comments:</label>"
+                        f"<input class='form-control' type='text' name='form_comments' value='{html.escape(app.notes[eid], quote=True)}'{ro}></div></div>"
+                        f"<input type='button' name='form_save' id='form_save' value='Save' onclick='this.form.submit()'><input type='button' value='Delete'></form>")
 
             def _fee_sheet(self, s):
                 enc = s["encounter"]

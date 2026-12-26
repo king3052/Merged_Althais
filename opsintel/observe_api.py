@@ -22,7 +22,7 @@ import os
 import zipfile
 
 from fastapi import APIRouter, Depends, Header, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 import agent_loop as al
 from opsintel import models as m
@@ -69,6 +69,11 @@ async def put_policy(request: Request, db=Depends(_db)):
         return err
     body = await _body(request)
     try:
+        if body.get("status") == "active":
+            from clinic_program import observation           # a clinic's agreed period decides when watching may be on
+            per = observation.current(db, org)
+            if per is not None and per.status != "active":
+                raise ob.PolicyError("Watching is off until the clinic's observation period is active. Start or resume it on the Watch your clinic page.")
         p = ob.update_policy(db, org, body, u.email)
     except (ob.PolicyError, ValueError, TypeError) as e:
         return JSONResponse({"error": str(e) or "Check the values."}, status_code=400)
@@ -141,6 +146,29 @@ def download(request: Request, db=Depends(_db)):
     u, org, err = _who(request, db)
     if err:
         return err
+    return _zip()
+
+
+# Staff who take part have no Althais account, so what they need is public: the add-on itself (it holds no secret and does
+# nothing without a personal link), how to install it, and a consent form to print.
+@router.get("/observer/althais-observer.zip")
+def public_download():
+    return _zip()
+
+
+@router.get("/observer")
+def join_page():
+    from opsintel import observer_pages
+    return HTMLResponse(observer_pages.join(), headers={**NO_STORE, "Referrer-Policy": "no-referrer"})
+
+
+@router.get("/observer/consent")
+def consent_form():
+    from opsintel import observer_pages
+    return HTMLResponse(observer_pages.consent())
+
+
+def _zip():
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for f in EXT_FILES:

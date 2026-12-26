@@ -47,11 +47,19 @@ BASE_WORDS = {"schedule", "scheduling", "visit", "visits", "check-in", "checkin"
               "patient", "insurance", "claim", "claims", "submit claim", "eligibility", "coverage", "authorization", "orders",
               "results", "documents", "notes", "chart", "summary", "settings", "reports", "search", "home", "dashboard", "inbox",
               "messages", "view", "edit", "new", "list", "detail", "details", "history", "ledger", "payments", "remits", "era",
-              "appeal", "appeals", "denial", "denials", "scrubber", "rejections", "status",
+              "appeal", "appeals", "denial", "denials", "scrubber", "rejections", "status", "appointment", "appointments", "refills", "phone", "forms",
               # Althais's own test screens (the mock EMR and payer portal), so a recorded workflow can tell them apart
               "static", "mock-emr", "mock-dental", "portal.html", "register.html", "patient.html", "claim.html", "chart.html", "index.html",
               # OpenEMR's own screen files (fixed names in its code), so its screens can be told apart
-              "interface", "main", "main.php", "tabs", "finder", "dynamic_finder.php", "patient_file", "encounter_top.php", "forms.php", "load_form.php", "view_form.php", "fee_sheet", "demographics.php", "patient_select.php", "billing_report.php", "front_payment.php", "pos_checkout.php", "messages.php", "index.php", "login.php", "encounters.php"}
+              "add_edit_event.php", "calendar", "eligibility.html", "interface", "main", "main.php", "tabs", "finder", "dynamic_finder.php", "patient_file", "encounter_top.php", "forms.php", "load_form.php", "view_form.php", "fee_sheet", "demographics.php", "patient_select.php", "billing_report.php", "front_payment.php", "pos_checkout.php", "messages.php", "index.php", "login.php", "encounters.php"}
+
+
+def _screen_names() -> set:
+    try:
+        from opsintel.observe import HC_SCREENS
+        return set(HC_SCREENS)
+    except Exception:                            # noqa: BLE001
+        return set()
 
 
 def vocabulary(extra=()) -> set:
@@ -60,7 +68,7 @@ def vocabulary(extra=()) -> set:
         words = set(observe.ROUTE_WORDS) | set(observe.SCREENS)
     except Exception:                            # noqa: BLE001
         words = set()
-    return {w.lower() for w in words} | BASE_WORDS | {str(w).lower() for w in extra if isinstance(w, str)}
+    return {w.lower() for w in words} | BASE_WORDS | _screen_names() | {str(w).lower() for w in extra if isinstance(w, str)}
 
 
 def vocab_template(tpl: str, words: set) -> str:

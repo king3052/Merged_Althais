@@ -9,7 +9,7 @@
         clicks: "Which buttons and links you click, by their label",
         fields: "Which form fields you use, by their label and type, how many keys you pressed and whether you pasted (never what you typed)",
         forms: "When you start and submit a form, and how long it took",
-        navigation: "Which page of an approved application you're on (no query strings or record numbers)",
+        navigation: "Which kind of screen you're on, such as “insurance” or “schedule” (no names or record numbers)",
         tabs: "When you switch between approved applications, and how long you stayed",
         clipboard: "That you copied or pasted, and how many characters (never the text)",
         idle: "When you're idle and for how long",
@@ -27,7 +27,11 @@
             return null;
         }
     }
-    const capList = (cap) => Object.entries(CAP).filter(([k]) => !cap || cap[k]).map(([, v]) => `<li>${esc(v)}</li>`).join("");
+    const PLAIN = {
+        clicks: "That you clicked a button or link (not which one)",
+        fields: "That you filled in a field, how many keys you pressed and whether you pasted (not which field, and never what you typed)",
+    };
+    const capList = (cap) => Object.entries(CAP).filter(([k]) => !cap || cap[k]).map(([k, v]) => `<li>${esc((cap && cap.labels === false && PLAIN[k]) || v)}</li>`).join("");
     const never = `<h3>Never collected</h3><ul class=never>${NEVER.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
     async function draw() {
         const s = await ask({ t: "status" });

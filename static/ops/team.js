@@ -68,7 +68,7 @@
       if (!ADMIN && !h.onboarding.connected) return header('Command Center', 'Althais is being set up for ' + e(h.organization) + '.', '') +
         '<div class=empty>Your administrator is connecting systems and activating the Discovery Agent. This page fills in once Althais has something to report.</div>';
     }
-    var M = h.metrics;
+    var M = h.metrics, next = window.OpsProgram ? await OpsProgram.nextStep() : '';
     var setup = h.onboarding.needed && ADMIN ? '<a class=tm-banner href="#onboarding"><b>Finish setting up Althais</b><span>Step ' + h.onboarding.step + ' of 6: ' +
       e(['', 'organization', 'connect systems', 'permissions', 'activate the Discovery Agent', 'review the assessment', 'deploy solutions'][h.onboarding.step] || '') + '</span><span class=muted>Continue →</span></a>' : '';
     var nums = '<div class=pf-nums>' +
@@ -77,6 +77,11 @@
       num('Administrative hours saved', M.hours.value == null ? '—' : M.hours.value.toLocaleString(), M.hours.value == null ? 'not measured yet' : 'from resolved problems', '#impact', M.hours.note) +
       num('Problems being resolved', M.resolving.value, M.resolving.resolved + ' resolved', '#advanced', 'Cases between engineering and verified resolution.', 'purple') +
       num('Active AI employees', M.employees.value, (M.employees.recommended ? M.employees.recommended + ' recommended · ' : '') + plural(M.employees.agents, 'agent') + ' working', '#employees', '', 'green') + '</div>';
+    if (!h.onboarding.connected) {                            // nothing connected: the page is about watching, not empty money tiles
+      var seen = window.OpsProgram ? await OpsProgram.agentMap() : '', q = h.approvals;
+      if (next || seen) return '<div class=tm>' + header('Command Center', e(h.organization), '') + setup + (setup ? '' : next) + seen +
+        (q.count ? panel('Approval Center <span class="pill orange">' + q.count + '</span>', '<a class=tm-row href="#approvals"><span>' + plural(q.count, 'thing') + ' waiting for a decision</span></a>', '') : '') + '</div>';
+    }
     var b = h.briefing;
     var brief = '<div class=tm-brief>' +
       bpart('Accomplished', b.accomplished, b.quiet ? 'Nothing completed in the last ' + b.hours + ' hours' + (b.last_activity ? '; last activity ' + since(b.last_activity) + '.' : '.') : 'Nothing completed.') +
@@ -97,7 +102,7 @@
     var apHTML = ((ap.sensor || []).map(function (x) { return '<a class=tm-row href="#approvals"><span>' + OA + ' ' + e(x.title) + '</span><span class="small muted">risk ' + e(x.risk || '—') + '</span></a>'; }).join('') + ap.actions.map(function (x) { return '<a class=tm-row href="#approvals"><span>' + e(x.label) + '<span class="small muted"> · ' + e(x.employee || '') + '</span></span>' + (x.simulated ? '<span class=syn>SIM</span>' : '') + '</a>'; }).join('') +
       ap.hires.map(function (x) { return '<a class=tm-row href="#employees/' + e(x.role) + '"><span class=ag-n>' + AG.glyph(x.role, 14) + 'Put to work: ' + e(x.name) + '</span><span class="small muted">' + plural(x.open_problems, 'problem') + '</span></a>'; }).join('') +
       (ap.claim_reviews ? '<a class=tm-row href="/agent-review"><span>' + plural(ap.claim_reviews, 'prepared claim correction') + ' in Agent review</span></a>' : '')) || none('Nothing is waiting for a decision.');
-    return '<div class=tm>' + header('Command Center', e(h.organization) + (h.synthetic ? ' · <span class=syn>SYNTHETIC DATA</span>' : ''), '') + setup + nums +
+    return '<div class=tm>' + header('Command Center', e(h.organization) + (h.synthetic ? ' · <span class=syn>SYNTHETIC DATA</span>' : ''), '') + setup + (setup ? '' : next) + nums +
       '<div class=tm-g2>' + panel('Daily briefing', brief, '<span class="small muted">last ' + b.hours + ' hours, from the records</span>') +
       panel('Approval Center' + (ap.count ? ' <span class="pill orange">' + ap.count + '</span>' : ''), apHTML, '<a class=small href="#approvals">All</a>') + '</div>' +
       sensorSec(h.sensor) +
@@ -163,18 +168,18 @@
   async function agent(arg) {
     if (arg && arg[0] === 'q') { setTimeout(function () { var x = document.getElementById('q' + arg.slice(1)); if (x) { x.scrollIntoView({ block: 'center' }); x.classList.add('hl'); } }, 50); arg = ''; }
     if (arg) return investigation(arg);
-    var r = await j(Q('/api/ops/agent')), u = r.understanding;
-    if (!r.active && !r.runs.length) return header(agTitle('discovery', 'Discovery Agent'), 'Althais&#39;s first AI teammate: it learns how the organization operates and finds what is worth improving.', '') +
+    var r = await j(Q('/api/ops/agent')), u = r.understanding, seen = window.OpsProgram ? (await OpsProgram.agentMap()) || (await OpsProgram.nextStep()) : '';     // the work it watched, or what to do so it can
+    if (!r.active && !r.runs.length && !seen) return header(agTitle('discovery', 'Discovery Agent'), 'Althais&#39;s first AI teammate: it learns how the organization operates and finds what is worth improving.', '') +
       '<div class=empty>The Discovery Agent isn&#39;t active yet.' + (ADMIN ? '<br><a class=btn href="#onboarding">Set up and activate</a>' : ' An administrator activates it during setup.') + '</div>';
     var ctl = ADMIN ? '<div class=tm-btns><button class="btn sm ghost" onclick="OpsTeam.agentDo(\'run\',this)">Run a cycle now</button><button class="btn sm ghost" onclick="OpsTeam.agentDo(\'' + (r.active ? 'pause' : 'resume') + '\',this)">' + (r.active ? 'Pause' : 'Resume') + '</button></div>' : '';
     var status = '<div class="pf-strip ag-card' + (r.status === 'working' ? ' working' : '') + '"' + AG.style('discovery') + '><div><span class="pd ' + (r.status === 'working' ? 'ok' : r.status === 'paused' ? 'bad' : 'ok') + '"></span>' + e(r.status === 'working' ? 'Running a cycle' : r.status === 'paused' ? 'Paused' : 'Idle, between cycles') + '</div>' +
       (r.last_run ? '<div>Last cycle ' + since(r.last_run.finished_at || r.last_run.started_at) + ' (' + e(r.last_run.trigger) + ')</div>' : '<div>No cycle yet</div>') +
-      '<div>Next: ' + e(r.upcoming[0] ? (r.upcoming[0].when ? dt(r.upcoming[0].when) : r.upcoming[0].why) : '—') + '</div><div>' + plural(r.queue.queued, 'job') + ' queued</div></div>';
+      '<div>Next: ' + e(seen && !u.systems.connected ? 'tonight, from the work it watches' : r.upcoming[0] ? (r.upcoming[0].when ? dt(r.upcoming[0].when) : r.upcoming[0].why) : '—') + '</div><div>' + plural(r.queue.queued, 'job') + ' queued</div></div>';
     var open = r.questions.filter(function (q) { return q.status === 'open'; }), done = r.questions.filter(function (q) { return q.status !== 'open'; });
     var qs = open.length ? open.map(function (q) {
       return '<div class=tm-qa id="q' + q.id + '"><div><span class="tag ' + (q.kind === 'demonstration' ? 't-purple' : 't-blue') + '">' + (q.kind === 'demonstration' ? 'demonstration requested' : 'question') + '</span> <span class="small muted">for ' + e(q.audience || 'the team') + ' · ' + since(q.at) + '</span></div>' +
         '<div class=tm-qt>' + e(q.text) + '</div><div class="small muted">Why: ' + e(q.why) + '</div>' +
-        (q.kind === 'demonstration' ? '<div class=tm-btns><a class="btn sm ghost" href="#observation">Set up an opt-in observation</a>' + (ADMIN ? '<button class="btn sm ghost" onclick="OpsTeam.qDismiss(' + q.id + ',this)">Not now</button>' : '') + '</div>' :
+        (q.kind === 'demonstration' ? '<div class=tm-btns><a class="btn sm ghost" href="#program">Watch your clinic</a>' + (ADMIN ? '<button class="btn sm ghost" onclick="OpsTeam.qDismiss(' + q.id + ',this)">Not now</button>' : '') + '</div>' :
           '<div class=tm-ans><textarea id="qa' + q.id + '" rows=2 placeholder="Your answer becomes verified knowledge, attributed to you."></textarea><button class="btn sm" onclick="OpsTeam.answer(' + q.id + ',this)">Answer</button>' + (ADMIN ? '<button class="btn sm ghost" onclick="OpsTeam.qDismiss(' + q.id + ',this)">Dismiss</button>' : '') + '</div>') + '</div>';
     }).join('') : none('No questions waiting. The agent asks when the records can&#39;t answer something.');
     var steps = u.process_steps.steps;
@@ -184,7 +189,8 @@
     var known = kv([['Systems connected', u.systems.connected + (u.systems.synthetic ? ' (' + u.systems.synthetic + ' SYNTHETIC)' : '')], ['Records read', (u.records || 0).toLocaleString() + (u.events ? '<span class="small muted"> · with ' + u.events.toLocaleString() + ' events and links</span>' : '')],
       ['Departments with data', u.departments.stated ? u.departments.with_data + ' of ' + u.departments.stated + ' named at setup' : 'none named at setup'], ['Verified facts', u.knowledge.verified + ' (+' + u.knowledge.inferred + ' inferred)'],
       ['Problems', u.findings.verified + ' verified, ' + u.findings.hypothesis + ' unconfirmed']]);
-    return header(agTitle('discovery', 'Discovery Agent'), 'Continuously learns how ' + e(r.profile.name || 'the organization') + ' operates, investigates what costs it most, and recommends what to change. Every fact shows its source.', ctl) + status +
+    return header(agTitle('discovery', 'Discovery Agent'), 'Continuously learns how ' + e(r.profile.name || 'the organization') + ' operates, investigates what costs it most, and recommends what to change. Every fact shows its source.', ctl) + status + seen +
+      (seen && !u.systems.connected ? '<details class=dm-rest><summary class="btn ghost sm">Connected systems and open questions</summary>' : '<div>') +
       '<div class=tm-g2>' + panel('Current activity', r.current ? '<a class=tm-link href="#agent/' + r.current.id + '">' + e(r.current.title) + '</a> ' + ist(r.current.status) + '<p class=small>' + e(concl(r.current)) + '</p>' + checks(r.current.checks.slice(0, 4)) : none('Nothing open right now.')) +
       panel('Knowledge sources', r.sources.length ? r.sources.map(function (s) { return '<div class=tm-row><span>' + e(s.name) + ' <span class="small muted">' + e(s.kind) + '</span></span><span>' + (s.synthetic ? '<span class=syn>SYNTHETIC</span> ' : '') + (s.simulated ? '<span class=syn>SIMULATED</span> ' : '') + '<span class="pill ' + (s.health === 'ok' ? 'green' : s.health === 'new' ? 'gray' : 'red') + '">' + e(s.health) + '</span></span></div>'; }).join('') : none('No systems connected. <a href="#integrations">Connect one</a>.'), '<a class=small href="#integrations">Integrations</a>') + '</div>' +
       '<div class=tm-g2>' + panel('What Althais knows', known) + panel('What it doesn&#39;t know yet', u.unknown.length ? list(u.unknown.map(e)) : none('Nothing flagged.')) + '</div>' +
@@ -193,7 +199,8 @@
       panel('Recommended solutions', r.recent.filter(function (x) { return x.role; }).map(function (x) { return '<a class=tm-row href="#opportunity/' + x.finding + '"><span>' + e(x.role) + '<span class="small muted"> for ' + e(trunc(x.title, 60)) + '</span></span></a>'; }).join('') || none('None yet.')) + '</div>' +
       '<div class=tm-g2>' + panel('Workflows mapped', mapped, '<a class=small href="#workflows">Workflows</a>') + panel('Areas needing investigation', areas.length ? areas.map(function (i) { return '<a class=tm-row href="#agent/' + i.id + '"><span>' + e(i.title) + '</span>' + ist(i.status) + '</a>'; }).join('') : none('No gaps flagged.')) + '</div>' +
       sec('Investigation history', invs.length ? '<div class=tm-table>' + invs.map(function (i) { return '<a class=tm-tr href="#agent/' + i.id + '"><span><b>' + e(i.title) + '</b><span class="small muted">' + e(i.kind) + (i.department ? ' · ' + e(i.department) : '') + '</span></span><span class=small>' + e(trunc(i.conclusion, 110)) + '</span><span>' + (i.kind === 'finding' ? pct(i.confidence) : '') + '</span><span>' + ist(i.status) + '</span></a>'; }).join('') + '</div>' : none('No investigations yet.')) +
-      sec('Cycles', r.runs.length ? '<div class=tm-table>' + r.runs.slice(0, 12).map(function (x) { var s = x.summary; return '<div class=tm-tr><span>' + dt(x.started_at) + '</span><span class=small>' + e(x.trigger) + '</span><span class=small>' + e(Object.keys(s).filter(function (k) { return s[k] && k !== 'error_text'; }).map(function (k) { return s[k] + ' ' + k.replace(/_/g, ' '); }).join(', ') || 'nothing new') + '</span><span>' + (x.status === 'failed' ? '<span class="pill red">failed</span>' : '<span class="pill gray">' + e(x.status) + '</span>') + '</span></div>'; }).join('') + '</div>' : none('No cycles yet.'));
+      sec('Cycles', r.runs.length ? '<div class=tm-table>' + r.runs.slice(0, 12).map(function (x) { var s = x.summary; return '<div class=tm-tr><span>' + dt(x.started_at) + '</span><span class=small>' + e(x.trigger) + '</span><span class=small>' + e(Object.keys(s).filter(function (k) { return s[k] && k !== 'error_text'; }).map(function (k) { return s[k] + ' ' + k.replace(/_/g, ' '); }).join(', ') || 'nothing new') + '</span><span>' + (x.status === 'failed' ? '<span class="pill red">failed</span>' : '<span class="pill gray">' + e(x.status) + '</span>') + '</span></div>'; }).join('') + '</div>' : none('No cycles yet.')) +
+      (seen && !u.systems.connected ? '</details>' : '</div>');
   }
   // an investigation's conclusion often opens with its own title ("Verified from the records: <title>. Waiting on..."):
   // under the title, show only what it adds
@@ -314,11 +321,11 @@
     var con = r.connectors.map(function (c) { var state = c.health === 'failing' ? ['red', 'disconnected'] : c.simulated ? ['orange', 'simulated'] : ['green', 'connected']; return '<div class=tm-row><span><b>' + e(c.name) + '</b><span class="small muted"> · ' + e(c.kind) + ' · ' + e(c.industry) + (c.last_sync ? ' · synced ' + since(c.last_sync) + '' : ' · never synced') + '</span></span><span>' + (c.synthetic ? '<span class=syn>SYNTHETIC</span> ' : '') + '<span class="pill ' + state[0] + '">' + state[1] + '</span></span></div>'; }).join('');
     var names = r.connectors.map(function (c) { return c.name.toLowerCase(); });
     var notyet = stated.filter(function (x) { return !names.some(function (n) { return n.indexOf(x.name.toLowerCase()) >= 0; }); }).map(function (x) { return '<div class=tm-row><span>' + e(x.name) + '<span class="small muted"> · ' + e(x.category || '') + '</span></span><span class="pill gray">not connected</span></div>'; }).join('');
-    return '<h2>Connect systems</h2><p class="muted small">Althais connects read-only, through authorized APIs, approved exports or a read-only database user. Nothing is written back during discovery. OAuth connectors are not built yet; CSV, REST, webhook and database connections are.</p>' +
+    return '<h2>Connect systems</h2><p>You can skip this. Althais can start by watching how the office works, with nothing connected.</p><p class="muted small">It can also connect read-only, through authorized APIs, approved exports or a read-only database user. Nothing is written back during discovery. OAuth connectors are not built yet; CSV, REST, webhook and database connections are.</p>' +
       (con || notyet ? con + notyet : none('Nothing connected yet.')) +
-      '<div class=tm-btns><button class="btn ghost" onclick="OpsTeam.demo(this)">Use the SYNTHETIC three-physician clinic</button><button class="btn ghost" onclick="althais(this)">Connect the claims already in Althais</button><a class="btn ghost" href="#integrations">Other connections</a></div>' +
+      '<div class=tm-btns>' + (r.test_mode ? '<button class="btn ghost" onclick="OpsTeam.demo(this)">Use the SYNTHETIC three-physician clinic</button>' : '') + '<button class="btn ghost" onclick="althais(this)">Connect the claims already in Althais</button><a class="btn ghost" href="#integrations">Other connections</a></div>' +
       '<div class="small muted">Legend: <span class="pill green">connected</span> real system · <span class="pill orange">simulated</span> a stand-in with no real system behind it · <span class="pill red">disconnected</span> failing · <span class="pill gray">not connected</span> named at setup, no connection yet. Systems Althais has no adapter for are unsupported and say so on Integrations.</div>' +
-      '<div class=tm-btns><button class=btn onclick="OpsTeam.go(3)"' + (r.connectors.length ? '' : ' disabled') + '>Continue</button></div>';
+      '<div class=tm-btns><button class=btn onclick="OpsTeam.go(3)">' + (r.connectors.length ? 'Continue' : 'Skip: start by watching') + '</button></div>';
   }
   function step3(r, p) {
     var a = p.access || {}, level = a.actions || 'read_only', deps = p.departments || [];
@@ -378,6 +385,7 @@
       ['engineering', 'Engineering sessions', 'How each solution was designed, built, tested and validated, with its code and criteria.'],
       ['models', 'Models', 'Specialized models, training runs, holdout metrics and the promotion gate.'],
       ['workforce', 'Agents', 'The developed agents behind each AI employee: versions, specs, actions and outcomes.'],
+      ['taskmining', 'Task mining (first version)', 'The billing team\'s own recorder, from before Watch your clinic. It uses a separate add-on.'],
       ['observation', 'Workflow observation', 'Opt-in, scoped browser observation: policy, enrollments and the events stored.'],
       ['intelligence', 'Graph explorer', 'The full knowledge graph, record by record.']];
     return header('Advanced Engineering', 'The engineering underneath the operations team. Nothing here is needed day to day.', '') +
@@ -419,7 +427,10 @@
       });
     },
     demo: function (b) { b.textContent = 'Loading the SYNTHETIC clinic…'; busy(b, async function () { await post('/api/ops/demo/healthcare'); if (window.loadWS) await loadWS(); route(); }); },
-    activate: function (b) { busy(b, async function () { await post('/api/ops/onboarding/activate'); try { await post('/api/ops/engine/run'); } catch (x) { } OpsTeam.go(5); }); },
+    activate: function (b) { busy(b, async function () { await post('/api/ops/onboarding/activate'); try { await post('/api/ops/engine/run'); } catch (x) { }
+      var r = await j('/api/ops/onboarding');                 // nothing connected: there's no assessment to show, so go and set up watching
+      if (!r.connectors.length) { await post('/api/ops/onboarding/complete'); location.hash = 'program'; return; }
+      OpsTeam.go(5); }); },
     finish: function (b) { busy(b, async function () { await post('/api/ops/onboarding/complete'); location.hash = 'command'; }); }
   };
 })();

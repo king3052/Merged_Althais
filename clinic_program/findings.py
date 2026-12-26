@@ -59,7 +59,7 @@ def save_run(db: Session, org: str, found: List[dict], who: str = "Althais (disc
     for d in found:
         fp = d["fingerprint"]
         seen.add(fp)
-        agent = registry.match(db, org, d["finding_type"])
+        agent = registry.match(db, org, d["finding_type"], (d["evidence"] or {}).get("counts"))
         f = have.get(fp)
         if f is None:
             f = ProgramFinding(org_key=org, fingerprint=fp, finding_type=d["finding_type"], status="proposed")
@@ -143,12 +143,12 @@ def view(f: ProgramFinding, history: Optional[List[FindingEvent]] = None) -> dic
     return {"id": f.id, "finding_type": f.finding_type, "title": f.title, "status": f.status,
             "estimated_dollars": f.estimated_dollars, "estimated_hours_per_month": f.estimated_hours_per_month,
             "confidence": f.confidence, "reference_point_used": f.reference_point_used, "suggested_fix": f.suggested_fix,
-            "matched_agent_id": f.matched_agent_id, "hypothesis": f.hypothesis,
+            "matched_agent_id": f.matched_agent_id, "hypothesis": f.hypothesis, "task_key": ev.get("task_key") or "",
             "evidence": {"text": ev.get("text") or [], "counts": ev.get("counts") or {}, "claims": len(ev.get("claims") or []), "peer": ev.get("peer")},
             "decision": next((h.new for h in reversed(history or []) if h.new in DECIDERS), None),
             "decided_by": f.decided_by, "decided_at": f.decided_at.isoformat() + "Z" if f.decided_at else None, "decision_note": f.decision_note,
             "history": [{"from": h.old, "to": h.new, "by": h.by, "note": h.note, "at": h.at.isoformat() + "Z"} for h in (history or [])],
-            "ehr_fixable": _ehr_fixable(f)}
+            "ehr_fixable": _ehr_fixable(f), "ehr_workflow": _ehr_workflow(f)}
 
 
 def _ehr_fixable(f) -> bool:
@@ -157,6 +157,14 @@ def _ehr_fixable(f) -> bool:
         return openemr.fixable(f) is not None
     except Exception:                    # noqa: BLE001  (a view never fails on this)
         return False
+
+
+def _ehr_workflow(f) -> str:
+    from clinic_program import openemr
+    try:
+        return openemr.workflow_for(f)
+    except Exception:                    # noqa: BLE001
+        return ""
 
 
 def ranked(db: Session, org: str, include_closed: bool = False) -> List[dict]:

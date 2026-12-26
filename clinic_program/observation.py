@@ -150,6 +150,12 @@ def record_consent(db: Session, org: str, who: str, signer: str, title: str, dat
     p.consent_date, p.consent_recorded_by, p.consent_recorded_at = d.isoformat(), who[:255], _now()
     _audit(db, org, who, "consent_recorded", f"signed {p.consent_date} by {p.consent_title}")
     db.commit()
+    if not p.baa_confirmed and not al.is_sandbox(org):       # the clinic now waits on Althais: tell the team
+        try:
+            import ops_alerts
+            ops_alerts.notify("A clinic is ready and waiting for its BAA to be confirmed", org, detail="Confirm it at /admin/watching")
+        except Exception:                                    # noqa: BLE001
+            pass
     return p
 
 
@@ -194,8 +200,14 @@ def is_recording(p: Optional[ObservationPeriod], today: Optional[str] = None) ->
         return False
     if not p.baa_confirmed and not al.is_sandbox(p.org_key):
         return False
-    today = today or _now().date().isoformat()
+    if today is None:                                        # dates are the clinic's own: its last evening is already "tomorrow" in UTC
+        return p.start_date <= _now().date().isoformat() and not is_over(p)
     return p.start_date <= today <= p.end_date
+
+
+def is_over(p: ObservationPeriod, now: Optional[dt.datetime] = None) -> bool:
+    """Past the last agreed day everywhere in the US (UTC-10 at the latest)."""
+    return (now or _now()) >= dt.datetime.combine(dt.date.fromisoformat(p.end_date) + dt.timedelta(days=1), dt.time(10))
 
 
 def _sync_ops_observer(db: Session, org: str, p: ObservationPeriod) -> None:
@@ -214,7 +226,7 @@ def roles(db: Session, org: str) -> Dict[str, str]:
     return {r.staff_ref: r.role for r in db.scalars(select(StaffRole).where(StaffRole.org_key == org))}
 
 
-def set_role(db: Session, org: str, who: str, staff_ref: str, role: str) -> None:
+def set_role(db: Session, org: str, who: str, staff_ref: str, role: str, commit: bool = True) -> None:
     if role not in phi.ROLES or role == "unknown":
         raise ProgramError("The role is front desk, biller, coder, clinician, manager or other.")
     if not re.fullmatch(r"[0-9a-f]{16}", staff_ref or ""):
@@ -225,7 +237,10 @@ def set_role(db: Session, org: str, who: str, staff_ref: str, role: str) -> None
         db.add(row)
     row.role, row.set_by = role, who[:255]
     _audit(db, org, who, "staff_role", f"{staff_ref}: {role}")
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()
 
 
 def staff_refs_for_clinic_observer(db: Session, org: str) -> List[dict]:
@@ -290,7 +305,13 @@ def project_ops(org: str, pid: str, row: dict, role: str) -> dict:
     """An Ops Observer row (opsintel/observe.clean's output) -> the minimal workflow event."""
     ts = row.get("ts")
     ms = int(ts.replace(tzinfo=dt.timezone.utc).timestamp() * 1000) if isinstance(ts, dt.datetime) else int(ts or 0)
-    return {"staff_ref": _ref(org, "ops", pid), "role": role, "screen_template": f"{_app(row.get('app'))}:{_path_template(row.get('page'))}",
+    name = ""
+    try:                                                     # the screen's name, already checked against the fixed list (observe.hc_screen)
+        name = str(json.loads(row.get("meta") or "{}").get("screen") or "")
+    except (ValueError, AttributeError):
+        pass
+    name = " | " + re.sub(r"[^a-z0-9 \-]", "", name.lower())[:40] if name else ""
+    return {"staff_ref": _ref(org, "ops", pid), "role": role, "screen_template": f"{_app(row.get('app'))}:{_path_template(row.get('page'))}{name}",
             "action_type": OPS_ACTIONS.get(row.get("action"), ""), "ts": ms, "duration_ms": int(row.get("duration_ms") or 0),
             "session_id": _ref(org, "osession", row.get("session_id")), "source_event_id": _ref(org, "oevent", row.get("event_id"))}
 
@@ -383,13 +404,26 @@ def register_hooks() -> None:
         obs.INGEST_HOOKS.append(_clinic_hook)
     if _ops_hook not in oob.INGEST_HOOKS:
         oob.INGEST_HOOKS.append(_ops_hook)
+    from clinic_program import guide
+    if guide.on_enroll not in oob.ENROLL_HOOKS:
+        oob.ENROLL_HOOKS.append(guide.on_enroll)
 
 
-def events(db: Session, org: str, period_id: Optional[int] = None) -> List[dict]:
-    q = select(WorkflowEvent).where(WorkflowEvent.org_key == org)
+MAX_EVENTS = 300_000                     # what one look at a clinic reads: weeks of work for a dozen people, and it fits the server
+
+
+def events(db: Session, org: str, period_id: Optional[int] = None, limit: int = MAX_EVENTS) -> List[dict]:
+    """The clinic's steps, oldest first; the newest `limit` of them if there are more (every number is per observed day, so
+    a shorter stretch gives the same picture). Read as plain columns with repeated text shared: a busy clinic's two weeks
+    took most of the server's memory as full database objects."""
+    import sys
+    E = WorkflowEvent
+    q = select(E.staff_ref, E.role, E.screen_template, E.action_type, E.ts, E.duration_ms, E.session_id).where(E.org_key == org)
     if period_id:
-        q = q.where(WorkflowEvent.period_id == period_id)
-    rmap = roles(db, org)
-    return [{"staff_ref": e.staff_ref, "role": rmap.get(e.staff_ref, e.role), "screen_template": e.screen_template,
-             "action_type": e.action_type, "ts": e.ts, "duration_ms": e.duration_ms, "session_id": e.session_id}
-            for e in db.scalars(q.order_by(WorkflowEvent.ts))]
+        q = q.where(E.period_id == period_id)
+    rmap, same = roles(db, org), sys.intern
+    out = []
+    for ref, role, tpl, act, ts, dur, ses in db.execute(q.order_by(E.ts.desc(), E.id.desc()).limit(limit).execution_options(yield_per=5000)):
+        out.append({"staff_ref": same(ref), "role": same(rmap.get(ref, role)), "screen_template": same(tpl), "action_type": same(act), "ts": ts, "duration_ms": dur, "session_id": same(ses)})
+    out.reverse()
+    return out

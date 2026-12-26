@@ -33,6 +33,66 @@ def _err(e: Exception, code: int = 400):
     return JSONResponse({"error": str(e)}, status_code=code)
 
 
+def _has_claims(db, org: str) -> bool:
+    """Whether this clinic has given Althais claim or payment files: without them, billing agents and prices stay out of the way."""
+    import monitor
+    return db.scalar(select(monitor.PaymentFile.id).where(monitor.PaymentFile.org_key == org).limit(1)) is not None
+
+
+# ── setting a clinic up, one step after another (guide.py) ──────────────────────────────────────────────────────────
+
+@router.get("/api/program/setup")
+def setup_state(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db, "admin")
+    if bad:
+        return bad
+    from clinic_program import guide
+    out = guide.state(db, org)
+    db.commit()
+    return out
+
+
+@router.post("/api/program/setup/people")
+async def setup_people(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db, "admin")
+    if bad:
+        return bad
+    from clinic_program import guide
+    b = await _body(request)
+    ppl = b.get("people")
+    try:
+        got = guide.add_people(db, org, u.email, ppl if isinstance(ppl, list) else [], _portal(request), u.organization or "")
+    except guide.GuideError as e:
+        return _err(e)
+    return JSONResponse({"people": got}, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/api/program/setup/sites")
+async def setup_sites(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db, "admin")
+    if bad:
+        return bad
+    from clinic_program import guide
+    from opsintel import observe as oob
+    b = await _body(request)
+    s = b.get("sites")
+    try:
+        return {"sites": guide.set_sites(db, org, u.email, s if isinstance(s, list) else [])}
+    except (guide.GuideError, oob.PolicyError) as e:
+        db.rollback()
+        return _err(e)
+
+
+@router.get("/api/program/map")
+def task_map(request: Request, db=Depends(_db)):
+    """The discovery agent's map: the tasks it saw, how often, how long, on which screens. Counts only, no people."""
+    u, org, bad = _who(request, db, "biller")
+    if bad:
+        return bad
+    from clinic_program import taskmap
+    return taskmap.for_org(db, org)
+
+
 @router.get("/api/program")
 def state(request: Request, db=Depends(_db)):
     u, org, bad = _who(request, db, "biller")
@@ -52,6 +112,7 @@ def state(request: Request, db=Depends(_db)):
         staff += [{"staff_ref": ref, "name": "", "source": "role_only", "role": role} for ref, role in sorted(roles.items()) if ref not in known]
     out = {"admin": admin, "test_mode": al.is_sandbox(org), "period": observation.view(p), "recording": observation.is_recording(p), "events": n_events,
            "refused": int(refused), "staff": staff, "findings": findings.ranked(db, org),
+           "has_claims": _has_claims(db, org),
            "registry": [registry.view(db, org, r) for r in registry.entries(db, org)], **dispatch.view(db, org)}
     db.commit()
     return out
@@ -219,19 +280,34 @@ def demo(request: Request, db=Depends(_db)):
     from clinic_program import synthetic
     import monitor
     from sqlalchemy import select as _sel
+    dataset = request.query_params.get("dataset", "")
+    if dataset == "office" and db.scalar(_sel(WorkflowEvent.id).where(WorkflowEvent.org_key == org, WorkflowEvent.source == "synthetic").limit(1)):
+        return _err(ValueError("This clinic already has demo data. Make a new test clinic for a clean demo."), 409)
     if db.scalar(_sel(monitor.PaymentFile.id).where(monitor.PaymentFile.org_key == org).limit(1)):
         # a second load adds a second set of claims with the same claim numbers: the findings and the visits an EHR fix opens stop matching
         return _err(ValueError("This clinic already has claim data. Make a new test clinic for a clean demo."), 409)
-    dataset = request.query_params.get("dataset", "")
     out = synthetic.load_into(db, org, u.email, dataset=dataset)
-    if dataset == "openemr":                 # the extension watches the local OpenEMR as this clinic's EHR
+    if dataset in ("openemr", "office"):      # the extension watches the local OpenEMR as this clinic's EHR
         from opsintel import observe as oob
         pol = oob.policy(db, org)
-        sites = [s for s in oob.sites_of(pol) if s.get("match") != "localhost:8300"]
-        oob.update_policy(db, org, {"sites": sites + [{"match": "localhost:8300", "app": "openemr"}]}, u.email)
+        want = [{"match": "localhost:8300", "app": "openemr"}]
+        if dataset == "office":              # and Althais's own made-up payer portal, for the insurance check
+            want.append({"match": _portal(request).split("://", 1)[1] + PORTAL_PATH, "app": "payer-portal"})
+        sites = [s for s in oob.sites_of(pol) if s.get("match") not in {w["match"] for w in want}]
+        oob.update_policy(db, org, {"sites": sites + want}, u.email)
         db.commit()
         out["ehr"] = "OpenEMR at http://localhost:8300 (approved site for the extension)"
     return out
+
+
+PORTAL_PATH = "/static/mock-emr"
+
+
+def _portal(request: Request) -> str:
+    """Althais's own address as the browser sees it: the made-up payer portal is a page on it, never anyone else's site."""
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc).split(",")[0].strip().lower()
+    scheme = (request.headers.get("x-forwarded-proto") or request.url.scheme).split(",")[0].strip()
+    return f"{'https' if scheme == 'https' else 'http'}://{host}"
 
 
 # ── the recorder (addendum, Change 2) ──────────────────────────────────────────────────────────────────────────
@@ -445,8 +521,12 @@ async def ehr_fix(fid: int, request: Request, db=Depends(_db)):
     f = db.scalar(select(findings.ProgramFinding).where(findings.ProgramFinding.org_key == org, findings.ProgramFinding.id == fid))
     if f is None:
         return _err(ValueError("No such finding."), 404)
+    base = str(b.get("base") or "http://localhost:8300")
     try:
-        jobs = openemr.create_jobs(db, org, f, u.email, str(b.get("base") or "http://localhost:8300"), int(b.get("limit") or 5))
+        if openemr.workflow_for(f) == openemr.INSURANCE["id"]:
+            jobs = openemr.create_insurance_jobs(db, org, f, u.email, base, _portal(request))
+        else:
+            jobs = openemr.create_jobs(db, org, f, u.email, base, int(b.get("limit") or 5))
     except openemr.EhrError as x:
         return _err(x)
     return {"jobs": [openemr.view(j) for j in jobs]}
@@ -459,8 +539,14 @@ def ehr_jobs(request: Request, db=Depends(_db)):
     if bad:
         return bad
     rows = db.scalars(select(openemr.EhrJob).where(openemr.EhrJob.org_key == org).order_by(openemr.EhrJob.id.desc()).limit(60))
-    return {"jobs": [openemr.view(j) for j in rows], "workflow": {k: openemr.WORKFLOW[k] for k in ("id", "name", "stop_on")},
-            "steps": [s["brief"] for s in openemr.WORKFLOW["steps"]]}
+    jobs = [openemr.view(j) for j in rows]
+    wf = openemr.WORKFLOWS.get(jobs[0]["workflow"] if jobs else "", openemr.WORKFLOW)       # the newest run's workflow
+    jobs = [j for j in jobs if j["workflow"] == wf["id"]]
+    by_hand = 0.0
+    if wf is openemr.INSURANCE and jobs:
+        f = db.scalar(select(findings.ProgramFinding).where(findings.ProgramFinding.org_key == org, findings.ProgramFinding.id == jobs[0]["finding_id"]))
+        by_hand = float(((findings.view(f)["evidence"]["counts"] if f else {}) or {}).get("median_min") or 0)
+    return {"jobs": jobs, "workflow": {k: wf[k] for k in ("id", "name", "stop_on")}, "steps": [s["brief"] for s in wf["steps"]], "by_hand_min": by_hand}
 
 
 @router.post("/api/program/ehr-jobs/approve")
@@ -470,7 +556,11 @@ async def ehr_jobs_approve(request: Request, db=Depends(_db)):
     if bad:
         return bad
     b = await _body(request)
-    return {"approved": openemr.approve(db, org, [int(i) for i in (b.get("ids") or [])], u.email)}
+    ids = b.get("ids") if isinstance(b.get("ids"), list) else []
+    ids = [int(i) for i in ids if isinstance(i, int) or str(i).isdigit()]
+    if not ids:
+        return _err(ValueError("Nothing to approve."))
+    return {"approved": openemr.approve(db, org, ids, u.email)}
 
 
 @router.get("/api/program/ehr-jobs/next")

@@ -41,9 +41,17 @@ STEP_PATHS = {
     "reconcile": ("clearinghouse",),
     "install_check": (),
     "fill_form": ("ehr_api", "screen"),
+    "read_schedule": ("ehr_api", "screen"),
+    "check_coverage": ("clearinghouse", "screen"),              # an eligibility check (X12 270/271), or the payer's portal
+    "write_note": ("ehr_api", "screen"),
 }
 
 CATALOGUE: List[dict] = [
+    {"agent_id": "insurance_check", "name": "Insurance check before visits", "runs_on": "the extension, in the EHR (openemr.py); test systems only",
+     "problem_types": ["automation_candidate"], "case_kinds": [], "ehr_jobs": True,
+     "tools": ["read the chart's insurance", "payer portal lookup", "appointment note (read back)"],
+     "steps": ["read_schedule", "check_coverage", "write_note"],
+     "eval_set": "tests/test_insurance_agent_e2e.py: 8 made-up appointments", "min_eval": 0.0, "default": "approval_required"},
     {"agent_id": "denials", "name": "Denials (corrected claims and resends)", "runs_on": "agent_loop fix_claim",
      "problem_types": ["fixable_denials", "denial_pattern", "missed_charges", "no_response"],
      "case_kinds": ["corrected", "resend"],
@@ -122,7 +130,7 @@ def set_status(db: Session, org: str, agent_id: str, status: str, who: str) -> A
     row = next((r for r in entries(db, org) if r.agent_id == agent_id), None)
     if row is None:
         raise ValueError("No such agent.")
-    if status == "approval_required":
+    if status == "approval_required" and not BY_ID.get(agent_id, {}).get("ehr_jobs"):   # EHR jobs: a person approves every run
         a = BY_ID.get(agent_id, {})
         if not a.get("case_kinds"):
             raise ValueError("This agent doesn't run through the review queue yet, so it stays in shadow.")
@@ -135,8 +143,20 @@ def set_status(db: Session, org: str, agent_id: str, status: str, who: str) -> A
     return row
 
 
-def match(db: Session, org: str, finding_type: str) -> Optional[AgentRegistryEntry]:
-    """The agent for a finding type: the first enabled one that lists it, preferring approval_required over shadow."""
+INSURANCE_SCREENS = ("eligibility", "coverage")
+
+
+def is_insurance_check(counts: dict) -> bool:
+    """A routine task that looks up coverage in a payer's system and comes back to the EHR."""
+    path = " ".join(counts.get("path") or [])
+    return any(w in path for w in INSURANCE_SCREENS) and len({s.split(":", 1)[0] for s in counts.get("path") or []}) >= 2
+
+
+def match(db: Session, org: str, finding_type: str, counts: Optional[dict] = None) -> Optional[AgentRegistryEntry]:
+    """The agent for a finding type: the first enabled one that lists it, preferring approval_required over shadow.
+    A routine task (automation_candidate) has an agent only when one exists for that very task."""
+    if finding_type == "automation_candidate" and not is_insurance_check(counts or {}):
+        return None
     cands = [r for r in entries(db, org) if r.status != "disabled" and finding_type in json.loads(r.problem_types or "[]")]
     cands.sort(key=lambda r: (0 if r.status == "approval_required" else 1, [a["agent_id"] for a in CATALOGUE].index(r.agent_id)
                               if r.agent_id in BY_ID else 99))
@@ -200,7 +220,9 @@ def choose(db: Session, org: str, step: str) -> dict:
 
 
 def view(db: Session, org: str, r: AgentRegistryEntry) -> dict:
-    steps = [dict(s, chosen=choose(db, org, s["step"])) for s in json.loads(r.steps or "[]")]
+    ehr = BY_ID.get(r.agent_id, {}).get("ehr_jobs")            # runs in the EHR's own screens, on test systems only (openemr.py)
+    steps = [dict(s, chosen={"step": s["step"], "path": "screen (test EHR)", "why": "Approved jobs run in the browser where the test EHR is signed in."}
+                  if ehr else choose(db, org, s["step"])) for s in json.loads(r.steps or "[]")]
     return {"agent_id": r.agent_id, "name": r.name, "status": r.status, "problem_types": json.loads(r.problem_types or "[]"),
             "tools": json.loads(r.tools or "[]"), "eval_score": r.eval_score, "eval_set": r.eval_set, "min_eval": r.min_eval,
             "runs_on": r.runs_on, "steps": steps,
