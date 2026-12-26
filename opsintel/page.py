@@ -474,6 +474,12 @@ svg.focus .pf-mn:not(.on){opacity:.28}svg.focus .pf-me:not(.on){opacity:.08}svg.
 .ag-card{box-shadow:inset 0 3px 0 var(--ag,var(--line))}
 .ag-card.working{animation:agp 1.6s ease-in-out infinite}@keyframes agp{50%{box-shadow:inset 0 3px 0 color-mix(in srgb,var(--ag) 30%,transparent)}}
 .ag-m{flex:none;display:inline-block;background:var(--ink);-webkit-mask:url(/static/landing/img/althais-mark-ink.png) center/contain no-repeat;mask:url(/static/landing/img/althais-mark-ink.png) center/contain no-repeat}
+.orb-w{display:inline-flex;align-items:center;gap:11px;min-width:0;font-size:inherit}.orb-x{display:flex;flex-direction:column;gap:2px;min-width:0}.orb-c{flex:none;display:inline-block;width:40px;height:40px;transition:opacity .3s}.orb-c canvas{display:block;width:100%;height:100%}.orb-c.big{width:190px;height:190px}.orb-c.off{opacity:.35;filter:grayscale(1)}.orb-c.none,.orb-t.none{display:none}
+.orb-t{display:block;font-size:12.5px;font-weight:400;line-height:1.4;letter-spacing:0;color:var(--muted)}.orb-t b{font-weight:600;color:var(--ink2)}.orb-t.needs b{color:#a15c00}.orb-t.failed b,.orb-t .orb-e{color:#b42318}.orb-t.working b{color:#2f5fc4}.orb-t.done b{color:#1b7a4b}.orb-t .orb-e{display:block}.orb-t.in{display:inline}.orb-t.in .orb-e{display:inline}
+:root[data-theme=dark] .orb-t.needs b{color:#f0b35a}:root[data-theme=dark] .orb-t.failed b,:root[data-theme=dark] .orb-t .orb-e{color:#ff8f86}:root[data-theme=dark] .orb-t.working b{color:#8fb1ff}:root[data-theme=dark] .orb-t.done b{color:#6fd3a0}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .orb-t.needs b{color:#f0b35a}:root:not([data-theme=light]) .orb-t.failed b,:root:not([data-theme=light]) .orb-t .orb-e{color:#ff8f86}:root:not([data-theme=light]) .orb-t.working b{color:#8fb1ff}:root:not([data-theme=light]) .orb-t.done b{color:#6fd3a0}}
+.orb-hero{display:flex;align-items:center;gap:26px;margin:4px 0 20px}.orb-hero .orb-t{font-size:17px}.orb-hero p{max-width:44ch;margin-top:8px}.orb-bar{padding:12px 18px;border-bottom:1px solid var(--line2)}.orb-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}.orb-list .tm-emp{gap:9px}
+@media(max-width:640px){.orb-hero{flex-direction:column;align-items:flex-start;gap:10px}}
 .ag-g{flex:none;vertical-align:-2px}.ag-r{display:inline-flex;align-items:center;gap:5px}.ag-n{display:inline-flex;align-items:center;gap:7px}
 .ag-h{display:flex;align-items:center;gap:10px}.ag-h .ag-t{display:flex;flex-direction:column;min-width:0}
 @media (prefers-reduced-motion:reduce){.ag-card.working{animation:none}}
@@ -523,7 +529,7 @@ svg.focus .pf-mn:not(.on){opacity:.28}svg.focus .pf-me:not(.on){opacity:.08}svg.
  .oa-ff{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.oa-ff .btn.sm{flex:none;min-width:44px}
  #oa-feed{max-height:none}
 }
-</style><script src="/static/ops/graph.js" defer></script><script src="/static/ops/intelligence.js" defer></script><script src="/static/ops/chat.js" defer></script><script src="/static/ops/workforce.js" defer></script><script src="/static/ops/platform.js" defer></script><script src="/static/ops/observe.js" defer></script><script src="/static/ops/agents.js" defer></script><script src="/static/ops/program.js" defer></script><script src="/static/ops/team.js" defer></script><script src="/static/ops/pwa.js" defer></script></head><body>
+</style><script src="/static/ops/graph.js" defer></script><script src="/static/ops/intelligence.js" defer></script><script src="/static/ops/chat.js" defer></script><script src="/static/ops/workforce.js" defer></script><script src="/static/ops/platform.js" defer></script><script src="/static/ops/observe.js" defer></script><script src="/static/ops/agents.js" defer></script><script src="/static/ops/althais-orb.js" defer></script><script src="/static/ops/orbs.js" defer></script><script src="/static/ops/program.js" defer></script><script src="/static/ops/team.js" defer></script><script src="/static/ops/pwa.js" defer></script></head><body>
 <div class=app id=app>
 <aside class=side>
   <div class=brand><a class=logo href="#command" aria-label="Althais"><i aria-hidden=true></i><span>ALTHAIS</span></a><button class=icon-btn id=collapse title="Collapse sidebar" aria-label="Collapse sidebar">
@@ -580,7 +586,7 @@ function darkNow(){const t=document.documentElement.getAttribute('data-theme');r
 function skin(f){try{const d=f.contentDocument;if(!d||!d.documentElement)return;const h=d.documentElement;
  if(!d.getElementById('ops-embed')){const l=d.createElement('link');l.id='ops-embed';l.rel='stylesheet';l.href='/static/ops/embed.css?v=1';(d.head||h).appendChild(l)}
  h.classList.add('in-ops');h.classList.toggle('dark',darkNow())}catch(x){}}
-function toolView(k){return `<iframe class=toolframe id=toolframe title="${e(TITLES[k]||k)}" src="${TOOLS[k]}"></iframe>`}
+function toolView(k){return (k==='autofill'||k==='trials'?`<div class=orb-bar>${ORB.who(k,'<b>'+e(TITLES[k])+'</b>')}</div>`:'')+`<iframe class=toolframe id=toolframe title="${e(TITLES[k]||k)}" src="${TOOLS[k]}"></iframe>`}
 setInterval(()=>{const f=document.getElementById('toolframe');if(f)skin(f)},600);
 window.WS='';window.WSLIST=[];
 try{window.WS=localStorage.getItem('althais-ws')||''}catch(x){}
@@ -608,12 +614,11 @@ function drawMini(){const t=theme(),ic=t==='dark'?'moon':t==='light'?'sun':'moni
 drawMini();
 async function refreshChrome(active){active=(HIDDEN[active]||[])[1]||active;navHTML(active,0);try{const d=await j('/api/ops/approvals?ws='+encodeURIComponent(window.WS||''));navHTML(active,d.count||'')}catch(x){}}
 // The clinic's AI teammates (teammates.py): who's doing what, and everything waiting for a person. Shown on the Command Center.
-const TM_TONE={'Needs a yes':'orange','Working':'green','Idle':'gray','Paused':'red'};
 function teamPanel(tm,ny){if(!tm||!tm.team)return'';
  const cards=tm.team.map(t=>{const bits=[t.found?`${t.found} found`:'',t.needs_yes?`${t.needs_yes} waiting for a yes`:'',t.sent_waiting?`${t.sent_waiting} sent`:'',
   t.learned_checks?`${t.learned_checks} learned check${t.learned_checks>1?'s':''}`:'',t.claims_unanswered?`${t.claims_unanswered} unanswered claims`:'',
   t.paid&&t.paid.verified?`${money(t.paid.verified)} paid`:'',t.paid&&t.paid.simulated?`${money(t.paid.simulated)} paid in test mode`:''].filter(Boolean).join(' · ');
-  return `<a class=item href="${e(t.where)}"><div class=tx><div class=t>${e(t.name)}</div><div class=sb>${e(bits||t.role)}</div></div><span class="pill ${TM_TONE[t.status]||'gray'}">${e(t.status)}</span></a>`}).join('');
+  return `<a class=item href="${e(t.where)}">${ORB.dot(t.key)}<div class=tx><div class=t>${e(t.name)}</div>${ORB.text(t.key)}<div class=sb>${e(bits||t.role)}</div></div></a>`}).join('');
  const asks=(ny&&ny.items||[]).slice(0,6).map(x=>`<a class=item href="${e(x.where)}"><div class=tx><div class=t>${e(x.title)}${x.blocked?' <span class="pill red">needs an edit</span>':''}</div><div class=sb>${e(x.teammate)} · ${e(x.how)}</div></div>${x.dollars?`<span class=tm>${money(x.dollars)}</span>`:''}</a>`).join('');
  return `<div class=grid2><div class=panel><div class=panel-h>Your teammates${tm.testMode?' <span class=syn>TEST MODE</span>':''}${tm.testMode&&ADMIN?'<button class="btn sm ghost" onclick="teamDemo(this)">Load teammates demo</button>':''}</div>${cards}</div>
   <div class=panel><div class=panel-h>Needs a yes${ny&&ny.count?` <span class="pill orange">${ny.count}</span>`:''}</div>${asks||'<div class=empty>Nothing is waiting for you. Nothing goes to a payer without a person\'s yes.</div>'}</div></div>`}
@@ -640,7 +645,7 @@ let ROUTE_N=0;
 async function route(){let [k,arg]=(location.hash.slice(1)||'command').split('/');if(ALIAS[k]){location.replace('#'+ALIAS[k]+(arg?'/'+arg:''));return}
  const key=VIEWS[k]?k:'command',n=++ROUTE_N;refreshChrome(key);document.title=(TITLES[key]||'Althais')+' · Althais';
  $('view').classList.toggle('wide',['intelligence','command','engineering','console','organization','agent'].includes(key));$('view').classList.toggle('full',key==='ask');$('view').classList.toggle('tool',!!TOOLS[key]);
- try{const html=await VIEWS[key](arg);if(n!==ROUTE_N)return;$('view').innerHTML=html;
+ try{const html=await VIEWS[key](arg);if(n!==ROUTE_N)return;$('view').innerHTML=html;if(window.ORB)ORB.refresh();
   if(key==='intelligence'&&window.OpsIntel)OpsIntel.mount($('intel'),window.WS);if(key==='ask'&&window.OpsChat)OpsChat.mount($('chat'),arg);
   if(TOOLS[key]){const f=$('toolframe');f.addEventListener('load',()=>skin(f));skin(f)}}
  catch(x){if(n===ROUTE_N)$('view').innerHTML=header(TITLES[key]||'','','')+'<div class="empty err">'+e(x.message)+'</div>'}}

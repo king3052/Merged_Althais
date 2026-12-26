@@ -73,7 +73,7 @@
         var steps = r.steps.map(function (s) { return '<span class=pg-step>' + e(s.step.replace(/_/g, ' ')) + ': <b>' + e(s.chosen.path) + '</b></span>'; }).join(' ');
         var sel = S.admin ? '<select onchange="OpsProgram.agent(\'' + e(r.agent_id) + '\',this)">' + ['shadow', 'approval_required', 'disabled'].map(function (s) {
           return '<option' + (s === r.status ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' : e(r.status);
-        return '<tr><td><b>' + e(r.name) + '</b><div class="small muted">' + e(r.runs_on) + '</div></td><td class=small>' + e(r.problem_types.join(', ').replace(/_/g, ' ')) +
+        return '<tr><td>' + ORB.who(r.agent_id, '<b>' + e(r.name) + '</b>') + '<div class="small muted">' + e(r.runs_on) + '</div></td><td class=small>' + e(r.problem_types.join(', ').replace(/_/g, ' ')) +
           '</td><td>' + sel + '</td><td class=small>' + (r.eval_set && !r.min_eval ? '<span class=muted>' + e(r.eval_set) + '</span>' : r.eval_set ? Math.round(r.eval_score * 100) + '% <span class=muted>(needs ' + Math.round(r.min_eval * 100) + '%)</span><div class=muted>' + e(r.eval_set) + '</div>' : '<span class=muted>no eval yet</span>') +
           '</td><td class=small>' + (steps || '<span class=muted>none</span>') + '</td></tr>';
       }).join('') + '</table></div>';
@@ -112,7 +112,7 @@
     var sum = R.by_hand_min && fin.length === R.jobs.length ? '<div class=dm-sum><b>' + ok.length + ' checked, ' + (fin.length - ok.length) + ' need a person</b><span class=small>The agent took ' +
       mins(fin.reduce(function (a, j) { return a + j.seconds; }, 0)) + ' for ' + fin.length + ' appointments. By hand, this clinic takes about ' + Math.round(R.by_hand_min * fin.length) + ' min.' + (fin[0].approved_by ? ' Approved by ' + e(fin[0].approved_by) + '.' : '') + '</span></div>' : '';
     var noun = R.workflow.id === 'openemr_insurance_check' ? 'appointment' : 'visit';
-    return '<div class=panel style="padding:16px 18px"><b>Agent work in the EHR</b><p class="small muted" style="margin:4px 0 10px">' + e(R.workflow.name) + '. Runs in the browser where OpenEMR is signed in; ' +
+    return '<div class=panel style="padding:16px 18px">' + ORB.who(R.workflow.id === 'openemr_insurance_check' ? 'insurance_check' : 'visit_fix', '<b>' + (R.workflow.id === 'openemr_insurance_check' ? 'Insurance check' : 'OpenEMR visit fix') + '</b>') + '<p class="small muted" style="margin:10px 0">' + e(R.workflow.name) + '. Runs in the browser where OpenEMR is signed in; ' +
       'stops and hands the ' + noun + ' to a person on ' + e(R.workflow.stop_on.join(', ')) + '.</p>' + sum + '<div>' +
       (waiting.length ? '<div class=row style="margin-bottom:8px"><button class="btn sm" onclick="OpsProgram.ehrApprove(this)">Approve ' + waiting.length + ' ' + noun + (waiting.length > 1 ? 's' : '') + '</button>' +
         '<span class="small muted">Steps: ' + e(R.steps.join(' → ')) + '</span></div>' : '') + rows + '</div></div>';
@@ -159,7 +159,7 @@
     var reqs = (R.requests || []).map(function (q) {
       return '<div class=tm-row><span>Asked of ' + e(q.role ? q.role.replace(/_/g, ' ') + 's' : 'staff') + ': <b>' + e(q.name) + '</b></span>' + pill(q.status) + '</div>';
     }).join('');
-    return '<div class=panel style="padding:18px"><b>Recorded tasks</b><p class="small muted">From "Record this task" in the extension. Only screens, buttons and which fields were filled are kept, never the values. ' +
+    return '<div class=panel style="padding:18px">' + ORB.who('record_repeat', '<b>Record and repeat</b>') + '<p style="margin-top:10px" class="small muted">From "Record this task" in the extension. Only screens, buttons and which fields were filled are kept, never the values. ' +
       'A compiled task runs as a dry run (no writes) before it can run for real, and every real run needs a person\'s approval. Synthetic patients and sandbox systems only.</p>' +
       (reqs ? '<p class="small muted" style="margin-top:10px">Recording requests (from confirmed automation candidates; staff see them in the extension)</p>' + reqs : '') +
       (rows || '<p class="small muted">Nothing recorded yet.</p>') + '</div>';
@@ -260,7 +260,7 @@
     var tools = '<div class=row style="gap:8px;flex-wrap:wrap">' +
       (V.test_mode && a ? '<button class="btn sm" onclick="OpsProgram.vbcDemo(this)">Load 40 synthetic charts</button>' : '') +
       (V.phi_allowed ? '<button class="btn sm ghost" onclick="OpsProgram.vbcGaps(this)">Quality-gap CSV' + (V.test_mode ? ' (synthetic panel)' : '') + '</button>' : '') + '</div>';
-    return header('Value-based care', 'Conditions a note documents and addresses but the visit didn\'t code, each with the note\'s own words. A coder accepts or rejects every one; nothing goes on a claim from here.', tools) +
+    return header(ORB.who('vbc', '<span>Value-based care</span>'), 'Conditions a note documents and addresses but the visit didn\'t code, each with the note\'s own words. A coder accepts or rejects every one; nothing goes on a claim from here.', tools) +
       '<p class="small" style="color:#b42318">' + e(V.mapping_note) + '</p>' +
       (V.phi_allowed ? '' : '<p class="small muted">No patient data until Althais confirms the clinic\'s signed BAA.</p>') +
       '<div class=panel style="padding:16px;margin-bottom:14px"><b>Acceptance</b> <span class="small muted">' + A.total.accepted + ' accepted, ' + A.total.rejected + ' rejected, ' + A.total.pending + ' waiting · rate ' + pct(A.total.rate) + '</span>' +

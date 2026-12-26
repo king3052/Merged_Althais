@@ -53,7 +53,7 @@
       '<span id=oa-pill>' + sensorPill(s) + ' <span class="small muted">' + beat + '</span></span> <a class=small href="#integrations">Set up</a>');
   }
   function basis(b) { return b === 'verified' ? '<span class="tag t-green">verified</span>' : b === 'hypothesis' ? '<span class="tag t-orange">hypothesis</span>' : '<span class="tag t-blue">inferred</span>'; }
-  var ST = { active: ['green', 'Working'], paused: ['gray', 'Paused'], recommended: ['orange', 'Recommended'], available: ['blue', 'Available'], not_available: ['gray', 'Not available yet'], retired: ['gray', 'Retired'] };
+  var ST = { active: ['green', 'On'], paused: ['gray', 'Paused'], recommended: ['orange', 'Recommended'], available: ['blue', 'Available'], not_available: ['gray', 'Not available yet'], retired: ['gray', 'Retired'] };
   function st(s) { var x = ST[s] || ['gray', s]; return '<span class="pill ' + x[0] + '"><span class=pd></span>' + e(x[1]) + '</span>'; }
   var IST = { open: ['blue', 'Open'], needs_input: ['orange', 'Needs input'], concluded: ['green', 'Concluded'], monitoring: ['purple', 'Monitoring'], closed: ['gray', 'Closed'] };
   function ist(s) { var x = IST[s] || ['gray', s]; return '<span class="pill ' + x[0] + '">' + e(x[1]) + '</span>'; }
@@ -79,7 +79,7 @@
       num('Active AI employees', M.employees.value, (M.employees.recommended ? M.employees.recommended + ' recommended · ' : '') + plural(M.employees.agents, 'agent') + ' working', '#employees', '', 'green') + '</div>';
     if (!h.onboarding.connected) {                            // nothing connected: the page is about watching, not empty money tiles
       var seen = window.OpsProgram ? await OpsProgram.agentMap() : '', q = h.approvals;
-      if (next || seen) return '<div class=tm>' + header('Command Center', e(h.organization), '') + setup + (setup ? '' : next) + seen +
+      if (next || seen) return '<div class=tm>' + header('Command Center', e(h.organization), '') + setup + (setup ? '' : next) + (seen ? '<a href="#agent" style="display:block;margin:4px 0 14px;color:inherit;text-decoration:none">' + ORB.who('discovery', '<b>Discovery Agent</b>') + '</a>' : '') + seen +
         (q.count ? panel('Approval Center <span class="pill orange">' + q.count + '</span>', '<a class=tm-row href="#approvals"><span>' + plural(q.count, 'thing') + ' waiting for a decision</span></a>', '') : '') + '</div>';
     }
     var b = h.briefing;
@@ -88,14 +88,12 @@
       bpart('Discovered', b.discovered, 'No new problems.') + bpart('Investigating', b.investigating, 'No open investigations.') +
       bpart('Needs your attention', b.attention, 'Nothing is waiting for you.', true) + '</div>';
     var a = h.agent;
-    var agentHTML = '<div class="tm-agent ag-card' + (a.status === 'working' ? ' working' : '') + '"' + AG.style('discovery') + '><div class=tm-agent-h>' + AG.mark(24) + '<b class=ag-n>Discovery Agent' + AG.glyph('discovery', 15) + '</b><span class=muted>' +
-      e(a.status === 'working' ? 'Running a cycle now' : a.status === 'paused' ? 'Paused' : 'Idle') + (a.last_run ? ' · last cycle ' + since(a.last_run.finished_at || a.last_run.started_at) + '' : '') +
-      ' · ' + plural(a.investigating, 'open investigation') + '</span><a class="small" href="#agent">Open</a></div>' +
+    var agentHTML = '<div class="tm-agent ag-card' + (a.status === 'working' ? ' working' : '') + '"' + AG.style('discovery') + '><div class=tm-agent-h>' + ORB.who('discovery', '<b>Discovery Agent</b>') + '<span class=muted>' + (a.last_run ? 'last cycle ' + since(a.last_run.finished_at || a.last_run.started_at) + ' · ' : '') + plural(a.investigating, 'open investigation') + '</span><a class="small" href="#agent">Open</a></div>' +
       '<div class=tm-g3><div><div class=tm-k>Current investigation</div>' + (a.current ? '<a class=tm-link href="#agent/' + a.current.id + '">' + e(a.current.title) + '</a><div class="small muted">' + e(a.current.conclusion) + '</div>' : none('Nothing open.')) + '</div>' +
       '<div><div class=tm-k>Recent findings</div>' + (a.recent.length ? a.recent.map(function (r) { return '<a class=tm-row href="#opportunity/' + r.finding + '"><span>' + e(r.title) + '</span>' + (r.dollars ? '<b>' + money(r.dollars) + '</b>' : '') + '</a>'; }).join('') : none('None yet.')) + '</div>' +
       '<div><div class=tm-k>Questions for your team' + (a.open_questions ? ' <span class="pill orange">' + a.open_questions + '</span>' : '') + '</div>' + (a.questions.length ? a.questions.map(qline).join('') : none('No open questions.')) + '</div></div></div>';
     var wfHTML = h.workforce.length ? '<div class=tm-table><div class="tm-tr tm-th"><span>Employee</span><span>Current activity</span><span>Done</span><span>Exceptions</span><span>Status</span></div>' + h.workforce.map(function (x) {
-      return '<a class=tm-tr href="#employees/' + e(x.role) + '"><span><b class=ag-n>' + AG.glyph(x.role, 15) + e(x.name) + '</b><span class="small muted">' + e(x.department) + '</span></span><span class=small>' + e(x.current || (x.status === 'recommended' ? plural(x.open_problems, 'problem') + ' it would take on' : '—')) + '</span><span>' + x.done + '</span><span>' + (x.exceptions ? '<span class=err>' + x.exceptions + '</span>' : '0') + '</span><span>' + st(x.status) + '</span></a>';
+      return '<a class=tm-tr href="#employees/' + e(x.role) + '"><span>' + ORB.who('role:' + x.role, '<b>' + e(x.name) + '</b> <span class="small muted">' + e(x.department) + '</span>') + '</span><span class=small>' + e(x.current || (x.status === 'recommended' ? plural(x.open_problems, 'problem') + ' it would take on' : '—')) + '</span><span>' + x.done + '</span><span>' + (x.exceptions ? '<span class=err>' + x.exceptions + '</span>' : '0') + '</span><span>' + st(x.status) + '</span></a>';
     }).join('') + '</div>' : none('No AI employees yet. The Discovery Agent recommends roles as it finds work for them.');
     var opp = h.opportunities.length ? oppTable(h.opportunities) : none('No opportunities discovered yet.');
     var ap = h.approvals;
@@ -124,8 +122,8 @@
   function activity(items) {
     return items.length ? '<div class=pf-fl>' + items.map(function (f) {
       var href = f.case ? '#discovery/' + f.case : f.event === 'agent_run' || f.event === 'answered' ? '#agent' : '#advanced';
-      return '<a href="' + href + '" class="pf-fi ' + e(f.tone || '') + '"><i></i><div><b>' + e(f.title) + '</b>' + (f.simulated ? ' <span class=syn>SIM</span>' : '') +
-        '<div class=small>' + e(f.detail || '') + '</div><div class="small muted">' + (f.agent ? '<span class=ag-r>' + AG.glyph(f.agent, 12) + e(f.agent) + '</span> · ' : '') + since(f.at) + '</div></div></a>';
+      return '<a href="' + href + '" class="pf-fi ' + e(f.tone || '') + '"><i></i>' + (f.agent ? ORB.dot(f.agent) : '') + '<div><b>' + e(f.title) + '</b>' + (f.simulated ? ' <span class=syn>SIM</span>' : '') +
+        '<div class=small>' + e(f.detail || '') + '</div><div class="small muted">' + (f.agent ? e(f.agent) + ORB.text(f.agent, ', now: ') + ' · ' : '') + since(f.at) + '</div></div></a>';
     }).join('') + '</div>' : none('Nothing has happened yet.');
   }
 
@@ -164,15 +162,16 @@
   }
 
   // ══ Discovery Agent ════════════════════════════════════════════════════════════════════════════════════════
-  function agTitle(k, name) { return '<span class=ag-n>' + AG.mark(30) + '<span>' + name + '</span>' + AG.glyph(k, 18) + '</span>'; }
+  function agTitle(k, name) { return k === 'discovery' ? '<span>' + name + '</span>' : ORB.who('role:' + k, '<span>' + name + '</span>'); }
+  function hero() { return '<div class=orb-hero>' + ORB.dot('discovery', 190) + '<div>' + ORB.text('discovery') + '<p class="small muted">The main agent. It watches, finds what costs the most time, and hands each fix to the agent that can do it.</p></div></div>'; }
   async function agent(arg) {
     if (arg && arg[0] === 'q') { setTimeout(function () { var x = document.getElementById('q' + arg.slice(1)); if (x) { x.scrollIntoView({ block: 'center' }); x.classList.add('hl'); } }, 50); arg = ''; }
     if (arg) return investigation(arg);
     var r = await j(Q('/api/ops/agent')), u = r.understanding, seen = window.OpsProgram ? (await OpsProgram.agentMap()) || (await OpsProgram.nextStep()) : '';     // the work it watched, or what to do so it can
     if (!r.active && !r.runs.length && !seen) return header(agTitle('discovery', 'Discovery Agent'), 'Althais&#39;s first AI teammate: it learns how the organization operates and finds what is worth improving.', '') +
-      '<div class=empty>The Discovery Agent isn&#39;t active yet.' + (ADMIN ? '<br><a class=btn href="#onboarding">Set up and activate</a>' : ' An administrator activates it during setup.') + '</div>';
+      '<div class=empty>The Discovery Agent isn&#39;t active yet.' + (ADMIN ? '<br><a class=btn href="#onboarding">Set up and activate</a>' : ' An administrator activates it during setup.') + '</div>' + hero();
     var ctl = ADMIN ? '<div class=tm-btns><button class="btn sm ghost" onclick="OpsTeam.agentDo(\'run\',this)">Run a cycle now</button><button class="btn sm ghost" onclick="OpsTeam.agentDo(\'' + (r.active ? 'pause' : 'resume') + '\',this)">' + (r.active ? 'Pause' : 'Resume') + '</button></div>' : '';
-    var status = '<div class="pf-strip ag-card' + (r.status === 'working' ? ' working' : '') + '"' + AG.style('discovery') + '><div><span class="pd ' + (r.status === 'working' ? 'ok' : r.status === 'paused' ? 'bad' : 'ok') + '"></span>' + e(r.status === 'working' ? 'Running a cycle' : r.status === 'paused' ? 'Paused' : 'Idle, between cycles') + '</div>' +
+    var status = '<div class="pf-strip ag-card' + (r.status === 'working' ? ' working' : '') + '"' + AG.style('discovery') + '>' +
       (r.last_run ? '<div>Last cycle ' + since(r.last_run.finished_at || r.last_run.started_at) + ' (' + e(r.last_run.trigger) + ')</div>' : '<div>No cycle yet</div>') +
       '<div>Next: ' + e(seen && !u.systems.connected ? 'tonight, from the work it watches' : r.upcoming[0] ? (r.upcoming[0].when ? dt(r.upcoming[0].when) : r.upcoming[0].why) : '—') + '</div><div>' + plural(r.queue.queued, 'job') + ' queued</div></div>';
     var open = r.questions.filter(function (q) { return q.status === 'open'; }), done = r.questions.filter(function (q) { return q.status !== 'open'; });
@@ -189,7 +188,7 @@
     var known = kv([['Systems connected', u.systems.connected + (u.systems.synthetic ? ' (' + u.systems.synthetic + ' SYNTHETIC)' : '')], ['Records read', (u.records || 0).toLocaleString() + (u.events ? '<span class="small muted"> · with ' + u.events.toLocaleString() + ' events and links</span>' : '')],
       ['Departments with data', u.departments.stated ? u.departments.with_data + ' of ' + u.departments.stated + ' named at setup' : 'none named at setup'], ['Verified facts', u.knowledge.verified + ' (+' + u.knowledge.inferred + ' inferred)'],
       ['Problems', u.findings.verified + ' verified, ' + u.findings.hypothesis + ' unconfirmed']]);
-    return header(agTitle('discovery', 'Discovery Agent'), 'Continuously learns how ' + e(r.profile.name || 'the organization') + ' operates, investigates what costs it most, and recommends what to change. Every fact shows its source.', ctl) + status + seen +
+    return header(agTitle('discovery', 'Discovery Agent'), 'Continuously learns how ' + e(r.profile.name || 'the organization') + ' operates, investigates what costs it most, and recommends what to change. Every fact shows its source.', ctl) + hero() + status + seen +
       (seen && !u.systems.connected ? '<details class=dm-rest><summary class="btn ghost sm">Connected systems and open questions</summary>' : '<div>') +
       '<div class=tm-g2>' + panel('Current activity', r.current ? '<a class=tm-link href="#agent/' + r.current.id + '">' + e(r.current.title) + '</a> ' + ist(r.current.status) + '<p class=small>' + e(concl(r.current)) + '</p>' + checks(r.current.checks.slice(0, 4)) : none('Nothing open right now.')) +
       panel('Knowledge sources', r.sources.length ? r.sources.map(function (s) { return '<div class=tm-row><span>' + e(s.name) + ' <span class="small muted">' + e(s.kind) + '</span></span><span>' + (s.synthetic ? '<span class=syn>SYNTHETIC</span> ' : '') + (s.simulated ? '<span class=syn>SIMULATED</span> ' : '') + '<span class="pill ' + (s.health === 'ok' ? 'green' : s.health === 'new' ? 'gray' : 'red') + '">' + e(s.health) + '</span></span></div>'; }).join('') : none('No systems connected. <a href="#integrations">Connect one</a>.'), '<a class=small href="#integrations">Integrations</a>') + '</div>' +
@@ -237,11 +236,11 @@
     if (arg) return employeeDetail(arg);
     var r = await j(Q('/api/ops/employees'));
     var rows = r.employees.map(function (x) {
-      return '<a class="tm-emp ag-card' + (x.status === 'not_available' ? ' off' : '') + '"' + AG.style(x.role) + ' href="#employees/' + e(x.role) + '"><div class=tm-emp-h><span class=ag-h>' + AG.mark(26) + '<b>' + e(x.name) + '</b></span>' + st(x.status) + '</div>' +
+      return '<a class="tm-emp ag-card' + (x.status === 'not_available' ? ' off' : '') + '"' + AG.style(x.role) + ' href="#employees/' + e(x.role) + '"><div class=tm-emp-h>' + (x.status === 'not_available' ? '<b>' + e(x.name) + '</b>' : ORB.who('role:' + x.role, '<b>' + e(x.name) + '</b>')) + st(x.status) + '</div>' +
         '<div class="small muted">' + AG.role(x.role, e(x.department)) + '</div><div class=small>' + e(x.status === 'not_available' ? x.why_unavailable : (x.responsibilities[0] || '')) + '</div>' +
         (x.status === 'not_available' ? '' : '<div class="tm-emp-s small">' + [plural(x.open_problems, 'open problem'), x.queue + ' queued', x.done + ' done', x.exceptions ? '<span class=err>' + x.exceptions + ' exceptions</span>' : ''].filter(Boolean).join(' · ') + '</div>') + '</a>';
     }).join('');
-    return header('AI Employees', 'Persistent workers with a role, responsibilities, authorized access, memory and a queue. Each inherits what the Discovery Agent has learned about its department. A role shows as operational only when its skills are built.', '') +
+    return header('Your agents', 'What each one is doing right now, from its own records.', '') + ORB.list() + '<div style="height:22px"></div>' + header('AI Employees', 'Persistent workers with a role, responsibilities, authorized access, memory and a queue. Each inherits what the Discovery Agent has learned about its department. A role shows as operational only when its skills are built.', '') +
       '<div class=tm-emps>' + (rows || none('No roles for the connected industries.')) + '</div>';
   }
   async function employeeDetail(role) {
@@ -249,7 +248,7 @@
     var btn = x.can_edit && x.status !== 'not_available' ? (x.status === 'active' ? '<button class="btn ghost" onclick="OpsTeam.hire(\'' + e(role) + '\',\'pause\',this)">Pause</button>' :
       x.status === 'paused' ? '<button class=btn onclick="OpsTeam.hire(\'' + e(role) + '\',\'resume\',this)">Resume</button>' : '<button class=btn onclick="OpsTeam.hire(\'' + e(role) + '\',\'hire\',this)">Put to work</button>') : '';
     var acts = function (rows) { return rows.length ? '<div class=tm-table>' + rows.map(function (a) { return '<div class=tm-tr><span><b>' + e(a.label) + '</b><span class="small muted">' + e((a.summaries || [])[0] || '') + '</span></span><span class=small>' + e(a.reason || '') + '</span><span>' + (a.simulated ? '<span class=syn>SIM</span> ' : '') + '<span class="pill gray">' + e(a.status.replace(/_/g, ' ')) + '</span></span><span class="small muted">' + ago(a.executed_at || a.created_at) + '</span></div>'; }).join('') + '</div>' : none('None.'); };
-    return header(agTitle(role, e(x.name)), AG.role(role, e(x.department)) + ' · ' + st(x.status) + (x.since ? ' · since ' + dt(x.since) + ' by ' + e(x.hired_by) : ''), '<div class=tm-btns>' + btn + '<a class="btn ghost" href="#employees">All roles</a></div>') +
+    return header(x.status === 'not_available' ? e(x.name) : agTitle(role, e(x.name)), AG.role(role, e(x.department)) + ' · ' + st(x.status) + (x.since ? ' · since ' + dt(x.since) + ' by ' + e(x.hired_by) : ''), '<div class=tm-btns>' + btn + '<a class="btn ghost" href="#employees">All roles</a></div>') +
       (x.status === 'not_available' ? '<div class=empty>' + e(x.why_unavailable) + '</div>' : '') +
       '<div class=pf-nums>' + num('Open problems', x.open_problems, 'assigned by discovery', '#employees/' + role) + num('Queue', x.queue, 'planned or waiting', '#employees/' + role) +
       num('Completed', x.done, 'actions', '#employees/' + role, '', 'green') + num('Exceptions', x.exceptions, 'failed, blocked or rolled back', '#employees/' + role) +

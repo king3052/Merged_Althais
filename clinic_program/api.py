@@ -93,6 +93,22 @@ def task_map(request: Request, db=Depends(_db)):
     return taskmap.for_org(db, org)
 
 
+@router.get("/api/agents/status")
+def agents_status(request: Request, db=Depends(_db)):
+    """What each built agent is doing now, for the orbs (agent_status.py). Billing agents are marked hidden until the
+    clinic has given claim files, as everywhere else in the console."""
+    u, org, bad = _who(request, db, "biller")
+    if bad:
+        return bad
+    from clinic_program import agent_status
+    out = agent_status.view(db, org)
+    claims = _has_claims(db, org)
+    for a in out["agents"]:
+        a["hidden"] = a["tone"] == "revenue" and not claims and a["state"] == "watching"
+    db.commit()
+    return JSONResponse(out, headers={"Cache-Control": "no-store"})
+
+
 @router.get("/api/program")
 def state(request: Request, db=Depends(_db)):
     u, org, bad = _who(request, db, "biller")
