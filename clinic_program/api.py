@@ -39,6 +39,50 @@ def _has_claims(db, org: str) -> bool:
     return db.scalar(select(monitor.PaymentFile.id).where(monitor.PaymentFile.org_key == org).limit(1)) is not None
 
 
+# ── setting a clinic up, one step after another (guide.py) ──────────────────────────────────────────────────────────
+
+@router.get("/api/program/setup")
+def setup_state(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db, "admin")
+    if bad:
+        return bad
+    from clinic_program import guide
+    out = guide.state(db, org)
+    db.commit()
+    return out
+
+
+@router.post("/api/program/setup/people")
+async def setup_people(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db, "admin")
+    if bad:
+        return bad
+    from clinic_program import guide
+    b = await _body(request)
+    ppl = b.get("people")
+    try:
+        got = guide.add_people(db, org, u.email, ppl if isinstance(ppl, list) else [], _portal(request), u.organization or "")
+    except guide.GuideError as e:
+        return _err(e)
+    return JSONResponse({"people": got}, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/api/program/setup/sites")
+async def setup_sites(request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db, "admin")
+    if bad:
+        return bad
+    from clinic_program import guide
+    from opsintel import observe as oob
+    b = await _body(request)
+    s = b.get("sites")
+    try:
+        return {"sites": guide.set_sites(db, org, u.email, s if isinstance(s, list) else [])}
+    except (guide.GuideError, oob.PolicyError) as e:
+        db.rollback()
+        return _err(e)
+
+
 @router.get("/api/program/map")
 def task_map(request: Request, db=Depends(_db)):
     """The discovery agent's map: the tasks it saw, how often, how long, on which screens. Counts only, no people."""
@@ -512,7 +556,11 @@ async def ehr_jobs_approve(request: Request, db=Depends(_db)):
     if bad:
         return bad
     b = await _body(request)
-    return {"approved": openemr.approve(db, org, [int(i) for i in (b.get("ids") or [])], u.email)}
+    ids = b.get("ids") if isinstance(b.get("ids"), list) else []
+    ids = [int(i) for i in ids if isinstance(i, int) or str(i).isdigit()]
+    if not ids:
+        return _err(ValueError("Nothing to approve."))
+    return {"approved": openemr.approve(db, org, ids, u.email)}
 
 
 @router.get("/api/program/ehr-jobs/next")

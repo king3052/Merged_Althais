@@ -54,13 +54,21 @@ BASE_WORDS = {"schedule", "scheduling", "visit", "visits", "check-in", "checkin"
               "add_edit_event.php", "calendar", "eligibility.html", "interface", "main", "main.php", "tabs", "finder", "dynamic_finder.php", "patient_file", "encounter_top.php", "forms.php", "load_form.php", "view_form.php", "fee_sheet", "demographics.php", "patient_select.php", "billing_report.php", "front_payment.php", "pos_checkout.php", "messages.php", "index.php", "login.php", "encounters.php"}
 
 
+def _screen_names() -> set:
+    try:
+        from opsintel.observe import HC_SCREENS
+        return set(HC_SCREENS)
+    except Exception:                            # noqa: BLE001
+        return set()
+
+
 def vocabulary(extra=()) -> set:
     try:
         import observe
         words = set(observe.ROUTE_WORDS) | set(observe.SCREENS)
     except Exception:                            # noqa: BLE001
         words = set()
-    return {w.lower() for w in words} | BASE_WORDS | {str(w).lower() for w in extra if isinstance(w, str)}
+    return {w.lower() for w in words} | BASE_WORDS | _screen_names() | {str(w).lower() for w in extra if isinstance(w, str)}
 
 
 def vocab_template(tpl: str, words: set) -> str:

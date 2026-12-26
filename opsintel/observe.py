@@ -45,7 +45,8 @@ SKEW_FUTURE, MAX_AGE = dt.timedelta(minutes=10), dt.timedelta(days=7)
 RATE = (20, 60)                     # 20 batches a minute per enrollment
 _hits: Dict[int, deque] = defaultdict(deque)
 META_KEYS = {"keys": int, "pasted": bool, "fields": int, "chars": int, "tabs": int, "from_app": str, "kind": str, "ok": bool,
-             "frame": int}                                            # 1 = the event came from a frame inside the page
+             "frame": int,
+             "screen": str}                                            # 1 = the event came from a frame inside the page
 
 # ── redaction (the extension's src/redact.ts applies the same rules before anything leaves the browser) ──────────────
 _RX = [
@@ -82,6 +83,16 @@ HC_WORDS = frozenset(["account", "add", "add note", "amount", "appeal", "appeals
 def _hc_norm(s: str) -> str:
     s = re.sub(r"\(\d+\)|\[\d+\]", "", str(s or "")).replace("\u2026", "")
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9#&/ \-]+", " ", s.lower())).strip(" -#")
+
+
+# Names a screen may have. An EHR that never changes its web address still says where you are in a heading or a tab; if one
+# of these phrases is in it, the phrase (never the heading) is kept. Longer phrases first. Same list as redact.ts.
+HC_SCREENS = ["prior authorization", "check eligibility", "eligibility check", "claim status", "new patient", "patient registration", "refill request", "refill requests", "refills", "lab orders", "lab results", "visit note", "progress note", "progress notes", "work queue", "work list", "worklist", "check-in", "check in", "check-out", "check out", "checkout", "patient search", "search results", "problem list", "office visit", "appointment details", "edit appointment", "new appointment", "eligibility", "coverage", "benefits", "insurance", "schedule", "scheduling", "appointments", "appointment", "calendar", "registration", "demographics", "documents", "messages", "prescriptions", "medications", "orders", "results", "referrals", "referral", "authorizations", "authorization", "intake", "forms", "encounters", "encounter", "visits", "visit", "chart", "allergies", "immunizations", "vitals", "billing", "charges", "claims", "denials", "payments", "statements", "tasks", "inbox", "recalls", "recall", "reminders", "reports", "fax", "faxes", "waiting room", "waitlist", "patients", "patient", "dashboard", "home"]
+
+
+def hc_screen(raw: str) -> str:
+    n = " " + re.sub(r"[^a-z\-]+", " ", str(raw or "").lower()) + " "
+    return next((s for s in HC_SCREENS if f" {s} " in n), "")
 
 
 def hc_label(raw: str, extra: frozenset = frozenset()) -> str:
@@ -226,10 +237,10 @@ def _iso(t) -> Optional[str]:
     return (t.isoformat() + "Z") if t else None
 
 
-def create_invite(db: Session, org: str, label: str, actor: str, server: str) -> Tuple[m.OpsObsInvite, str]:
+def create_invite(db: Session, org: str, label: str, actor: str, server: str, role: str = "") -> Tuple[m.OpsObsInvite, str]:
     """A single-use enrollment key for one employee: 'ALT1.<b64 json {s: server, o: org, c: code}>'. Shown once."""
     code = secrets.token_urlsafe(18)
-    inv = m.OpsObsInvite(org_key=org, code_hash=_h(code), label=m.seal({"label": scrub(label, 80)}), created_by=actor[:255],
+    inv = m.OpsObsInvite(org_key=org, code_hash=_h(code), label=m.seal({"label": scrub(label, 80), **({"role": role[:16]} if role else {})}), created_by=actor[:255],
                          expires_at=m.now() + dt.timedelta(days=INVITE_DAYS))
     db.add(inv)
     db.flush()
@@ -258,6 +269,14 @@ def enroll(db: Session, org: str, code: str, client: str, version: str) -> Tuple
     db.add(e)
     db.flush()
     inv.used_at, inv.enrollment_id = m.now(), e.id
+    for fn in list(ENROLL_HOOKS):
+        sp = db.begin_nested()
+        try:
+            fn(db, org, e, inv.label)
+            sp.commit()
+        except Exception as ex:                    # noqa: BLE001
+            sp.rollback()
+            print(f"[observe] enroll hook failed: {type(ex).__name__}", flush=True)
     return e, token
 
 
@@ -281,7 +300,12 @@ def enrollment_for(db: Session, org: str, token: str) -> Optional[m.OpsObsEnroll
 def device_state(p: m.OpsObsPolicy, e: m.OpsObsEnrollment) -> dict:
     """What the extension needs to know: whether to observe, where, and what."""
     observing = p.status == "active" and e.status == "active"
-    return {"observing": observing, "org_status": p.status, "enrollment_status": e.status, "paused_by": e.paused_by,
+    try:
+        import agent_loop as al
+        agents = al.is_sandbox(p.org_key)                    # agents work only on test systems, so only test clinics see the switch
+    except Exception:                                        # noqa: BLE001
+        agents = False
+    return {"observing": observing, "agents": agents, "org_status": p.status, "enrollment_status": e.status, "paused_by": e.paused_by,
             "pid": e.pid, "policy": {k: v for k, v in policy_view(p).items() if k not in ("updated_by",)}}
 
 
@@ -321,6 +345,9 @@ def _meta(raw, healthcare: bool) -> str:
                 continue
         elif kind is bool:
             out[k] = bool(v)
+        elif k == "screen":                                     # only ever a phrase from the fixed list, in any mode
+            if hc_screen(v):
+                out[k] = hc_screen(v)
         else:
             out[k] = scrub(v, 60, healthcare)
     return json.dumps(out, separators=(",", ":"))[:1024]
@@ -372,6 +399,7 @@ def clean(ev: dict, p: m.OpsObsPolicy, cap: Dict[str, bool]) -> Tuple[Optional[d
 # Called with (db, org, enrollment, stored rows) after a batch is stored. A listener's failure never affects ingestion.
 # Listeners register themselves (an industry module, outside this core); nothing here knows what they do.
 INGEST_HOOKS: list = []
+ENROLL_HOOKS: list = []                 # called with (db, org, enrollment, sealed label) once someone joins
 
 
 def ingest(db: Session, org: str, e: m.OpsObsEnrollment, events: list) -> dict:

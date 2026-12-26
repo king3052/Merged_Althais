@@ -136,8 +136,8 @@
     var btn = '<div class=row><button class="btn" onclick="OpsProgram.discover(this)">Run discovery</button>' +
       (S.admin && S.test_mode && !M.steps && !S.has_claims ? '<button class="btn ghost" onclick="OpsProgram.demoOffice(this)">Load demo clinic</button>' +
         '<details class=dm-more><summary class="btn ghost">Billing demos</summary><div><button class="btn sm ghost" onclick="OpsProgram.demo(this)">Load SYNTHETIC clinic</button><button class="btn sm ghost" onclick="OpsProgram.demoEmr(this)">Load OpenEMR demo clinic</button></div></details>' : '') +
-      (S.admin ? '<a class="btn ghost" href="#observation">Install the extension</a>' : '') + '</div>';
-    var body = S.findings.length ? S.findings.map(card).join('') : '<div class="panel muted" style="padding:18px">No findings yet. Start an observation period and install the extension for the people who will take part, then run discovery.</div>';
+      (S.admin ? '<a class="btn ghost" href="#program">Watch your clinic</a>' : '') + '</div>';
+    var body = S.findings.length ? S.findings.map(card).join('') : '<div class="panel muted" style="padding:18px">No findings yet. <a href="#program">Set up watching</a>; findings appear here after the first night.</div>';
     return header('Findings', (S.has_claims ? 'What Althais found in this clinic\'s own records and observed work, priced in dollars and hours against reference points: payer outcomes, the clinic\'s own best performers, billing rules. ' :
       'Where this clinic\'s time goes, found by watching how the work gets done and comparing it with the clinic\'s own best. ') +
       (open ? open + ' waiting for your answer.' : ''), btn) + mapHTML(M) + '<div class=pg-wrap><div>' + body + '</div><div><div id=pg-ehr></div>' + dispatchesHTML() + '</div></div>' +
@@ -164,38 +164,80 @@
       (rows || '<p class="small muted">Nothing recorded yet.</p>') + '</div>';
   }
 
+  // ── Watch your clinic: one list from "nothing set up" to "watching", then who is taking part and how it's going ──
+  var G = null, LINKS = [];                                     // the setup state; links just made (shown once)
+  var ROLE = { front_desk: 'Front desk', clinician: 'Clinical staff', biller: 'Billing', coder: 'Coding', manager: 'Manager', other: 'Other', unknown: 'No role yet' };
+  var PST = { on: ['green', 'taking part'], joined: ['blue', 'joined, no work seen yet'], quiet: ['orange', 'not seen for 2 days'], paused: ['gray', 'paused'], invited: ['orange', 'link not used yet'] };
+  function day(iso) { return new Date(iso + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
+  function roleSel(v, on) { return '<select ' + on + '>' + (v === 'unknown' ? '<option value="" selected>Pick a role</option>' : '') + G.roles.map(function (r) { return '<option value="' + r + '"' + (r === v ? ' selected' : '') + '>' + ROLE[r] + '</option>'; }).join('') + '</select>'; }
+  function peopleForm() {
+    return '<div id=sg-new>' + personRow() + '</div><div class=row style="margin-top:10px"><button class="btn sm ghost" onclick="OpsProgram.moreRow()">Add another</button><button class="btn sm" onclick="OpsProgram.people(this)">Make their links</button></div>';
+  }
+  function personRow() { return '<div class=sg-p><input placeholder="Name" aria-label=Name>' + roleSel('front_desk', 'aria-label=Role') + '</div>'; }
+  function linksHTML() {
+    if (!LINKS.length) return '';
+    return '<div class=sg-links><b>Send each person their own link</b><p class="small muted">Shown once. Email or text it to them; it works for 7 days and for one browser.</p>' + LINKS.map(function (l, i) {
+      return '<div class=tm-row><span>' + e(l.name) + ' <span class="small muted">' + e(ROLE[l.role]) + '</span></span><span class=row style="gap:6px"><button class="btn sm" onclick="OpsProgram.copy(' + i + ',\'message\',this)">Copy message</button><button class="btn sm ghost" onclick="OpsProgram.copy(' + i + ',\'link\',this)">Copy link only</button></span></div>';
+    }).join('') + '</div>';
+  }
+  function peopleHTML() {
+    var rows = G.people.map(function (p) {
+      var s = PST[p.state];
+      return '<div class=sg-r><span><b>' + e(p.name) + '</b></span>' + roleSel(p.role, 'aria-label="Role" onchange="OpsProgram.role(\'' + p.staff_ref + '\',this)"') + '<span class="pill ' + s[0] + '">' + s[1] + '</span><span class="small muted">' + (p.old ? '<a href="/observer" target=_blank>Old add-on: update it</a>' : p.steps ? p.steps.toLocaleString() + ' steps' : '') + '</span>' +
+        '<button class="btn sm ghost" onclick="OpsProgram.drop(' + p.id + ',this)">Remove</button></div>';
+    }).join('') + G.invited.map(function (p) {
+      return '<div class=sg-r><span><b>' + e(p.name) + '</b></span><span class=small>' + e(ROLE[p.role] || '') + '</span><span class="pill orange">' + PST.invited[1] + '</span><span></span><button class="btn sm ghost" data-n="' + e(p.name) + '" data-r="' + e(p.role) + '" onclick="OpsProgram.relink(this)">New link</button></div>';
+    }).join('');
+    return rows ? '<div class=sg-list>' + rows + '</div>' : '';
+  }
+  function sitesHTML() {
+    return G.sites.length ? '<div class=sg-list>' + G.sites.map(function (s, i) {
+      var low = s.recognised != null && s.recognised < .5;
+      return '<div class="sg-r sg-s"><span><b>' + e(s.app) + '</b> <span class="small muted">' + e(s.match) + '</span></span><span class=small>' + (low ? '<span class="pill orange">Only ' + Math.round(s.recognised * 100) + '% of its screens recognised</span>' : s.steps ? s.steps.toLocaleString() + ' steps' : '') + '</span>' +
+        '<button class="btn sm ghost" onclick="OpsProgram.dropSite(' + i + ',this)">Remove</button></div>' + (low ? '<p class="small muted sg-low">Althais can\'t yet tell many of this system\'s screens apart, so findings about it will be thin. Send Althais its name and we\'ll add its screens.</p>' : '');
+    }).join('') + '</div>' : '';
+  }
+  function siteForm() {
+    return '<div class=sg-p><input id=sg-app placeholder="What it is, e.g. our EHR" aria-label="What it is"><input id=sg-url placeholder="Its web address, e.g. app.yourehr.com" aria-label="Web address"><button class="btn sm" onclick="OpsProgram.site(this)">Add</button></div>' +
+      '<p class="small muted">Open the system, copy the address from the top of the browser and paste it here. Only the site part is kept. Add the EHR, payer portals, and anything else the office uses in a browser. Programs that aren\'t in a browser can\'t be watched yet.</p>';
+  }
+  function step(k, n, title, body, note) {
+    var ok = G.done[k], cur = G.next === k;
+    return '<li class="sg' + (ok ? ' ok' : cur ? ' cur' : '') + '"><span class=sg-n>' + (ok ? '✓' : n) + '</span><div><div class=sg-t><b>' + title + '</b>' + (note ? '<span class="small muted">' + note + '</span>' : '') + '</div>' + (body || '') + '</div></li>';
+  }
+
   async function period() {
     await load();
-    var p = S.period, a = S.admin, h = '';
-    if (!p || p.status === 'complete') {
-      h = '<div class="panel" style="padding:18px"><p>An observation period watches how work flows for about two weeks (read-only), then discovery prices what it found. ' +
-        'Only action types, screen templates, times and anonymous staff roles are kept: never field values, names, tab titles, full addresses or screenshots.</p>' +
-        (a ? '<div class=row><input id=pgdays type=number min=3 max=60 value=14 style="width:90px"> days <button class="btn" onclick="OpsProgram.start(this)">Start an observation period</button></div>' : '') + '</div>';
-      if (p) h += '<p class="small muted">The last period ran ' + e(p.start_date) + ' to ' + e(p.end_date) + '.</p>';
-      return header('Observation period', 'Phase 0 and 1: connect read-only, then observe.', '') + h;
+    var p = S.period, a = S.admin;
+    if (!a) return header('Watch your clinic', 'An administrator sets this up.', '') + '<div class="panel" style="padding:18px">' + (p && p.status !== 'complete' ? 'Watching runs ' + day(p.start_date) + ' to ' + day(p.end_date) + ' (' + e(p.status.replace('_', ' ')) + ').' : 'Nothing is being watched right now.') + '</div>';
+    G = await j('/api/program/setup');
+    var open = p && p.status !== 'complete' ? p : null, c = open && open.consent, h = '';
+    if (open && open.status !== 'pending_consent') {
+      var on = open.status === 'active', pr = G.progress || { day: 0, of: 0 };
+      h += '<div class="panel sg-now"><div><b>' + (on ? (S.recording ? 'Watching: day ' + pr.day + ' of ' + pr.of : 'Watching starts ' + day(open.start_date)) : 'Paused') + '</b><p class="small muted">' + day(open.start_date) + ' to ' + day(open.end_date) + '. It stops by itself after the last day. Findings update every night.</p>' +
+        '<div class=sg-bar><span style="width:' + (pr.of ? Math.round(pr.day / pr.of * 100) : 0) + '%"></span></div></div><div class=dm-stats><div><b>' + G.people.filter(function (x) { return x.state === 'on'; }).length + '</b><span>taking part</span></div><div><b>' + G.steps.toLocaleString() + '</b><span>steps kept</span></div></div>' +
+        '<div class=row><a class="btn sm" href="#agent">See what it found</a><button class="btn sm ghost" onclick="OpsProgram.periodAction(\'' + (on ? 'pause' : 'resume') + '\',this)">' + (on ? 'Pause' : 'Resume') + '</button><button class="btn sm ghost" onclick="OpsProgram.endPeriod(this)">End now</button></div>' +
+        (S.refused ? '<p class="small muted sg-wide">' + S.refused.toLocaleString() + ' steps were thrown away because something in them could have been patient information.</p>' : '') + '</div>';
+      if (open.test_mode) h += '<p class="small"><span class="pill gray">Test clinic</span> Made-up data only.</p>';
+      h += '<div class=panel style="padding:18px"><b>People</b>' + peopleHTML() + linksHTML() + '<details class=sg-add' + (G.people.length || G.invited.length ? '' : ' open') + '><summary>Add people</summary>' + peopleForm() + '</details></div>' +
+        '<div class=panel style="padding:18px"><b>Sites being watched</b>' + sitesHTML() + '<details class=sg-add' + (G.sites.length ? '' : ' open') + '><summary>Add a site</summary>' + siteForm() + '</details></div>';
+    } else {
+      if (p && !open) h += '<div class="panel" style="padding:16px 18px"><b>The last period ran ' + day(p.start_date) + ' to ' + day(p.end_date) + '.</b> <a href="#agent">See what it found</a></div>';
+      h += '<ol class=sg-ol>' +
+        step('start', 1, 'Choose how long', open ? '<p class=small>' + day(open.start_date) + ' to ' + day(open.end_date) + ' <button class="btn sm ghost" onclick="OpsProgram.endPeriod(this)">Start over</button></p>' :
+          '<p class="small muted">Two weeks is enough to see most routines at least a few times.</p><div class=row><input id=pgdays type=number min=3 max=60 value=14 aria-label=Days style="width:80px"> days, from <input id=pgfrom type=date aria-label="Start date" value="' + new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10) + '"><button class="btn sm" onclick="OpsProgram.start(this)">Set these dates</button></div>') +
+        step('consent', 2, 'Get the clinic\'s signed consent', c && c.recorded ? '<p class=small>Signed ' + day(c.date) + ' by ' + e(c.signer) + ', ' + e(c.title) + '. Kept: ' + e(c.document) + '.</p>' : open ?
+          '<p class="small muted">Someone who can sign for the clinic signs it. <a href="/observer/consent" target=_blank>Print a consent form</a> (have your lawyer read it first).</p><div class=sg-f><label>Who signed<input id=pgs></label><label>Their title<input id=pgt placeholder="Practice owner"></label><label>Date signed<input id=pgd type=date></label><label>Where the signed copy is<input id=pgdoc placeholder="Office shared drive"></label></div><button class="btn sm" onclick="OpsProgram.consent(this)">Save</button>' : '') +
+        step('baa', 3, 'Business associate agreement with Althais', open && !G.done.baa ? '<p class="small muted">Althais confirms this once it\'s signed. You can do the other steps while you wait.</p>' : open && open.test_mode ? '<p class=small>Not needed for a test clinic: made-up data only.</p>' : open ? '<p class=small>Confirmed by Althais.</p>' : '') +
+        step('sites', 4, 'Say which sites to watch', sitesHTML() + (open ? siteForm() : '')) +
+        step('people', 5, 'Invite the people taking part', (open ? '<p class="small muted">Each person gets their own link, agrees for themselves, and can pause at any time. A role is only named in findings when at least three people in it did the task.</p>' : '') + peopleHTML() + linksHTML() + (open ? peopleForm() : '')) +
+        step('watching', 6, 'Start watching', open ? (open.needs.length ? '<p class="small muted">' + (G.done.consent ? 'Waiting for Althais to confirm the agreement.' : 'Record the consent first.') + '</p>' : '<p class="small muted">Only the sites and people above. Althais changes nothing.</p>') + '<button class="btn" ' + (open.needs.length ? 'disabled ' : '') + 'onclick="OpsProgram.periodAction(\'activate\',this)">Start watching</button>' : '') + '</ol>';
     }
-    var ctl = { pending_consent: ['activate'], active: ['pause', 'complete'], paused: ['resume', 'complete'] }[p.status] || [];
-    h += '<div class=panel style="padding:18px"><div class=pg-fh><div><b>' + e(p.start_date) + ' to ' + e(p.end_date) + '</b> ' + pill(p.status.replace('_', ' ')) +
-      (p.test_mode ? ' <span class="pill gray">TEST MODE: synthetic data only</span>' : '') + '<div class="small muted">' + (S.recording ? 'Recording now. ' : 'Not recording. ') +
-      S.events + ' steps kept, ' + S.refused + ' refused by the PHI check (counted, never stored).</div></div><div>' +
-      (a ? ctl.map(function (c) { return '<button class="btn sm' + (c === 'complete' ? ' ghost' : '') + '" onclick="OpsProgram.periodAction(\'' + c + '\',this)">' + c + '</button>'; }).join(' ') : '') + '</div></div>' +
-      (p.needs.length ? '<ul class=pg-ev>' + p.needs.map(function (n) { return '<li>' + e(n) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
-    var c = p.consent;
-    h += '<div class=panel style="padding:18px"><b>Clinic consent</b>' + (c.recorded ? '<p class=small>Signed ' + e(c.date) + ' by ' + e(c.signer) + ' (' + e(c.title) + '). Kept: ' + e(c.document) + '. Recorded by ' + e(c.recorded_by) + '.</p>' :
-      (a ? '<div class=row style="margin-top:8px;flex-wrap:wrap"><input id=pgs placeholder="Who signed"><input id=pgt placeholder="Their title"><input id=pgd type=date><input id=pgdoc placeholder="Where the signed copy is kept"><button class="btn sm" onclick="OpsProgram.consent(this)">Record consent</button></div>' : '<p class="small muted">Not recorded yet.</p>')) +
-      '<p class="small muted">BAA: ' + (p.baa_confirmed ? 'confirmed by Althais.' : p.test_mode ? 'not needed in test mode (synthetic data only).' : 'waiting for Althais to confirm the signed BAA. Until then, no real patient data.') + '</p></div>';
-    var d1 = p.day1 || {};
-    if (S.has_claims) h += '<div class=panel style="padding:18px"><b>Day 1: revenue assessment</b><p class=small>' + (d1.ran ? (d1.claims + ' claims and ' + d1.payments + ' payments read; ' + money(d1.found) + ' found (the Lost Money analysis); ' + d1.new_cases + ' new Recovery cases.') : e(d1.why || 'Not run.')) + '</p>' +
-      (a ? '<button class="btn sm ghost" onclick="OpsProgram.assess(this)">' + (d1.ran ? 'Run it again' : 'Run the assessment now') + '</button>' : '') + '</div>';
-    if (a) {
-      h += '<div class=panel style="padding:18px"><b>Staff roles</b><p class="small muted">Roles turn steps into handoffs (front desk → biller). Only the role and a pseudonymous reference are stored with the steps.</p>' +
-        (S.staff.length ? S.staff.map(function (s) {
-          return '<div class=tm-row><span>' + e(s.name || 'Staff ' + s.staff_ref.slice(0, 6)) + ' <span class="small muted">' + e({clinic_observer: 'clinic Observer', ops_observer: 'Ops Observer', role_only: 'role set earlier'}[s.source] || s.source) + '</span></span><select onchange="OpsProgram.role(\'' + s.staff_ref + '\',this)">' +
-            ['unknown', 'front_desk', 'biller', 'coder', 'clinician', 'manager', 'other'].map(function (r) { return '<option value="' + r + '"' + (r === s.role ? ' selected' : '') + '>' + r.replace('_', ' ') + '</option>'; }).join('') + '</select></div>';
-        }).join('') : '<p class="small muted">No one is enrolled in an Observer yet (Clinic tools → Task mining, or Configuration → Observation).</p>') + '</div>';
-    }
-    try { h += recordingsHTML(await j('/api/program/recordings')); } catch (x) {}
-    return header('Observation period', 'Phase 0 and 1: read-only observation with the clinic\'s consent. Staff see when it\'s on and can pause it in the extension.', '') + h;
+    if (S.has_claims && p) { var d1 = p.day1 || {};
+      h += '<div class=panel style="padding:18px"><b>Day 1: revenue assessment</b><p class=small>' + (d1.ran ? (d1.claims + ' claims and ' + d1.payments + ' payments read; ' + money(d1.found) + ' found (the Lost Money analysis); ' + d1.new_cases + ' new Recovery cases.') : e(d1.why || 'Not run.')) + '</p>' +
+        '<button class="btn sm ghost" onclick="OpsProgram.assess(this)">' + (d1.ran ? 'Run it again' : 'Run the assessment now') + '</button></div>'; }
+    try { var R = await j('/api/program/recordings'); if (R.recordings.length || (R.requests || []).length) h += recordingsHTML(R); } catch (x) {}
+    return header('Watch your clinic', 'Althais watches how the office works for a couple of weeks, then shows where the time goes. It keeps which screens, in what order and for how long. Never patient names, typed values or screenshots.', '') + '<div class=sg-page>' + h + '</div>';
   }
 
   // Value-based care: HCC suggestions (coder decides), acceptance, quality-gap CSV
@@ -234,6 +276,17 @@
     }),
     vbcDemo: act(function () { return post('/api/program/vbc/demo'); }),
     demoOffice: act(function () { return post('/api/program/demo?dataset=office'); }),
+    // Where a clinic that hasn't started (or is waiting) should go next; '' once there's something to look at
+    nextStep: async function () {
+      try {
+        await load();
+        if (!S.admin) return '';
+        var g = await j('/api/program/setup'), n = { start: 'Choose how long to watch', consent: 'Get the clinic\'s signed consent', baa: 'Waiting for Althais to confirm the agreement', sites: 'Say which sites to watch', people: 'Invite the people taking part', watching: 'Start watching' }[g.next];
+        if (S.findings.length) return '';
+        if (!g.next) return '<a class=tm-banner href="#program"><b>Watching: day ' + g.progress.day + ' of ' + g.progress.of + '</b><span>' + g.steps.toLocaleString() + ' steps so far. A task has to be seen a couple of dozen times before Althais says anything about it.</span><span class=muted>See who has joined →</span></a>';
+        return '<a class=tm-banner href="#program"><b>' + (g.done.start ? 'Next: ' : 'Start here: ') + e(n) + '</b><span>Step ' + (['start', 'consent', 'baa', 'sites', 'people', 'watching'].indexOf(g.next) + 1) + ' of 6 to find out where the clinic\'s time goes</span><span class=muted>Continue →</span></a>';
+      } catch (x) { return ''; }
+    },
     agentMap: async function () {                            // the Discovery Agent page: the map, then what to fix first
       try {
         await load();
@@ -275,11 +328,22 @@
     demo: act(function () { if (!confirm('Load a SYNTHETIC clinic (made-up staff, claims and problems) into this test-mode clinic?')) throw new Error('Cancelled.'); return post('/api/program/demo'); }),
     agent: async function (id, sel) { try { await put('/api/program/registry/' + id, { status: sel.value }); } catch (x) { alert(x.message); } route(); },
     caseTo: act(function (id, status) { return post('/api/program/engineering/' + id, { status: status, note: prompt('Note (optional)') || '' }); }),
-    start: act(function () { return post('/api/program/period', { days: +$('pgdays').value || 14 }); }),
+    start: act(function () { return post('/api/program/period', { days: +$('pgdays').value || 14, start_date: $('pgfrom').value || null }); }),
+    endPeriod: act(function () { if (!confirm('End this observation period? Watching stops for everyone. What was found stays.')) throw new Error('Cancelled.'); LINKS = []; return post('/api/program/period/complete'); }),
+    moreRow: function () { $('sg-new').insertAdjacentHTML('beforeend', personRow()); $('sg-new').lastChild.querySelector('input').focus(); },
+    people: act(async function () {
+      var ps = Array.prototype.map.call(document.querySelectorAll('#sg-new .sg-p'), function (r) { return { name: r.querySelector('input').value.trim(), role: r.querySelector('select').value }; }).filter(function (x) { return x.name; });
+      LINKS = (await post('/api/program/setup/people', { people: ps })).people.concat(LINKS.filter(function (l) { return !ps.some(function (x) { return x.name === l.name; }); }));
+    }),
+    relink: act(async function (b) { LINKS = (await post('/api/program/setup/people', { people: [{ name: b.dataset.n, role: b.dataset.r || 'other' }] })).people.concat(LINKS.filter(function (l) { return l.name !== b.dataset.n; })); }),
+    copy: async function (i, k, b) { var t = LINKS[i][k]; try { await navigator.clipboard.writeText(t); b.textContent = 'Copied'; } catch (x) { prompt('Copy this:', t); } },
+    drop: act(function (id) { if (!confirm('Remove this person? Their browser stops sending and they would need a new link to rejoin.')) throw new Error('Cancelled.'); return post('/api/ops/observe/enrollments/' + id + '/revoke'); }),
+    site: act(function () { return post('/api/program/setup/sites', { sites: [{ match: $('sg-url').value, app: $('sg-app').value }] }); }),
+    dropSite: act(function (i) { var s = G.sites.filter(function (x, k) { return k !== i; }).map(function (x) { return { match: x.match, app: x.app }; }); return put('/api/ops/observe/policy', { sites: s }); }),
     assess: act(function () { return post('/api/program/period/assessment'); }),
     compile: act(function (id) { return post('/api/program/recordings/' + id + '/compile'); }),
     periodAction: act(function (action) { return post('/api/program/period/' + action); }),
     consent: act(function () { return post('/api/program/period/consent', { signer: $('pgs').value, title: $('pgt').value, date: $('pgd').value, document: $('pgdoc').value }); }),
-    role: async function (ref, sel) { try { await put('/api/program/staff/' + ref, { role: sel.value }); } catch (x) { alert(x.message); route(); } }
+    role: async function (ref, sel) { if (!sel.value) return; try { await put('/api/program/staff/' + ref, { role: sel.value }); } catch (x) { alert(x.message); route(); } }
   };
 })();

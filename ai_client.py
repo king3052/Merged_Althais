@@ -103,8 +103,27 @@ class VertexClient:
         return _reply(getattr(r, "text", "") or "")
 
 
+class NotCovered(RuntimeError):
+    pass
+
+
+class _Refuses:
+    """Stands in for a client Althais won't use: any call on it is refused before anything is sent."""
+    def __getattr__(self, name):
+        if name.startswith("__"):
+            raise AttributeError(name)
+        return self
+
+    def __call__(self, *a, **k):
+        raise NotCovered("AI is switched off on this server: its AI service isn't covered by a business associate agreement.")
+
+
 def make_client(timeout=25, max_retries=0):
-    """The app's AI client for the configured provider."""
+    """The app's AI client for the configured provider. On the live servers (Cloud Run sets K_SERVICE) only the covered provider
+    is ever called, so one wrong setting can't send a patient's note to a service without a BAA. ALLOW_UNCOVERED_AI=1 is for a
+    server that holds made-up data only."""
+    if PROVIDER != "vertex" and os.environ.get("K_SERVICE") and os.environ.get("ALLOW_UNCOVERED_AI") != "1":
+        return _Refuses()
     if PROVIDER == "vertex":
         return VertexClient(timeout=timeout, max_retries=max_retries)
     from groq import Groq

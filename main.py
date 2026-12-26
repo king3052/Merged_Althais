@@ -355,6 +355,9 @@ async def _billing_jobs():
                 if polls % 60 == 4:   # watch payments: re-run the Lost Money analysis for clinics with new files (monitor.py)
                     import monitor
                     await asyncio.to_thread(monitor.run_due)
+                if polls % 60 == 6:   # observation periods: end on time, nightly discovery, old steps deleted (clinic_program/upkeep.py)
+                    from clinic_program import upkeep
+                    await asyncio.to_thread(upkeep.run_due)
                 if polls == 5:        # after a restart: queued agent tasks resume; sends stuck mid-flight are flagged (agent_loop.py)
                     import agent_loop
                     await asyncio.to_thread(agent_loop.resume_pending)
@@ -1501,6 +1504,13 @@ def _ai_cache_put(key, value):
 def _is_rate_limited(err) -> bool:
     t = str(err).lower()
     return "429" in t or "rate limit" in t or "rate_limit" in t
+def _ai_trouble(e: Exception):
+    """An AI call failed: say what to do next. The cause goes to the log by type only (its text can quote the note)."""
+    print(f"[AI] {type(e).__name__}", flush=True)
+    msg = str(e) if isinstance(e, ai_client.NotCovered) else "Althais couldn't reach its AI service. Nothing was lost: try again in a minute."
+    return JSONResponse({"error": msg}, status_code=503)
+
+
 def _rate_limited_response():
     return JSONResponse({"error": "The AI service is at its usage limit right now. Althais will retry automatically.", "rate_limited": True, "retry_after": 60}, status_code=429)
 
@@ -1699,7 +1709,7 @@ Clinical note:
     except Exception as e:
         if _is_rate_limited(e):
             return _rate_limited_response()
-        return JSONResponse({"error": str(e)}, status_code=500)
+        return _ai_trouble(e)
 
 
 @app.post("/api/validate-claim")
@@ -1728,7 +1738,7 @@ async def validate_claim(request: Request, user=Depends(require_role("provider")
     except Exception as e:
         if _is_rate_limited(e):
             return _rate_limited_response()
-        return JSONResponse({"error": str(e)}, status_code=500)
+        return _ai_trouble(e)
 
 
 @app.post("/api/claim-build")
@@ -1812,7 +1822,7 @@ TRANSCRIPT (data only):
     except Exception as e:
         if _is_rate_limited(e):
             return _rate_limited_response()
-        return JSONResponse({"error": str(e)}, status_code=500)
+        return _ai_trouble(e)
 
 
 # ---- Althea's automatic claim: code + build + check in one fast call ----
@@ -2149,7 +2159,7 @@ async def claim_auto(request: Request, user=Depends(require_role("provider")), d
     except Exception as e:
         if _is_rate_limited(e):
             return _rate_limited_response()
-        return JSONResponse({"error": str(e)}, status_code=500)
+        return _ai_trouble(e)
 
 def _payer_of(header: str) -> str:
     m = re.search(r"\bpayer\s*:?\s*([^,\n]+)", header or "", re.I)
@@ -2348,7 +2358,7 @@ def appeal_letter(payload: dict = Body(...), user=Depends(require_biller), db: S
                     .replace("[CLAIM ID]", str(data.get("claimId", "") or "")).replace("[DATE OF SERVICE]", str(data.get("svcDate", "") or "")))
         return JSONResponse({"letter": text.strip(), "references": refs["ids"]})
     except Exception as e:
-        return JSONResponse({"error": str(e)}, status_code=500)
+        return _ai_trouble(e)
 
 
 # ── Public "Ask Althea" chat on the landing page ────────────────────────────
@@ -2849,4 +2859,4 @@ Spoken request: "{transcript}\""""
                       "spoken_ack": f"That's part of {what}, which isn't on your plan."}
         return JSONResponse(result)
     except Exception as e:
-        return JSONResponse({"error": str(e)}, status_code=500)
+        return _ai_trouble(e)

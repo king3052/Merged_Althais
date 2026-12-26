@@ -97,19 +97,60 @@ def _task(staff: str, evs: List[dict]) -> Optional[dict]:
             "apps": sorted(apps), "edit_apps": sorted(edit_apps), "loops": loops}
 
 
+def _night(events: List[dict]) -> int:
+    """The hour (UTC) in the middle of the clinic's longest quiet stretch: where one working day ends and the next begins.
+    Events are in UTC, so without this an evening shift in Texas would count as two days."""
+    busy = [0] * 24
+    for e in events:
+        busy[int(e["ts"] // 3_600_000) % 24] += 1
+    if not any(busy):
+        return 0
+    best, at = -1, 0
+    for h in range(24):
+        n = 0
+        while n < 24 and busy[(h + n) % 24] == 0:
+            n += 1
+        if n > best:
+            best, at = n, (h + n // 2) % 24
+    return at if best > 0 else min(range(24), key=lambda h: busy[h])
+
+
+def _day(ts: int, shift: int):
+    import datetime as dt
+    return dt.datetime.utcfromtimestamp(ts / 1000 - shift * 3600).date()
+
+
+def days_per_month(events: List[dict]) -> float:
+    """Working days in a month for this clinic: 21.7 on weekdays only; more if it was seen working on Saturdays or Sundays."""
+    per: Dict[object, int] = defaultdict(int)
+    shift = _night(events)
+    for e in events:
+        per[_day(e["ts"], shift)] += 1
+    usual = median(list(per.values())) if per else 0
+    weekend = {d.weekday() for d, n in per.items() if n >= usual * 0.1 and d.weekday() > 4}
+    return WORKDAYS_PER_MONTH + len(weekend) * 30.4 / 7
+
+
+class Days(int):
+    """A number of observed days that also knows how many working days a month this clinic has."""
+    month: float = WORKDAYS_PER_MONTH
+
+
 def observed_days(events: List[dict]) -> int:
     """Working days observed. A day with only a handful of steps (under a tenth of the usual) isn't one: counting it would
     shrink every monthly number."""
-    import datetime as dt
     per: Dict[object, int] = defaultdict(int)
+    shift = _night(events)
     for e in events:
-        per[dt.datetime.utcfromtimestamp(e["ts"] / 1000).date()] += 1
+        per[_day(e["ts"], shift)] += 1
     usual = median(list(per.values())) if per else 0
-    return max(1, sum(1 for n in per.values() if n >= usual * 0.1))
+    out = Days(max(1, sum(1 for n in per.values() if n >= usual * 0.1)))
+    out.month = days_per_month(events)
+    return out
 
 
 def per_month(runs: int, days: int) -> float:
-    return runs / max(days, 1) * WORKDAYS_PER_MONTH
+    return runs / max(days, 1) * getattr(days, "month", WORKDAYS_PER_MONTH)
 
 
 def variance(ts: List[dict], days: int) -> List[dict]:

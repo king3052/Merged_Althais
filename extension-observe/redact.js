@@ -93,4 +93,11 @@ function althaisOrigins(match) {
     const host = (i < 0 ? match : match.slice(0, i)).replace(/:\d+$/, "");
     return [`http://${host}/*`, `https://${host}/*`];
 }
-globalThis.AlthaisRedact = { scrub: althaisScrub, sensitive: althaisSensitive, cleanUrl: althaisCleanUrl, hcLabel: althaisHcLabel, siteFor: althaisSiteFor, pattern: althaisPattern, origins: althaisOrigins };
+// Names a screen may have (opsintel/observe.py HC_SCREENS). The phrase itself is returned, never the text it was found in,
+// so "Insurance: Doe, Jane" becomes "insurance".
+const ALTHAIS_HC_SCREENS = ["prior authorization", "check eligibility", "eligibility check", "claim status", "new patient", "patient registration", "refill request", "refill requests", "refills", "lab orders", "lab results", "visit note", "progress note", "progress notes", "work queue", "work list", "worklist", "check-in", "check in", "check-out", "check out", "checkout", "patient search", "search results", "problem list", "office visit", "appointment details", "edit appointment", "new appointment", "eligibility", "coverage", "benefits", "insurance", "schedule", "scheduling", "appointments", "appointment", "calendar", "registration", "demographics", "documents", "messages", "prescriptions", "medications", "orders", "results", "referrals", "referral", "authorizations", "authorization", "intake", "forms", "encounters", "encounter", "visits", "visit", "chart", "allergies", "immunizations", "vitals", "billing", "charges", "claims", "denials", "payments", "statements", "tasks", "inbox", "recalls", "recall", "reminders", "reports", "fax", "faxes", "waiting room", "waitlist", "patients", "patient", "dashboard", "home"];
+function althaisHcScreen(text) {
+    const n = " " + String(text == null ? "" : text).toLowerCase().replace(/[^a-z\-]+/g, " ") + " ";
+    return ALTHAIS_HC_SCREENS.find((s) => n.includes(" " + s + " ")) || "";
+}
+globalThis.AlthaisRedact = { screen: althaisHcScreen, scrub: althaisScrub, sensitive: althaisSensitive, cleanUrl: althaisCleanUrl, hcLabel: althaisHcLabel, siteFor: althaisSiteFor, pattern: althaisPattern, origins: althaisOrigins };

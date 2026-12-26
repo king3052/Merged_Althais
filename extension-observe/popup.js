@@ -36,9 +36,9 @@
       <button id=opts>What's collected</button></div>
       ${st.observing && site && g && g.granted ? (rs.on ? `<div class="st on"><b>Recording a task · ${rs.steps} steps</b><span>Screens, buttons and which fields you fill. Never what you type.</span></div><button class=primary id=recstop>Stop and send</button>`
             : `<button id=recstart>Record this task</button>`) : ""}
-      <div class="st ${ag.on ? "on" : "off"}"><b>${ag.on ? "Althais agents can work in this browser" : "Althais agents are off in this browser"}</b>
+      ${!st.agents && !ag.on ? "" : `<div class="st ${ag.on ? "on" : "off"}"><b>${ag.on ? "Althais agents can work in this browser" : "Althais agents are off in this browser"}</b>
         <span>${ag.running ? `Working on visit ${esc(ag.running.visit)}, step ${esc(ag.running.step + 1)} of ${esc(ag.running.steps)}.` : "Only jobs a person approved in Althais, on approved test sites. Every step is checked; anything unexpected stops it."}</span>
-        <button id=agtoggle>${ag.on ? "Turn agents off" : "Let agents work here"}</button>${ag.on ? " <button id=agpoll>Check for approved work</button>" : ""}</div>
+        <button id=agtoggle>${ag.on ? "Turn agents off" : "Let agents work here"}</button>${ag.on ? " <button id=agpoll>Check for approved work</button>" : ""}</div>`}
       ${!rs.on && reqs.length && st.observing ? reqs.slice(0, 3).map((q) => `<div class="st off"><b>Althais asks: record "${esc(q.name)}"</b><span>Next time you do it, press Record and do it as usual. Only the screens and which fields you fill are kept.</span>
         ${site && g && g.granted ? `<button class=primary data-req="${q.id}">Record it now</button>` : ""}</div>`).join("") : ""}
       <p class=meta>Employee id ${esc(st.pid)} · ${s.queued} waiting to send${s.dropped ? ` · ${s.dropped} dropped (queue full)` : ""}${s.last_sent ? ` · last sent ${new Date(s.last_sent).toLocaleTimeString()}` : ""}</p>

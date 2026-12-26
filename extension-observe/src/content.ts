@@ -14,11 +14,13 @@
   interface Pol { sites: { match: string; app: string }[]; capture: Record<string, boolean>; healthcare_mode: boolean }
   let pol: Pol | null = null;
   let on = false;
+  let screen = "";                                // the name of the screen in front of the person, from a fixed list
 
   const send = (action: string, extra: Record<string, unknown> = {}) => {
     if (!on || !pol) return;
     const ev: any = { event_id: crypto.randomUUID(), ts: new Date().toISOString(), action, url: R.cleanUrl(location.href, hc(), pol && R.siteFor(pol.sites, location.href)), source: "browser", ...extra };
     if (inFrame) ev.meta = { ...(ev.meta || {}), frame: 1 };
+    if (screen) ev.meta = { ...(ev.meta || {}), screen };
     try { chrome.runtime.sendMessage({ t: "ev", ev }).catch(() => {}); } catch (e) { on = false; }   // extension reloaded
   };
   const hc = () => !!(pol && pol.healthcare_mode);
@@ -130,9 +132,25 @@
   }, true);
 
   // ── navigation, including single-page apps ──────────────────────────────────────────────────────────────────────
+  // Many EHRs never change their address: the only sign of a new screen is its heading or the tab that's selected. Those are
+  // looked at here and matched to a fixed list of screen names ("insurance", "schedule"); only the matching name is kept.
   let href = "", pageAt = Date.now();
+  const SPOTS = ["h1,[role=heading][aria-level='1']", "[role=tab][aria-selected=true],[aria-current=page],.nav-link.active,.tab.active,li.active>a,.nav-tabs .active", "h2,[role=heading]", "h3,legend"];
+  function screenName(): string {
+    for (const q of SPOTS) {
+      for (const el of Array.from(document.querySelectorAll(q)).slice(0, 12) as HTMLElement[]) {
+        const r = el.getBoundingClientRect();
+        if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.top > innerHeight) continue;
+        const t = (el.innerText || "").trim();
+        const name = t && t.length <= 80 ? R.screen(t) : "";
+        if (name) return name;
+      }
+    }
+    return R.screen(document.title);
+  }
   function nav() {
-    const now = R.cleanUrl(location.href, hc(), pol && R.siteFor(pol.sites, location.href));
+    screen = screenName();
+    const now = R.cleanUrl(location.href, hc(), pol && R.siteFor(pol.sites, location.href)) + "|" + screen;
     if (now === href) return;
     const prev = href;
     href = now;
