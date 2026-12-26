@@ -78,8 +78,6 @@
   }
 
   // ── Settings: App & notifications ──
-  NAV.forEach(function (g) { if (g[0] === 'Configuration') g[1].push(['app', 'App & notifications']); });
-  TITLES.app = 'App & notifications';
   I.app = '<rect x=7 y=2.5 width=10 height=19 rx=2.5 /><path d="M11 18.5h2"/>';
   I.install = '<path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M5 19.5h14"/>';
   I.menu = '<path d="M4 7h16M4 12h16M4 17h16"/>';
@@ -101,13 +99,13 @@
   };
 
   // ── phone layout: top bar, drawer, bottom tabs ──
-  var TABS = [['command', 'Home'], ['approvals', 'Approvals'], ['integrations', 'Sensors'], ['governance', 'Governance']];
+  var TABS = STAFF ? NAV.reduce(function (a, g) { return a.concat(g[1]); }, []).slice(0, 4) : [['command', 'Home'], ['findings', 'Findings'], ['employees', 'Agents'], ['approvals', 'Approvals']];
   function drawer(on) { $('app').classList.toggle('drawer', on); }
   function tabs(active, badge) {
     var t = $('mtabs'); if (!t) return;
     t.innerHTML = TABS.map(function (x) {
       return '<a href="#' + x[0] + '" class="' + (x[0] === active ? 'on' : '') + '">' + ico(x[0], 20) + '<span>' + x[1] + '</span>' +
-        (x[0] === 'approvals' && badge ? '<i class=badge>' + badge + '</i>' : '') + '</a>';
+        (window.BADGE && BADGE[x[0]] ? '<i class=badge>' + BADGE[x[0]] + '</i>' : '') + '</a>';
     }).join('') + '<button onclick="AlthaisApp.drawer(true)">' + ico('menu', 20) + '<span>More</span></button>';
   }
   var nav0 = window.navHTML;
@@ -122,7 +120,7 @@
     var bar = document.createElement('nav'); bar.className = 'mtabs'; bar.id = 'mtabs'; app.appendChild(bar);
     var shade = document.createElement('div'); shade.className = 'mshade'; shade.onclick = function () { drawer(false); }; app.appendChild(shade);
     var slot = document.createElement('div'); slot.id = 'pwa-install'; var foot = $('foot'); foot.parentNode.insertBefore(slot, foot);
-    tabs((location.hash.slice(1) || 'command').split('/')[0], 0);
+    tabs(lit((location.hash.slice(1) || 'command').split('/')[0]));
     paintInstall();
   });
 

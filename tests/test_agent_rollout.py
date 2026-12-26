@@ -236,7 +236,7 @@ def test_the_admin_page_and_api(monkeypatch):
     c, org = _clinic()
     assert c.get("/admin/agents", follow_redirects=False).status_code == 303
     monkeypatch.setattr(auth, "current_admin", lambda r: True)
-    assert "Agent rollout" in c.get("/admin/agents").text
+    assert c.get("/admin/agents", follow_redirects=False).headers["location"] == "/admin#clinics"
     v = next(x for x in c.get("/api/admin/agents").json()["clinics"] if x["org"] == org)
     assert v["stage"] == "shadow" and v["checks"]
     assert c.post("/api/admin/agents", json={"org": org, "action": "pause", "reason": "r"}).json()["paused_by_althais"]

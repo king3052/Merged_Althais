@@ -175,7 +175,7 @@ def test_only_althais_confirms_the_agreement_and_sees_every_clinic(clinic, monke
     assert c.post("/api/admin/watching/baa", json={"org": "Nobody"}).status_code == 404
     assert c.post("/api/admin/watching/baa", json={"org": org}).status_code == 200
     assert next(x for x in c.get("/api/admin/watching").json()["clinics"] if x["org"] == org)["baa"] is True
-    assert "Clinics being watched" in c.get("/admin/watching").text
+    assert c.get("/admin/watching", follow_redirects=False).headers["location"] == "/admin#overview"
 
 
 def test_what_staff_need_is_public_and_carries_no_secret():

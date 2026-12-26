@@ -146,6 +146,9 @@ clinic_program.register()
 app.include_router(clinic_program_api.router)
 from clinic_program import admin_page as clinic_program_admin   # /admin/watching
 app.include_router(clinic_program_admin.router)
+from clinic_program import home as clinic_program_home, monitor_page as clinic_program_monitor   # Home for every role; /admin's monitoring
+app.include_router(clinic_program_home.router)
+app.include_router(clinic_program_monitor.router)
 import tebra   # Tebra (Kareo) PM connection, see tebra.py
 app.include_router(tebra.router)
 import claim_attachments   # X-rays, perio charts and narratives sent with a claim (PWK + PDF), see claim_attachments.py

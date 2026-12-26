@@ -143,13 +143,13 @@ def test_a_real_clinic_is_told_the_ehr_agents_arent_available(clinic, monkeypatc
     assert a["on"] is False and "Not available" in a["text"]
 
 
-def test_another_clinic_never_sees_this_ones_status_and_viewers_are_refused(clinic, monkeypatch):
+def test_another_clinic_never_sees_this_ones_status_and_viewers_get_the_staff_version(clinic, monkeypatch):
     c, org = clinic
     _jobs(org, ("stopped", "Ours."))
     tag = uuid.uuid4().hex[:6]
     other = _client(f"o-{tag}@example.test", f"Other Orb {tag}", "admin")
     assert _get(other, "insurance_check")["error"] == ""
-    assert _client(f"v-{tag}@example.test", f"Other Orb {tag}", "viewer").get("/api/agents/status").status_code == 403
+    assert _client(f"v-{tag}@example.test", f"Other Orb {tag}", "viewer").get("/api/agents/status").json()["roles"] == {}
 
 
 def test_the_orb_script_is_loaded_once(clinic):

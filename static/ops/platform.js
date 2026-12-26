@@ -361,7 +361,7 @@
         (hist ? '<h4>Sync history</h4><table class="tbl pf-t"><tbody>' + hist + '</tbody></table>' : '') + '</details>';
     }).join('');
     var groups = {};
-    r.catalog.forEach(function (c) { (groups[c.group] = groups[c.group] || []).push(c); });
+    r.catalog.filter(function (c) { return !/manufactur/i.test(c.group) || r.connectors.some(function (x) { return x.industry && x.industry !== 'healthcare'; }) || (window.WS && WS !== 'healthcare'); }).forEach(function (c) { (groups[c.group] = groups[c.group] || []).push(c); });
     var cat = Object.keys(groups).map(function (g) {
       return '<div class=pf-catg><h4>' + e(g) + '</h4>' + groups[g].map(function (c) {
         return '<div class="pf-cat ' + c.status + '"><b>' + e(c.name) + '</b><span class="tag ' + (c.status === 'available' ? 't-green' : 't-gray') + '">' + (c.status === 'available' ? 'supported' : 'planned') + '</span>' +
@@ -432,7 +432,7 @@
     var stopOrg = p.paused, stopWs = ws && w.paused;
     var audit = r.audit.map(function (x) { return '<tr><td>' + dt(x.at) + '</td><td>' + e(x.actor) + '</td><td class=mono>' + e(x.action) + '</td><td class=small>' + e(x.detail) + '</td><td class=mono>' + e(x.model || '') + '</td></tr>'; }).join('');
     var rm = r.model_requirements;
-    return header('Governance', 'What Althais may do on its own in ' + e(wsName()) + '. Only admins change this, agents never can, and every change is in the audit log.', '') +
+    return header('Permissions and safety', 'What agents may do without asking' + (window.WS && (window.WSLIST || []).filter(function (w) { return w.connected; }).length > 1 ? ' in ' + e(wsName()) : '') + '. Only an admin can change this, and every change is logged.', '') +
       '<div class="pf-stop ' + (stopOrg || stopWs ? 'on' : '') + '"><div><b>Emergency stop</b><span class=small>' + (stopOrg ? 'ON for the whole organization: nothing executes.' : stopWs ? 'ON for this workspace.' : 'Off.') + '</span></div>' +
       (ed ? '<button class="btn ' + (stopOrg ? '' : 'danger') + '" onclick="PF.stop(' + (!stopOrg) + ',\'\',this)">' + (stopOrg ? 'Resume organization' : 'Stop the whole organization') + '</button>' + (ws ? '<button class="btn ghost" onclick="PF.stop(' + (!stopWs) + ',\'' + e(ws) + '\',this)">' + (stopWs ? 'Resume ' : 'Stop ') + e(wsName()) + '</button>' : '') : '') + '</div>' +
       sec('Execution mode' + (ws ? ' · ' + e(wsName()) : ' · organization'), '<div class=pf-modes>' + modes + '</div>') +

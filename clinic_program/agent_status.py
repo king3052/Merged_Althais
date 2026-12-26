@@ -40,9 +40,9 @@ AGENTS = [
     ("denials", "Denials", "revenue", "/agent-review", "Drafts corrected claims for a biller to approve.", ("corrected_claim_agent",), "denials"),
     ("appeals", "Appeals", "revenue", "/agent-review", "Drafts appeal letters for a biller to approve.", (), "appeals"),
     ("pre_send", "Pre-send check", "revenue", "/precheck", "Checks new claims for problems that caused earlier denials.", ("claim_precheck",), "pre_send"),
-    ("coding_feedback", "Coding feedback", "revenue", "#employees/medical_coding", "Shows the coding habits behind denials.",
+    ("coding_feedback", "Coding feedback", "revenue", "#findings", "Shows the coding habits behind denials.",
      ("documented_services_check", "provider_coding_feedback"), "coding_feedback"),
-    ("claim_follow_up", "Claim follow-up", "revenue", "#employees/claims", "Finds claims no payer has answered.", ("claim_follow_up",), ""),
+    ("claim_follow_up", "Claim follow-up", "revenue", "#findings", "Finds claims no payer has answered.", ("claim_follow_up",), ""),
     ("visit_fix", "OpenEMR visit fix", "revenue", "#findings", "Corrects the visit behind a denial.", (), ""),
 ]
 ROLES = {"insurance_verification": ("insurance_check",), "claims": ("pre_send", "claim_follow_up"), "medical_coding": ("coding_feedback",),
@@ -256,7 +256,7 @@ def view(db: Session, org: str) -> dict:
         elif key == "vbc":
             s = _vbc(db, org)
         elif key in UNTRACKED:
-            s = _s("watching", "Ready; its status isn't tracked yet")
+            s = _s("watching", "Ready to use")
         else:
             s = _ops(db, org, templates)
         s = s or _s("watching", "Suggestions only; nothing to do yet" if reg.get(rid) == "shadow" and rid not in noted else "Ready; nothing to do yet")
@@ -279,5 +279,5 @@ def view(db: Session, org: str) -> dict:
     for t, tpl in ops_registry.all_templates().items():                  # the activity feed names the engine's agents
         k = next((x[0] for x in AGENTS if t in x[5]), "")
         if k:
-            names[tpl.name.lower()] = k
+            names[tpl.name.lower()] = names[t.lower()] = k
     return {"agents": out, "roles": roles, "names": names, "teammates": TEAMMATES}

@@ -25,6 +25,7 @@ How answers are made
 from __future__ import annotations
 
 import datetime as dt
+import json
 import os
 import re
 from typing import Dict, List, Optional, Tuple
@@ -344,7 +345,7 @@ def _line(f: m.OpsFinding) -> str:
 def _a_problems(scope: List[m.OpsFinding], a: dict) -> Tuple[str, List[dict], int]:
     if not scope:
         if a["key"] == DISCOVERY:
-            return "I haven't found any open problems. Connect a system or run discovery again after new data arrives.", [], 0
+            return "I haven't found any open problems yet. I learn from watching how the office works, or from a connected system.", [], 0
         return "No open finding recommends me right now, so I have nothing to work on. Discovery will hand me problems when the records show them.", [], 0
     v = sum(1 for f in scope if f.status == "verified")
     head = f"I'm tracking **{len(scope)}** open problem{'s' if len(scope) != 1 else ''}: {v} verified against the records, {len(scope) - v} statistical pattern{'s' if len(scope) - v != 1 else ''} to check."
@@ -461,10 +462,42 @@ def _a_about(a: dict) -> Tuple[str, List[dict], int]:
     return body + "\n\nYou can ask me:\n" + "\n".join(f"- {s}" for s in SUGGESTIONS), [], 0
 
 
+def _watched(db: Session, org: str) -> list:
+    """What Althais found by watching the office work (clinic_program), biggest first. Titles name tasks, never people."""
+    from clinic_program.models import ProgramFinding as F
+    return list(db.scalars(select(F).where(F.org_key == org, F.status.in_(("proposed", "confirmed", "dispatched"))).order_by(F.estimated_hours_per_month.desc(), F.id)))
+
+
+def _a_watched(kind: str, q: str, rows: list) -> str:
+    size = lambda f: f"{f.estimated_hours_per_month:g} hours a month" if f.estimated_hours_per_month else f"{_money(f.estimated_dollars)} a month" if f.estimated_dollars else "a delay, not staff time"   # noqa: E731
+    link = "\n\n[Open Findings](#findings)"
+    if kind == "needs":
+        new = [f for f in rows if f.status == "proposed"]
+        return (f"{len(new)} finding{'s' if len(new) != 1 else ''} need a yes or no from you:\n\n" + "\n".join(f"- {f.title}" for f in new[:LIST_LIMIT]) + link) if new else ""
+    if kind == "evidence":
+        words = {w for w in re.findall(r"[a-z]{4,}", q.lower())} - {"evidence", "support", "supports", "this", "that", "finding", "what", "show"}
+        f = max(rows, key=lambda f: (len(words & set(re.findall(r"[a-z]{4,}", f.title.lower()))), f.estimated_hours_per_month or 0))
+        text = (json.loads(f.evidence or "{}").get("text") or [])[:6]
+        return f"**{f.title}**: {size(f)}.\n\nFrom watching the work:\n" + "\n".join(f"- {t}" for t in text) + f"\n\nSuggested fix: {f.suggested_fix}" + link
+    if kind == "money":
+        h, d = sum(f.estimated_hours_per_month or 0 for f in rows), sum(f.estimated_dollars or 0 for f in rows if f.estimated_hours_per_month)
+        return (f"The tasks I found add up to about **{h:,.0f} staff hours a month**" + (f", roughly {_money(d)} at your staff rate" if d else "") +
+                ". That's an estimate of time, not money saved: nothing is saved until a fix is running, and some findings overlap.\n\n" + "\n".join(f"- {f.title}: {size(f)}" for f in rows[:LIST_LIMIT]) + link)
+    return f"From watching how the office works, I found **{len(rows)}** thing{'s' if len(rows) != 1 else ''} worth fixing, biggest first:\n\n" + "\n".join(f"- **{f.title}**: {size(f)}" for f in rows[:LIST_LIMIT]) + link
+
+
 def answer_records(db: Session, org: str, thread: str, user: str, q: str) -> Tuple[str, List[dict], int]:
     a = roster(db, org)[thread]
     scope = _scope(db, org, thread)
     kind = intent(q)
+    if thread == DISCOVERY and kind in ("problems", "evidence", "money", "needs") and not re.search(r"#\s*\d+", q):
+        rows = _watched(db, org)
+        mine = _a_watched(kind, q, rows) if rows else ""
+        if mine and (not scope or kind == "needs"):
+            return mine, [], 0
+        if mine and kind in ("problems", "money"):
+            text, refs, fid = _a_problems(scope, a) if kind == "problems" else _a_money(db, org, scope, None, False)
+            return mine + "\n\nFrom your connected systems:\n\n" + text, refs, fid
     specific = bool(re.search(r"#\s*\d+|\bfinding\s+\d+|\b(this|that|it)\b|calculat|arithmetic|how was", q, re.I))
     f = _focus(db, org, thread, user, q, scope) if kind in ("evidence", "money") or specific else None
     if re.search(r"#\s*\d+|\bfinding\s+\d+", q, re.I) and f is None:
@@ -614,6 +647,9 @@ def facts(db: Session, org: str, thread: str) -> str:
                        + (f", {res.get('applied')} of {res.get('steps')} applied" if res.get("applied") is not None else "")
                        + (f", verified {o['fixed']} of {o['targeted']} records fixed" if o else "") + (" (SIMULATED system)" if x.simulated else "")
                        + (f". Reason: {x.reason}" if x.reason and x.status in ("awaiting_approval", "blocked", "declined") else "") + ".")
+    if not t:                                               # what watching the office found; titles and counts only
+        for f in _watched(db, org)[:12]:
+            out.append(f"- Found by watching the work: {f.title}. About {f.estimated_hours_per_month:g} staff hours a month, {f.confidence} confidence, status {f.status}. Suggested fix: {f.suggested_fix}")
     if not t:                                               # the Althais thread also knows models, engineering and workflows
         out += _platform_facts(db, org)
     out.append("Verified savings: $0 (savings count only once real payments or cost records show them; fixes in simulated systems and estimates never count).")

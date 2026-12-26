@@ -120,15 +120,15 @@ def test_page_in_the_app(clinic):
     _, biller, viewer, _ = clinic
     r = biller.get("/ops")
     assert r.status_code == 200 and "Intelligence" in r.text and "/static/ops/workforce.js" in r.text and "Run discovery" not in r.text   # discovery runs continuously
-    for page in ("Command Center", "Discovery Agent", "AI Employees", "Approvals", "Organization", "Advanced Engineering", "Engineering", "Models",
-                 "Governance", "Ask Althais"):
+    for page in ("Home", "Discovery Agent", "AI Employees", "Approvals", "Organization", "Advanced Engineering", "Engineering", "Models",
+                 "Permissions and safety", "Ask Althais"):
         assert page in r.text
     assert "/static/ops/team.js" in r.text and biller.get("/static/ops/team.js").status_code == 200
     assert "/static/ops/platform.js" in r.text and biller.get("/static/ops/platform.js").status_code == 200
-    assert viewer.get("/ops").status_code == 403
+    assert viewer.get("/ops").status_code == 200 and viewer.get("/api/ops/home").status_code == 403      # staff get their own Home (tests/test_home_and_monitor.py)
     v4 = biller.get("/v4/intelligence", follow_redirects=False)
     assert v4.status_code == 200 and '"intelligence"' in v4.text            # in this person's allowed pages
-    assert viewer.get("/v4/intelligence", follow_redirects=False).status_code == 302   # viewers are sent elsewhere
+    assert viewer.get("/v4/intelligence", follow_redirects=False).status_code == 302   # viewers don't get the graph
 
 
 def _ndjson(r):

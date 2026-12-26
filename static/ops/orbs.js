@@ -20,24 +20,25 @@
     var key = D.teammates[k] || D.names[k.toLowerCase()] || k;
     return D.agents.filter(function (a) { return a.key === key; })[0] || null;
   }
-  function dot(k, size) { return '<span class="orb-c' + (size === 190 ? ' big' : '') + '" data-orb="' + esc(k) + '" aria-hidden=true></span>'; }
+  function dot(k, size) { return '<span class="orb-c' + (size === 190 ? ' big' : '') + '"' + (size && size !== 190 && size !== 40 ? ' style="width:' + size + 'px;height:' + size + 'px"' : '') + ' data-orb="' + esc(k) + '" aria-hidden=true></span>'; }
   function text(k, lead) { return '<span class="orb-t' + (lead ? ' in' : '') + '" data-orbt="' + esc(k) + '" data-lead="' + esc(lead || '') + '"></span>'; }
   function who(k, name, size) { return '<span class=orb-w>' + dot(k, size) + '<span class=orb-x><span>' + name + '</span>' + text(k) + '</span></span>'; }
   function words(a) {
-    var w = a.rank === 'failed' ? 'Failed, needs you' : !a.on ? 'Off' : WORD[a.state];
+    var w = a.staff ? 'Waiting' : a.rank === 'failed' ? 'Failed, needs you' : !a.on ? 'Off' : WORD[a.state];
     return '<b>' + w + '</b> · ' + esc(a.text) + (stale ? ' (last known; can’t reach Althais)' : '') + (a.error ? '<span class=orb-e>' + esc(a.error) + '</span>' : '');
   }
   function brief(a) { return '<b>' + (a.rank === 'failed' ? 'failed, needs you' : !a.on ? 'off' : WORD[a.state].toLowerCase()) + '</b>'; }
 
-  function card(a) {
-    return '<a class="tm-emp" href="' + esc(a.where) + '">' + who(a.key, '<b>' + esc(a.name) + '</b>') + '<span class=small>' + esc(a.about) + '</span></a>';
+  function card(a, mini) {
+    var t = a.where ? 'a' : 'div';
+    return '<' + t + ' class="tm-emp"' + (a.where ? ' href="' + esc(a.where) + '"' : '') + '>' + who(a.key, '<b>' + esc(a.name) + '</b>') + (mini ? '' : '<span class=small>' + esc(a.about) + '</span>') + '</' + t + '>';
   }
   function fillList(box) {
     if (!D) { if (stale) box.innerHTML = '<div class="empty err">Can’t load the agents’ status right now. Trying again.</div>'; return; }
-    var show = D.agents.filter(function (a) { return !a.hidden; }), hid = D.agents.length - show.length, sig = show.map(function (a) { return a.key; }).join();
+    var mini = box.dataset.orblist === 'mini', show = D.agents.filter(function (a) { return !a.hidden; }), hid = D.agents.length - show.length, sig = show.map(function (a) { return a.key; }).join();
     if (box.dataset.sig === sig) return;
     box.dataset.sig = sig;
-    box.innerHTML = '<div class=orb-list>' + show.map(card).join('') + '</div>' + (hid ? '<p class="small muted" style="margin-top:10px">' + hid + ' billing agents appear once your clinic adds claim files.</p>' : '');
+    box.innerHTML = '<div class=orb-list>' + show.map(function (a) { return card(a, mini); }).join('') + '</div>' + (hid && !mini ? '<p class="small muted" style="margin-top:10px">' + hid + ' billing agents appear once your clinic adds claim files.</p>' : '');
   }
 
   // Put every orb and status text on the page in step with the last answer from the server.
@@ -84,5 +85,5 @@
   setInterval(tick, EVERY);
   document.addEventListener('visibilitychange', tick);
 
-  window.ORB = { who: who, dot: dot, text: text, list: function () { return '<div data-orblist><div class="muted small">Loading…</div></div>'; }, refresh: tick, _live: live };
+  window.ORB = { who: who, dot: dot, text: text, list: function (mini) { return '<div data-orblist="' + (mini || '') + '"><div class="muted small">Loading…</div></div>'; }, refresh: tick, _live: live };
 })();

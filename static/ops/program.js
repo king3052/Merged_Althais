@@ -24,6 +24,7 @@
 
   // ── Findings ───────────────────────────────────────────────────────────────────────────────────────────────
   var BILLING = { denials: 1, appeals: 1, pre_send: 1, coding_feedback: 1 };     // shown only once a clinic has given claim files
+  function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
   function roleName(r) { return !r ? 'staff' : r === 'front_desk' ? 'the front desk' : r.replace(/_/g, ' ') + 's'; }
 
   // The discovery agent's map: every task it saw, where it happens, how long it takes, and what it found there.
@@ -51,21 +52,20 @@
     var hrs = f.estimated_hours_per_month, usd = f.estimated_dollars;
     var nums = hrs ? hrs + ' h/mo' + (usd ? ' <span class="small muted" style="font-weight:400">≈ ' + money(usd) + ' of staff time</span>' : '') : usd ? money(usd) + '/mo' : f.finding_type === 'slow_handoff' ? 'A wait, not staff time' : 'Delay or risk: not priced';
     var cand = f.finding_type === 'automation_candidate', who = cand ? roleName(f.evidence.counts.role) : '', ready = S.test_mode && f.ehr_workflow === 'openemr_insurance_check';
-    var agent = !S.test_mode && !S.has_claims ? (f.status === 'dispatched' ? 'Althais is working on it' : 'Confirm it, then ask Althais to fix it') : ready ? 'Agent ready: insurance check' : cand ? 'Opportunity: record it once, then an agent runs it' : f.matched_agent_id ? (AGENT[f.matched_agent_id] || f.matched_agent_id) : 'No agent for this yet';
+    var agent = !S.test_mode && !S.has_claims ? (f.status === 'dispatched' ? 'Althais is working on it' : 'Confirm it, then ask Althais to fix it') : ready ? 'Agent ready: insurance check' : cand ? 'Opportunity: record it once, then an agent runs it' : f.matched_agent_id ? (AGENT[f.matched_agent_id] || f.matched_agent_id) + ' can help with this' : 'No agent for this yet';
     var btns = '';
-    if (f.status === 'proposed') btns = '<button class="btn sm" onclick="OpsProgram.decide(' + f.id + ',\'confirmed\',this)">Confirm</button><button class="btn sm ghost" onclick="OpsProgram.decide(' + f.id + ',\'rejected\',this)">Not a problem</button>';
+    if (f.status === 'proposed') btns = '<button class="btn sm" onclick="OpsProgram.decide(' + f.id + ',\'confirmed\',this)">Confirm</button><button class="btn sm ghost" onclick="OpsProgram.no(' + f.id + ',this)">Not a problem</button>';
     if (ready && (f.status === 'confirmed' || f.status === 'dispatched')) btns = '<button class="btn sm" onclick="OpsProgram.ehrFix(' + f.id + ',this)">Check the next day\'s appointments</button>';
     else if (f.status === 'confirmed' && S.admin) btns = '<button class="btn sm" onclick="OpsProgram.dispatch(' + f.id + ',this)">' + (!S.test_mode && (cand || !f.matched_agent_id || f.matched_agent_id === 'autofill') ? 'Ask Althais to fix this' : cand ? 'Ask ' + e(who) + ' to record it' : 'Dispatch to ' + e(f.matched_agent_id ? (AGENT[f.matched_agent_id] || f.matched_agent_id) : 'engineering')) + '</button>';
     if (S.test_mode && f.ehr_fixable && (f.status === 'confirmed' || f.status === 'dispatched'))
       btns += '<button class="btn sm ghost" onclick="OpsProgram.ehrFix(' + f.id + ',this)">Fix these visits in OpenEMR</button>';
     var peer = f.evidence.peer ? '<div class="small muted">Peers (' + f.evidence.peer.group_size + ' clinics): ' + e(String(f.evidence.peer.peers)) + '</div>' : '';
-    return '<div class="panel pg-f" id="pg-f' + f.id + '"><div class=pg-fh><div><b>' + e(f.title) + '</b><div class="small muted">' + e(REF[f.reference_point_used] || f.reference_point_used) +
-      ' · ' + e(cand ? 'routine task' : f.finding_type.replace(/_/g, ' ')) + ' · ' + e(f.confidence) + ' confidence · ' + e(agent) + '</div></div><div class=pg-fn><b>' + nums + '</b>' + pill(f.status) + '</div></div>' +
-      '<ul class=pg-ev>' + f.evidence.text.map(function (t) { return '<li>' + e(t) + '</li>'; }).join('') + '</ul>' +
-      (f.hypothesis ? '<div class="small pg-hyp">' + e(f.hypothesis) + '</div>' : '') + peer +
-      '<div class="small"><b>Suggested fix:</b> ' + e(f.suggested_fix) + '</div>' +
-      (f.decided_by ? '<div class="small muted">' + e(f.decision === 'rejected' ? 'Rejected' : 'Confirmed') + ' by ' + e(f.decided_by) + (f.decision_note ? ': ' + e(f.decision_note) : '') + '</div>' : '') +
-      (btns ? '<div class=row style="margin-top:10px">' + btns + '</div>' : '') + '</div>';
+    return '<div class="panel pg-f" id="pg-f' + f.id + '"><div class=pg-fh><div><b>' + e(f.title) + '</b><div class="small muted">' + e(agent) + '</div></div><div class=pg-fn><b>' + nums + '</b>' + pill(f.status) + '</div></div>' +
+      '<div class=pg-fix><b>Suggested fix:</b> ' + e(f.suggested_fix) + '</div>' +
+      '<details><summary>How Althais knows</summary><ul class=pg-ev>' + f.evidence.text.map(function (t) { return '<li>' + e(t) + '</li>'; }).join('') + '</ul>' + (f.hypothesis ? '<div class="small pg-hyp">' + e(f.hypothesis) + '</div>' : '') + peer +
+      '<div class="small muted">' + e(REF[f.reference_point_used] || f.reference_point_used) + ' · ' + e(f.confidence) + ' confidence</div></details>' +
+      (f.decided_by ? '<div class="small muted" style="margin-top:8px">' + e(f.decision === 'rejected' ? 'Marked not a problem' : 'Confirmed') + ' by ' + e(f.decided_by) + (f.decision_note ? ': ' + e(f.decision_note) : '') + '</div>' : '') +
+      (btns ? '<div class=row style="margin-top:12px">' + btns + '</div><div id="pg-no' + f.id + '"></div>' : '') + '</div>';
   }
   function registryHTML() {
     return '<div class=panel><table class=pg-t><tr><th>Agent</th><th>Handles</th><th>Status</th><th>Eval</th><th>Path per step (clearinghouse > EHR API > screen)</th></tr>' +
@@ -85,16 +85,16 @@
     }).join('');
     var cases = S.engineering_cases.map(function (c) {
       var next = { open: ['building', 'declined'], building: ['testing', 'declined'], testing: ['approved', 'building', 'declined'] }[c.status] || [];
-      return '<div class=tm-row><span>Case ' + c.id + ': <b>' + e(c.summary.title || c.finding_type) + '</b> <span class="small muted">' + e(c.finding_type.replace(/_/g, ' ')) +
-        (c.owner ? ' · ' + e(c.owner) : '') + '</span></span><span>' + pill(c.status) + (S.admin ? next.map(function (n) {
+      return '<div class=tm-row><span>Case ' + c.id + ': <b>' + e(c.summary.title || c.finding_type) + '</b> <span class="small muted">' + e(S.test_mode ? c.finding_type.replace(/_/g, ' ') : { open: 'We have your request', building: 'We’re building the fix', testing: 'We’re testing the fix', approved: 'Ready', declined: 'We can’t fix this one' }[c.status] || '') +
+        (c.owner && S.test_mode ? ' · ' + e(c.owner) : '') + '</span></span><span>' + pill(c.status) + (S.admin && S.test_mode ? next.map(function (n) {
           return ' <button class="btn sm ghost" onclick="OpsProgram.caseTo(' + c.id + ',\'' + n + '\',this)">' + n + '</button>'; }).join('') : '') + '</span></div>';
     }).join('');
-    return (S.test_mode || S.has_claims ? '<div class=panel><div class=pf-ph><b>Dispatches</b></div><div class=tm-pb>' + (rows || '<div class="muted small">Nothing dispatched yet.</div>') + '</div></div>' : '') +
+    return (S.test_mode || S.has_claims ? '<div class=panel><div class=pf-ph><b>Handed to an agent</b></div><div class=tm-pb>' + (rows || '<div class="muted small">Nothing dispatched yet.</div>') + '</div></div>' : '') +
       '<div class=panel><div class=pf-ph><b>' + (S.test_mode || S.has_claims ? 'Engineering cases' : 'What Althais is fixing') + '</b><span class="small muted">People at Althais build and test each fix. Nothing changes here by itself.</span></div><div class=tm-pb>' +
-      (cases || '<div class="muted small">None.</div>') + '</div></div>';
+      (cases || '<div class="muted small">Nothing yet.</div>') + '</div></div>';
   }
   // Agent work in the EHR: jobs a person approves; the extension runs them in the browser where the EHR is signed in
-  var ehrTimer = 0;
+  var ehrTimer = 0, GO_EHR = false;
   function clock(t) { var h = +t.split(':')[0]; return (h % 12 || 12) + ':' + t.split(':')[1] + (h < 12 ? ' AM' : ' PM'); }
   function ehrHTML(R) {
     if (!R.jobs.length) return '';
@@ -106,7 +106,7 @@
       return '<div class=tm-row style="align-items:flex-start"><span><b>' + (ins ? e(clock(j.visit)) + ' appointment' : 'Visit ' + e(j.visit)) + '</b> <span class="small muted">' + (ins ? '' : 'claim ' + e(j.claim_id)) +
         (j.status === 'running' ? ' · step ' + j.step + ' of ' + j.steps + (last ? ' (' + e(last) + ')' : '') : '') +
         (j.status === 'done' ? ' · ' + (ins ? 'active, note saved and checked in ' + j.seconds + ' s' : 'saved, re-opened and checked') : '') + (j.approved_by && !ins ? ' · approved by ' + e(j.approved_by) : '') + '</span>' +
-        (j.escalation ? '<br><span class=small style="color:#b42318">Handed to a person: ' + e(j.escalation) + '</span>' : '') + '</span>' + pill(j.status) + '</div>';
+        (j.escalation ? '<br><span class=small style="color:var(--red)">Handed to a person: ' + e(j.escalation) + '</span>' : '') + '</span>' + pill(j.status) + '</div>';
     }).join('');
     var fin = R.jobs.filter(function (j) { return j.status === 'done' || j.status === 'stopped'; }), ok = fin.filter(function (j) { return j.status === 'done'; });
     var sum = R.by_hand_min && fin.length === R.jobs.length ? '<div class=dm-sum><b>' + ok.length + ' checked, ' + (fin.length - ok.length) + ' need a person</b><span class=small>The agent took ' +
@@ -124,6 +124,7 @@
     try {
       var R = await j('/api/program/ehr-jobs');
       box.innerHTML = ehrHTML(R);
+      if (GO_EHR && R.jobs.length) { GO_EHR = false; box.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
       if (R.jobs.some(function (x) { return x.status === 'approved' || x.status === 'running'; })) ehrTimer = setTimeout(ehrRefresh, 1500);
     } catch (x) {}
   }
@@ -134,15 +135,16 @@
     try { M = await j('/api/program/map'); } catch (x) {}
     setTimeout(ehrRefresh, 50);
     var open = S.findings.filter(function (f) { return f.status === 'proposed'; }).length;
-    var btn = '<div class=row><button class="btn" onclick="OpsProgram.discover(this)">Run discovery</button>' +
-      (S.admin && S.test_mode && !M.steps && !S.has_claims ? '<button class="btn ghost" onclick="OpsProgram.demoOffice(this)">Load demo clinic</button>' +
+    var empty = !S.findings.length;
+    var btn = '<div class=row>' + (S.admin && S.test_mode && !M.steps && !S.has_claims ? '<button class="btn" onclick="OpsProgram.demoOffice(this)">Load demo clinic</button>' +
         '<details class=dm-more><summary class="btn ghost">Billing demos</summary><div><button class="btn sm ghost" onclick="OpsProgram.demo(this)">Load SYNTHETIC clinic</button><button class="btn sm ghost" onclick="OpsProgram.demoEmr(this)">Load OpenEMR demo clinic</button></div></details>' : '') +
-      (S.admin ? '<a class="btn ghost" href="#program">Watch your clinic</a>' : '') + '</div>';
-    var body = S.findings.length ? S.findings.map(card).join('') : '<div class="panel muted" style="padding:18px">No findings yet. <a href="#program">Set up watching</a>; findings appear here after the first night.</div>';
-    return header('Findings', (S.has_claims ? 'What Althais found in this clinic\'s own records and observed work, priced in dollars and hours against reference points: payer outcomes, the clinic\'s own best performers, billing rules. ' :
-      'Where this clinic\'s time goes, found by watching how the work gets done and comparing it with the clinic\'s own best. ') +
-      (open ? open + ' waiting for your answer.' : ''), btn) + mapHTML(M) + '<div class=pg-wrap><div>' + body + '</div><div><div id=pg-ehr></div>' + dispatchesHTML() + '</div></div>' +
-      (S.test_mode || S.has_claims ? '<h2 style="margin:26px 0 10px">Agent registry</h2>' + registryHTML() : '');
+      (M.steps || S.has_claims ? '<button class="btn ghost" onclick="OpsProgram.discover(this)">Check again now</button>' : '') + '</div>';
+    var rank = { proposed: 0, confirmed: 1, dispatched: 2, resolved: 3 }, list = S.findings.slice().sort(function (a, b) { return (rank[a.status] == null ? 4 : rank[a.status]) - (rank[b.status] == null ? 4 : rank[b.status]); });
+    var body = empty ? '<div class="hm-list hm-ok"><i style="background:var(--muted)"></i><span>Nothing found yet. ' + (M.steps ? 'Althais needs to see a task a couple of dozen times before it says anything about it.' : S.admin ? '<a href="#program" style="text-decoration:underline">Set up watching</a> and findings appear here after the first night.' : 'Findings appear here once your clinic’s admin sets up watching.') + '</span></div>' : list.map(card).join('');
+    var fixing = S.engineering_cases.length || S.dispatches.length, tech = S.test_mode || S.has_claims;
+    return header('Findings', open ? plural(open, 'finding') + ' to look at. Say which are real problems; nothing changes until you do.' : empty ? 'Where the clinic’s time goes, and what’s worth fixing.' : 'You’ve answered everything here. New findings appear as Althais learns more.', btn) +
+      '<div id=pg-ehr></div>' + mapHTML(M) + (empty ? '' : '<h2 style="margin:6px 0 12px;font-size:17px;font-weight:500">What to fix</h2>') + body +
+      (tech ? '<details class=pg-more><summary>For Althais: what was handed to whom, and the agent registry</summary>' + dispatchesHTML() + registryHTML() + '</details>' : fixing ? '<div class=pg-more>' + dispatchesHTML() + '</div>' : '');
   }
 
   // ── Observation period ─────────────────────────────────────────────────────────────────────────────────────
@@ -152,7 +154,7 @@
       var last = R.runs.filter(function (w) { return w.recording_id === r.id; })[0];
       return '<div class=tm-row style="align-items:flex-start"><span><b>' + e(r.name) + '</b> <span class="small muted">' + r.steps.length + ' steps · ' + e(r.host) +
         (r.params && r.params.length ? ' · fills: ' + r.params.map(e).join(', ') : '') + '</span>' +
-        (r.vendor_note ? '<br><span class="small" style="color:#b42318">' + e(r.vendor_note) + '</span>' : '') +
+        (r.vendor_note ? '<br><span class="small" style="color:var(--red)">' + e(r.vendor_note) + '</span>' : '') +
         (last ? '<br><span class="small muted">Last run: ' + e(last.mode.replace('_', ' ')) + ', ' + e(last.status) + (last.approved_by ? ', approved by ' + e(last.approved_by) : '') + (last.escalation ? ' — ' + e(last.escalation) : '') + '</span>' : '') +
         '</span><span>' + pill(r.status) + (S.admin && r.status === 'recorded' ? ' <button class="btn sm" onclick="OpsProgram.compile(' + r.id + ',this)">Compile</button>' : '') + '</span></div>';
     }).join('');
@@ -261,7 +263,7 @@
       (V.test_mode && a ? '<button class="btn sm" onclick="OpsProgram.vbcDemo(this)">Load 40 synthetic charts</button>' : '') +
       (V.phi_allowed ? '<button class="btn sm ghost" onclick="OpsProgram.vbcGaps(this)">Quality-gap CSV' + (V.test_mode ? ' (synthetic panel)' : '') + '</button>' : '') + '</div>';
     return header(ORB.who('vbc', '<span>Value-based care</span>'), 'Conditions a note documents and addresses but the visit didn\'t code, each with the note\'s own words. A coder accepts or rejects every one; nothing goes on a claim from here.', tools) +
-      '<p class="small" style="color:#b42318">' + e(V.mapping_note) + '</p>' +
+      '<p class="small" style="color:var(--red)">' + e(V.mapping_note) + '</p>' +
       (V.phi_allowed ? '' : '<p class="small muted">No patient data until Althais confirms the clinic\'s signed BAA.</p>') +
       '<div class=panel style="padding:16px;margin-bottom:14px"><b>Acceptance</b> <span class="small muted">' + A.total.accepted + ' accepted, ' + A.total.rejected + ' rejected, ' + A.total.pending + ' waiting · rate ' + pct(A.total.rate) + '</span>' +
       (cats ? '<table class=small style="margin-top:8px;width:100%"><tr><th align=left>Category</th><th align=right>Accepted</th><th align=right>Rejected</th><th align=right>Waiting</th><th align=right>Rate</th></tr>' + cats + '</table>' : '') + '</div>' +
@@ -288,18 +290,19 @@
         return '<a class=tm-banner href="#program"><b>' + (g.done.start ? 'Next: ' : 'Start here: ') + e(n) + '</b><span>Step ' + (['start', 'consent', 'baa', 'sites', 'people', 'watching'].indexOf(g.next) + 1) + ' of 6 to find out where the clinic\'s time goes</span><span class=muted>Continue →</span></a>';
       } catch (x) { return ''; }
     },
-    agentMap: async function () {                            // the Discovery Agent page: the map, then what to fix first
+    agentMap: async function (brief) {                            // the Discovery Agent page: the map, then what to fix first
       try {
         await load();
         var open = S.findings.filter(function (f) { return f.status === 'proposed' || f.status === 'confirmed' || f.status === 'dispatched'; }).slice(0, 5);
         var h = mapHTML(await j('/api/program/map'));
-        return h && h + (open.length ? '<div class="panel dm"><div class=dm-hd><div><b>What it would fix first</b><p class="small muted">Nothing changes until someone here confirms it.</p></div><a class="btn sm" href="#findings">Review findings</a></div>' +
+        var s = /dm-stats/.test(h) && brief ? '<div class="panel dm">' + h.slice(h.indexOf('<div class=dm-hd>'), h.indexOf('<details') < 0 ? undefined : h.indexOf('<details')) + '</div>' : h;     // the map itself lives on Findings
+        return h && s + (open.length ? '<div class="panel dm"><div class=dm-hd><div><b>What it would fix first</b><p class="small muted">Nothing changes until someone here confirms it.</p></div><a class="btn sm" href="#findings">Review findings</a></div>' +
           open.map(function (f) { return '<a class=dm-fx href="#findings" onclick="OpsProgram.show(' + f.id + ')"><span>' + e(f.title) + '</span><b>' + (f.estimated_hours_per_month ? f.estimated_hours_per_month + ' h/mo' : f.estimated_dollars ? money(f.estimated_dollars) + '/mo' : 'a wait') + '</b>' + pill(f.status) + '</a>'; }).join('') + '</div>' : '');
       } catch (x) { return ''; }
     },
     show: function (id, n) { var c = document.getElementById('pg-f' + id); if (!c && (n || 0) < 20) { if (!n) location.hash = 'findings'; setTimeout(function () { OpsProgram.show(id, (n || 0) + 1); }, 200); } if (c) { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); c.classList.add('hl'); setTimeout(function () { c.classList.remove('hl'); }, 2400); } },
     demoEmr: act(function () { return post('/api/program/demo?dataset=openemr'); }),
-    ehrFix: act(function (id) { return post('/api/program/findings/' + id + '/ehr-fix', { base: 'http://localhost:8300', limit: 5 }); }),
+    ehrFix: act(function (id) { GO_EHR = true; return post('/api/program/findings/' + id + '/ehr-fix', { base: 'http://localhost:8300', limit: 5 }); }),
     ehrApprove: async function (btn) {
       btn.disabled = true;
       try {
@@ -319,11 +322,15 @@
     },
     findings: findings, period: period,
     decide: act(function (id, d) {
-      var note = d === 'rejected' ? prompt('Why isn\'t this a problem here? Your answer teaches the agents what this clinic considers normal.') : (prompt('Anything to add? (optional)') || '');
-      if (note === null) throw new Error('Cancelled.');
-      if (d === 'rejected' && !note.trim()) throw new Error('Say why, so the agents learn from it.');
+      var box = document.getElementById('pg-why' + id), note = d === 'rejected' ? box.value.trim() : '';
+      if (d === 'rejected' && !note) { box.focus(); throw new Error('Say why, so Althais learns what’s normal here.'); }
       return post('/api/program/findings/' + id + '/decide', { decision: d, note: note });
     }),
+    no: function (id) {                                       // ask why, in the card
+      var b = document.getElementById('pg-no' + id);
+      b.innerHTML = '<div class=pg-no><input id="pg-why' + id + '" maxlength=300 placeholder="Why isn’t this a problem here? (no patient details)"><button class="btn sm" onclick="OpsProgram.decide(' + id + ',\'rejected\',this)">Save</button><button class="btn sm ghost" onclick="this.parentNode.remove()">Cancel</button></div>';
+      var i = document.getElementById('pg-why' + id); i.focus(); i.onkeydown = function (ev) { if (ev.key === 'Enter') OpsProgram.decide(id, 'rejected', b.querySelector('.btn')); };
+    },
     dispatch: act(function (id) { return post('/api/program/findings/' + id + '/dispatch'); }),
     discover: act(function () { return post('/api/program/discover'); }),
     demo: act(function () { if (!confirm('Load a SYNTHETIC clinic (made-up staff, claims and problems) into this test-mode clinic?')) throw new Error('Cancelled.'); return post('/api/program/demo'); }),

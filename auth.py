@@ -541,9 +541,9 @@ ROLE_LEVELS = {"viewer": 0, "front_desk": 0, "provider": 1, "biller": 2, "admin"
 
 
 def app_home(user) -> str:
-    """Where a signed-in person lands. Billers and admins in an organization open the Command Center (/ops); the EMR is
-    reached only by going to /emr. Everyone else (who can't open /ops) keeps the EMR overview."""
-    if ROLE_LEVELS.get(getattr(user, "role", None) or "viewer", 0) >= ROLE_LEVELS["biller"] and (getattr(user, "organization", "") or "").strip():
+    """Where a signed-in person lands: everyone in an organization opens the console (/ops), which shows each role its own
+    Home. The EMR is reached at /emr. Someone with no organization keeps the EMR overview."""
+    if (getattr(user, "organization", "") or "").strip():
         return "/ops"
     return "/overview"
 
