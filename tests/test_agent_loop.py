@@ -142,20 +142,17 @@ def test_edit_is_rebuilt_and_rechecked_before_it_counts(sandbox):
     assert v["status"] == "edited" and v["editedEdits"][1]["mod"] == "59" and v["newLines"][1]["mods"] == ["59"]
 
 
-def test_nothing_is_sent_without_a_test_clearinghouse(monkeypatch):
-    monkeypatch.delenv("BILLING_SANDBOX_ORGS", raising=False)
-    monkeypatch.delenv("CLAIMMD_TEST_ACCOUNT_KEY", raising=False)
-    c = _client("agent-noconn@example.com", "Agent No Conn Clinic")
-    p = _up(c, files_first()).json()["proposals"][0]
-    r = c.post(f"/api/agent/proposals/{p['id']}/approve", json={"confirm": True}).json()
-    assert r["status"] == "not_configured" and not r["ok"]
-    org = _org("agent-noconn@example.com")
-    with al.tenant(org) as db:
-        assert db.scalar(select(al.AgentSubmission).where(al.AgentSubmission.org_key == org)) is None
-    # never the production Claim.MD account, even if one is connected
+def test_a_real_clinic_never_reaches_a_test_or_production_clearinghouse(monkeypatch):
+    """A claim in Claim.MD's test account never reaches the payer but would look sent while its deadline ran out."""
     import clearinghouse as chx
+    monkeypatch.delenv("BILLING_SANDBOX_ORGS", raising=False)
+    monkeypatch.setenv("CLAIMMD_TEST_ACCOUNT_KEY", "test-key")
+    monkeypatch.setenv("CLAIMMD_TEST_ORGS", "Agent No Conn Clinic")            # even listed by mistake
     monkeypatch.setattr(chx, "connector_for", lambda o: (_ for _ in ()).throw(AssertionError("production connector used")))
-    assert al.phase1_connector(org) is None
+    assert al.phase1_connector("Agent No Conn Clinic") is None
+    monkeypatch.setenv("BILLING_SANDBOX_ORGS", "Agent No Conn Clinic|Other")
+    assert al.phase1_connector("Agent No Conn Clinic").label == "Claim.MD test account"
+    assert isinstance(al.phase1_connector("Other"), chx.Sandbox)
 
 
 def test_idempotency_one_send_even_if_called_twice_at_once(sandbox, monkeypatch):

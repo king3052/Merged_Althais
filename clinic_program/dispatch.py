@@ -38,7 +38,7 @@ def _cases_for(db: Session, org: str, f: ProgramFinding, kinds: List[str]):
     RC = recovery.RecoveryCase
     rows = db.scalars(select(RC).where(RC.org_key == org, RC.claim_id.in_(claims), RC.kind.in_(kinds))).all()
     busy = set(db.scalars(select(al.AgentProposal.case_id).where(al.AgentProposal.org_key == org,
-                                                                al.AgentProposal.status.in_(("open", "approved", "edited", "rejected")))))
+                                                                al.AgentProposal.status.in_(("open", "approved", "edited", "rejected", "withdrawn")))))
     for t in db.scalars(select(al.AgentTask).where(al.AgentTask.org_key == org, al.AgentTask.type == "fix_claim",
                                                    al.AgentTask.status.in_(("queued", "running", "proposed")))):
         try:
@@ -62,6 +62,10 @@ def dispatch(db: Session, org: str, fid: int, who: str) -> Dispatch:
     f = findings.get(db, org, fid)
     if f.status != "confirmed":
         raise DispatchError("Only a confirmed finding can be dispatched. Confirm it first.")
+    import agent_rollout
+    why = agent_rollout.paused(db, org)
+    if why:
+        raise DispatchError(why)
     if f.finding_type == "automation_candidate":
         return _record_request(db, org, f, who)
     agent = registry.match(db, org, f.finding_type)

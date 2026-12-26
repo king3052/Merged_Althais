@@ -150,3 +150,13 @@ def test_denial_patterns_with_codes_only_in_the_full_view(doc):
     full, shared = A.render(doc, "full", 1), A.render(doc, "shared")
     assert "Why your claims get denied" in full and "Why your claims get denied" in shared
     assert "Biggest patterns" in full and "Biggest patterns" not in shared
+
+
+def test_the_sample_never_goes_stale():
+    """About the same dollars on any day (holidays move a little), and no countdown that has already passed."""
+    base = A.sample(TODAY)["section_a"]["recoverable_now"]
+    for day in (dt.date(2026, 12, 28), dt.date(2027, 6, 15)):
+        s = A.sample(day)
+        assert abs(s["section_a"]["recoverable_now"] - base) < 0.1 * base
+        dates = [dt.date.fromisoformat(x) for x in re.findall(r"'deadline': '(\d{4}-\d\d-\d\d)'", str(s["section_a"]))]
+        assert dates and min(dates) > day

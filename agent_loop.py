@@ -17,8 +17,9 @@ Hard rules this module keeps
   * Every table carries org_key and every query filters on it. On Postgres the tables also have row-level security
     (enable_rls): a session sees only the clinic set with tenant(), so a missing filter can't leak another clinic's rows.
   * Nothing is submitted without a person's approval. There is no auto-submit.
-  * Submissions go only to the sandbox (test-mode clinics) or Claim.MD's TEST account (CLAIMMD_TEST_ACCOUNT_KEY). If
-    neither is set up, an approved item waits; it is never sent to production from here.
+  * Only test-mode clinics' submissions go anywhere electronically: the sandbox, or Claim.MD's TEST account for clinics
+    in CLAIMMD_TEST_ORGS. A real clinic's approved fix is handed to the clinic to send (agent_rollout.py).
+    Nothing is ever sent to a production clearinghouse from here.
   * A submission row with a unique idempotency key is written and committed BEFORE the clearinghouse is called, so a
     retry, a double click or a crash can never send the same fix twice. A send whose outcome is unknown is never
     retried automatically: a person checks Claim.MD first.
@@ -383,7 +384,7 @@ def move(db: Session, task: AgentTask, new: str, actor: str = "system", detail: 
             raise IllegalTransition("This task has been retried too many times; a person needs to look at it.")
         if db.scalar(select(AgentSubmission.id).join(AgentProposal, AgentProposal.id == AgentSubmission.proposal_id)
                      .where(AgentProposal.task_id == task.id, AgentProposal.org_key == task.org_key,
-                            AgentSubmission.status.in_(("sent", "sending", "unknown")))):
+                            AgentSubmission.status.in_(("sent", "sending", "unknown", "ready", "withdrawn")))):
             raise IllegalTransition("Something was already sent for this task, so it isn't retried.")
         task.retries += 1
     old, task.status = task.status, new
@@ -667,6 +668,10 @@ def _run_analysis(db: Session, task: AgentTask, actor: str):
     rec = reconcile(db, org, a.remits, actor)
     audit(db, org, actor, "remittance_read", task_id=task.id, inputs=tool_read_remittance(a),
           detail=f"{saved.get('created', 0)} new cases, {rec['reconciled']} reconciled")
+    import agent_rollout
+    if agent_rollout.paused(db, org):                # payments are still matched to what was sent; nothing new is proposed
+        db.commit()
+        return
     _, prof = current_profile(db, org)
     enabled = prof.get("enabledPlaybooks") or DEFAULT_PLAYBOOKS
     open_cases = set(db.scalars(select(AgentProposal.case_id).where(AgentProposal.org_key == org, AgentProposal.status.in_(("open", "approved", "edited")))))
@@ -815,9 +820,13 @@ def _task_of(db, p: AgentProposal) -> AgentTask:
     return db.scalar(select(AgentTask).where(AgentTask.org_key == p.org_key, AgentTask.id == p.task_id))
 
 
-def decide(db: Session, org: str, pid: int, who: str, decision: str, reason: str = "", edits: Optional[List[dict]] = None) -> AgentProposal:
-    """A person's decision. Rejections need a reason; edits are rebuilt and re-checked by the rules before they count."""
+def decide(db: Session, org: str, pid: int, who: str, decision: str, reason: str = "", edits: Optional[List[dict]] = None,
+           attested: bool = False) -> AgentProposal:
+    """A person's decision. Rejections need a reason; edits are rebuilt and re-checked by the rules before they count.
+    At a real clinic a coding change also needs attested: the person checked that the visit note supports it."""
+    import agent_rollout
     import recovery
+    signed: List[str] = []
     scope(db, org)
     p = db.scalar(select(AgentProposal).where(AgentProposal.org_key == org, AgentProposal.id == pid))
     if p is None:
@@ -836,6 +845,7 @@ def decide(db: Session, org: str, pid: int, who: str, decision: str, reason: str
             raise IllegalTransition("The checks found a problem in this proposal. Edit it, or reject it.")
         if p.kind in LETTER_KINDS and doc.get("placeholders"):
             raise IllegalTransition("Fill in the bracketed parts of the letter first (Edit).")
+        signed = agent_rollout.require_attestation(org, doc.get("edits"), attested)
         p.status = "approved"
     elif decision == "edit" and p.kind in LETTER_KINDS:
         import agent_letters
@@ -852,6 +862,7 @@ def decide(db: Session, org: str, pid: int, who: str, decision: str, reason: str
     elif decision == "edit":
         if not isinstance(edits, list) or not all(isinstance(e, dict) for e in edits):
             raise ValueError("Edits are a list of changes.")
+        signed = agent_rollout.require_attestation(org, edits, attested)
         case = db.scalar(select(recovery.RecoveryCase).where(recovery.RecoveryCase.org_key == org, recovery.RecoveryCase.id == p.case_id))
         if case is None:
             raise LookupError("The Recovery case is gone.")
@@ -868,6 +879,8 @@ def decide(db: Session, org: str, pid: int, who: str, decision: str, reason: str
          inputs={"proposal": p.id, "edits": edits, "reason": reason})
     audit(db, org, who, f"proposal_{p.status}", task_id=task.id, proposal_id=p.id, inputs={"edits": edits, "reason": reason},
           model=p.model, detail=(f"reason given" if reason else ""))
+    if signed:
+        audit(db, org, who, "coding_attested", task_id=task.id, proposal_id=p.id, detail=("the visit note supports " + ", ".join(signed))[:255])
     learn_playbooks(db, org)
     _notify(db, org, "decided", p)
     db.commit()
@@ -879,16 +892,17 @@ def decide(db: Session, org: str, pid: int, who: str, decision: str, reason: str
 # ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
 def phase1_connector(org: str):
-    """Sandbox for test-mode clinics, else Claim.MD's TEST account if its key is set. Never the production account."""
+    """Test-mode clinics only: the sandbox, or Claim.MD's TEST account when the clinic is also in CLAIMMD_TEST_ORGS. None for a
+    real clinic: a claim in a test account never reaches the payer, but would look sent while its deadline ran out."""
     import clearinghouse as chx
-    if chx.environment_for(org) == "sandbox":
-        return chx.Sandbox()
+    if not is_sandbox(org):
+        return None
     key = os.environ.get("CLAIMMD_TEST_ACCOUNT_KEY", "").strip()
-    if key:
+    if key and org in {x.strip() for x in os.environ.get("CLAIMMD_TEST_ORGS", "").split("|") if x.strip()}:
         c = chx.ClaimMD(key, environment="test")
         c.label = "Claim.MD test account"
         return c
-    return None
+    return chx.Sandbox()
 
 
 def idempotency_key(org: str, proposal_id: int, edits: List[dict]) -> str:
@@ -910,6 +924,12 @@ def submit(db: Session, org: str, pid: int, who: str) -> dict:
     case = db.scalar(select(recovery.RecoveryCase).where(recovery.RecoveryCase.org_key == org, recovery.RecoveryCase.id == p.case_id))
     if case is None:
         raise LookupError("The Recovery case is gone.")
+    import agent_rollout
+    if not is_sandbox(org):                          # a real clinic: prepared for the clinic to send, and counted once it says so
+        return agent_rollout.hand_off(db, org, p, task, case, doc, who)
+    why = agent_rollout.paused(db, org)
+    if why:
+        return {"ok": False, "status": "paused", "message": why + " Your approval is kept."}
     if p.kind in LETTER_KINDS:
         return _record_letter(db, org, p, task, case, doc, who)
     edits = doc.get("edited_edits") if doc.get("edited_edits") is not None else doc.get("edits", [])
@@ -920,10 +940,6 @@ def submit(db: Session, org: str, pid: int, who: str) -> dict:
         return {"ok": existing.status == "sent", "status": "already_" + existing.status, "submission": existing.id, "reference": existing.reference,
                 "environment": existing.environment, "message": existing.message}
     conn = phase1_connector(org)
-    if conn is None:
-        return {"ok": False, "status": "not_configured",
-                "message": "No test clearinghouse: set CLAIMMD_TEST_ACCOUNT_KEY (Claim.MD test account) or put this clinic in test mode. "
-                           "Nothing was sent; the approval is kept."}
     # claim the send: the row is committed before the clearinghouse is called
     if existing is None:
         s = AgentSubmission(org_key=org, proposal_id=p.id, idempotency_key=key, edi_sha=hashlib.sha256(edi.encode()).hexdigest(),
@@ -1161,7 +1177,9 @@ def reconcile(db: Session, org: str, remits: List["lm.Remit"], actor: str = "sys
         if not r.reversed:
             by_claim.setdefault(r.claim_id, []).append(r)
     for e in waiting:
-        newer = [r for r in by_claim.get(e.claim_ref, []) if (r.date or "") >= e.sent_day
+        sub = db.get(AgentSubmission, e.submission_id)
+        renumbered = sub.reference if sub is not None and sub.environment == "clinic" and sub.reference not in ("", "letter", e.claim_ref) else ""
+        newer = [r for r in by_claim.get(e.claim_ref, []) + (by_claim.get(renumbered, []) if renumbered else []) if (r.date or "") >= e.sent_day
                  and ((r.payer_claim_id and r.payer_claim_id != e.orig_payer_claim_id) or (r.date or "") > e.sent_day)]
         if not newer:
             continue

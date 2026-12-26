@@ -163,11 +163,11 @@ def path_choice() -> dict:
                 if not paths:
                     continue
                 got = registry.choose(SimpleNamespace(), "org", step)["path"]
-                avail = {"clearinghouse": ch, "ehr_api": ehr and step not in registry.WRITES, "screen": scr}
+                avail = {"clearinghouse": ch, "ehr_api": ehr and step not in registry.WRITES, "screen": scr, "clinic": True}
                 want = next((p for p in paths if avail[p]), "none")
                 total += 1
                 right += got == want
-                api_avail = any(avail[p] for p in paths if p != "screen")
+                api_avail = any(avail[p] for p in paths if p not in ("screen", "clinic"))
                 if api_avail and got == "screen":
                     rows.append({"step": step, "combo": (ch, ehr, scr)})
     finally:

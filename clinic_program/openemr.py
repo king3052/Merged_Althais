@@ -109,7 +109,7 @@ def seed_sql() -> str:
            "tax_id_type": "EI", "inactive": 0}
     out.append(f"UPDATE `facility` SET {', '.join(f'`{k}` = {_q(v)}' for k, v in fac.items())} WHERE `id` = {FACILITY_ID};")
     for key, (uid, fn, ln, npi) in PROVIDERS.items():
-        out.append(_row("users", {"id": uid, "username": "", "fname": fn, "lname": ln, "authorized": 1, "active": 1, "npi": npi,
+        out.append(_row("users", {"id": uid, "username": f"demo_{ln.lower()}", "fname": fn, "lname": ln, "authorized": 1, "active": 1, "npi": npi,
                                   "facility_id": FACILITY_ID, "facility": "Lone Star Urgent Care (synthetic)", "calendar": 1,
                                   "specialty": "Urgent care (synthetic)", "billname": f"{ln}, {fn}"}))
     for payer, (iid, cms) in PAYER_IDS.items():
@@ -289,6 +289,9 @@ def approve(db: Session, org: str, ids: List[int], who: str) -> int:
 
 def next_job(db: Session, org: str, staff_ref: str) -> Optional[dict]:
     """For the extension: the oldest approved job, with its workflow and values (handed only to an enrolled browser)."""
+    import agent_rollout
+    if agent_rollout.paused(db, org):
+        return None
     if db.scalar(select(EhrJob.id).where(EhrJob.org_key == org, EhrJob.status == "running", EhrJob.ran_on == staff_ref)):
         return None                                        # one at a time per browser
     j = db.scalar(select(EhrJob).where(EhrJob.org_key == org, EhrJob.status == "approved").order_by(EhrJob.id))
