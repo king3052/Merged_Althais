@@ -144,3 +144,16 @@ def test_a_site_approved_by_path_still_counts_as_approved_in_healthcare_mode():
     u, still, plain = json.loads(subprocess.run(["node", "-e", js], cwd=root, capture_output=True, text=True, check=True).stdout)
     assert u == "https://pay.test/provider-tools/eligibility/:x" and still
     assert "provider-tools" not in plain and "jane" not in u + plain
+
+
+def test_a_real_clinic_can_ask_for_a_fix_but_never_run_the_demo_agent(clinic, monkeypatch):
+    c, org = clinic
+    f = _insurance(c)
+    c.post(f"/api/program/findings/{f['id']}/decide", json={"decision": "confirmed", "note": ""})
+    monkeypatch.setenv("BILLING_SANDBOX_ORGS", "someone else")                                                           # the same clinic, no longer a test one
+    r = c.post(f"/api/program/findings/{f['id']}/ehr-fix", json={})
+    assert r.status_code == 400 and "test clinics" in r.json()["error"]
+    assert c.get("/api/program/ehr-jobs").json()["jobs"] == []
+    assert c.post(f"/api/program/findings/{f['id']}/dispatch").status_code == 200
+    d = c.get("/api/program").json()
+    assert d["dispatches"][0]["mode"] == "engineering" and d["engineering_cases"][0]["status"] == "open"

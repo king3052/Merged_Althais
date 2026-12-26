@@ -409,11 +409,21 @@ def register_hooks() -> None:
         oob.ENROLL_HOOKS.append(guide.on_enroll)
 
 
-def events(db: Session, org: str, period_id: Optional[int] = None) -> List[dict]:
-    q = select(WorkflowEvent).where(WorkflowEvent.org_key == org)
+MAX_EVENTS = 300_000                     # what one look at a clinic reads: weeks of work for a dozen people, and it fits the server
+
+
+def events(db: Session, org: str, period_id: Optional[int] = None, limit: int = MAX_EVENTS) -> List[dict]:
+    """The clinic's steps, oldest first; the newest `limit` of them if there are more (every number is per observed day, so
+    a shorter stretch gives the same picture). Read as plain columns with repeated text shared: a busy clinic's two weeks
+    took most of the server's memory as full database objects."""
+    import sys
+    E = WorkflowEvent
+    q = select(E.staff_ref, E.role, E.screen_template, E.action_type, E.ts, E.duration_ms, E.session_id).where(E.org_key == org)
     if period_id:
-        q = q.where(WorkflowEvent.period_id == period_id)
-    rmap = roles(db, org)
-    return [{"staff_ref": e.staff_ref, "role": rmap.get(e.staff_ref, e.role), "screen_template": e.screen_template,
-             "action_type": e.action_type, "ts": e.ts, "duration_ms": e.duration_ms, "session_id": e.session_id}
-            for e in db.scalars(q.order_by(WorkflowEvent.ts))]
+        q = q.where(E.period_id == period_id)
+    rmap, same = roles(db, org), sys.intern
+    out = []
+    for ref, role, tpl, act, ts, dur, ses in db.execute(q.order_by(E.ts.desc(), E.id.desc()).limit(limit).execution_options(yield_per=5000)):
+        out.append({"staff_ref": same(ref), "role": same(rmap.get(ref, role)), "screen_template": same(tpl), "action_type": same(act), "ts": ts, "duration_ms": dur, "session_id": same(ses)})
+    out.reverse()
+    return out

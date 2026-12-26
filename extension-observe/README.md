@@ -14,7 +14,7 @@ fields. Nothing on sites that aren't approved, or that the browser hasn't allowe
 Labels are redacted in the browser (`src/redact.ts`) and again on the server (`opsintel/observe.py`).
 
 ## Install (Chrome or Edge)
-1. In Althais, open **Observation** and press **Download the browser extension**. Unzip it.
+1. Open the personal link from your clinic (or `/observer`), press **Download the add-on**, and unzip it.
 2. Open `chrome://extensions` (Edge: `edge://extensions`), turn on **Developer mode**, press **Load unpacked** and pick
    the `althais-observer` folder.
 3. The setup page opens. Paste the enrollment key your administrator made for you, read what is collected, agree, and

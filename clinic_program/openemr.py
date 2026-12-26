@@ -336,6 +336,13 @@ def view(j: EhrJob) -> dict:
             "escalation": j.escalation, "updated_at": j.updated_at.isoformat() + "Z"}
 
 
+def _test_only(org: str, base: str) -> None:
+    if not is_test_host(base):
+        raise EhrError("EHR runs go only to a test system (localhost or a .test host) until the clinic's BAA and the vendor's terms allow more.")
+    if not al.is_sandbox(org):
+        raise EhrError("Agents run in an EHR only at test clinics today. Ask Althais to build this for your clinic: it needs your EHR vendor's permission first.")
+
+
 def create_insurance_jobs(db: Session, org: str, finding, who: str, base: str, portal: str) -> List[EhrJob]:
     """One job per appointment on the demo clinic's next working day, waiting for a person's approval. Appointments with a
     job still open are skipped; a finished one can be checked again. `portal` is Althais's own made-up payer portal."""
@@ -344,8 +351,7 @@ def create_insurance_jobs(db: Session, org: str, finding, who: str, base: str, p
         raise EhrError("Althais has no EHR workflow for this kind of finding yet.")
     if finding.status not in ("confirmed", "dispatched"):
         raise EhrError("Confirm the finding first.")
-    if not is_test_host(base):
-        raise EhrError("EHR runs go only to a test system (localhost or a .test host) until the clinic's BAA and the vendor's terms allow more.")
+    _test_only(org, base)
     if next((r.status for r in registry.entries(db, org) if r.agent_id == "insurance_check"), "") != "approval_required":
         raise EhrError("The insurance check agent is turned off for this clinic (Agent registry).")
     open_ = set(db.scalars(select(EhrJob.claim_id).where(EhrJob.org_key == org, EhrJob.workflow == INSURANCE["id"],
@@ -375,8 +381,7 @@ def create_jobs(db: Session, org: str, finding, who: str, base: str, limit: int 
         raise EhrError("Althais has no EHR workflow for this kind of finding yet.")
     if finding.status not in ("confirmed", "dispatched"):
         raise EhrError("Confirm the finding first.")
-    if not is_test_host(base):
-        raise EhrError("EHR runs go only to a test system (localhost or a .test host) until the clinic's BAA and the vendor's terms allow more.")
+    _test_only(org, base)
     have = set(db.scalars(select(EhrJob.claim_id).where(EhrJob.org_key == org, EhrJob.finding_id == finding.id)))
     out = []
     for cid in sorted(spec["claims"]):
@@ -418,7 +423,7 @@ def next_job(db: Session, org: str, staff_ref: str) -> Optional[dict]:
     if j is None:
         return None
     p = unseal(j.params, {}) or {}
-    if not is_test_host(p.get("base", "")):
+    if not is_test_host(p.get("base", "")) or not al.is_sandbox(org):
         j.status, j.escalation = "stopped", "Not a test system: refused."
         db.commit()
         return None

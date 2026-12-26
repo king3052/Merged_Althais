@@ -277,6 +277,9 @@ def tenant(org: str):
 
 def scope(db: Session, org: str) -> Session:
     """Pin an existing request session to one clinic: on Postgres every transaction it begins sets the tenant."""
+    was = db.info.get("agent_org")
+    if was and was != org and (db.new or db.dirty or db.deleted):
+        db.flush()                                            # what's queued belongs to the clinic pinned until now
     db.info["agent_org"] = org
     if db.in_transaction() and db.bind.dialect.name == "postgresql":
         db.execute(text("SELECT set_config(:k, :v, true)"), {"k": RLS_SETTING, "v": org})

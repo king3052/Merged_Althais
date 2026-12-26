@@ -53,7 +53,7 @@ fi
 
 gcloud run deploy "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --image "$IMAGE" \
   --service-account "$SA" --add-cloudsql-instances "$CONN" \
-  $INSTANCES --no-cpu-throttling --cpu 1 --memory 1Gi --concurrency 80 --timeout 300 \
+  $INSTANCES --no-cpu-throttling --cpu 1 --memory 2Gi --concurrency 80 --timeout 300 \
   --allow-unauthenticated --ingress all --execution-environment gen2 \
   --set-secrets "$SECRETS" --set-env-vars "$ENVS" \
   --startup-probe "httpGet.path=/api/health,initialDelaySeconds=5,periodSeconds=5,failureThreshold=24" \

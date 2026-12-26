@@ -83,6 +83,8 @@ def load(db, user, server: str) -> dict:
         raise PermissionError("The demo clinic loads only on the test site or for a clinic in test mode.")
     out = {}
     # 1. task mining: three made-up billers' recorded screens
+    import agent_loop as al
+    al.scope(db, org)
     out["mining"] = obs.load_demo(db, org, user.email, server)
     # 2. trials: the example protocol (made up: EXM-401-302) and 120 made-up patients from four exports
     torg = TP._org(user)
@@ -116,6 +118,8 @@ def load(db, user, server: str) -> dict:
     db.add(A.AutofillStore(org_key=ns, kind="records", key=RECORD_SET, title=RECORD_SET, basis="synthetic",
                            sealed=A.crypto_box.seal_text(json.dumps(recs), "autofill", "PHI_ENC_KEY"), created_by=user.email))
     out["autofill"] = {"records": len(recs)}
+    db.flush()
+    TP._scoped(db, torg)
     TP._audit(db, torg, user.email, "try.demo_loaded", "made-up clinic: task mining, protocol, 120 patients, record set")
     db.commit()
     return out

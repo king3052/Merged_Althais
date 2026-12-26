@@ -131,11 +131,29 @@ def test_a_period_ends_on_its_last_day_after_one_more_discovery_and_old_steps_go
         db.commit()
         assert upkeep.one(db, org) == ["discovery"] and upkeep.one(db, org) == []                 # once a night, not every hour
         last = dt.date.fromisoformat(p.end_date)
-        assert upkeep.one(db, org, dt.datetime.combine(last + dt.timedelta(days=1), dt.time(4))) == []       # 10 pm in Texas on the last day
+        assert "completed" not in upkeep.one(db, org, dt.datetime.combine(last + dt.timedelta(days=1), dt.time(4)))     # 10 pm in Texas on the last day
         assert "completed" in upkeep.one(db, org, dt.datetime.combine(last + dt.timedelta(days=1), dt.time(11)))
         assert observation.latest(db, org).status == "complete" and ob.policy(db, org).status == "paused"
         assert upkeep.one(db, org, dt.datetime.utcnow() + dt.timedelta(days=120)) == ["purged"]
         assert observation.events(db, org) == []
+
+
+def test_steps_sent_late_by_an_offline_laptop_still_set_off_the_nightly_run(clinic):
+    c, org, _ = clinic
+    _start(c, org)
+    c.post("/api/program/setup/sites", json={"sites": [{"match": "app.some-ehr.com", "app": "Our EHR"}]})
+    c.post("/api/program/period/activate")
+    with al.tenant(org) as db:
+        pid = observation.current(db, org).id
+
+        def add(day, tag):
+            for i, e in enumerate(synthetic.office_workflow(days=1, end=day)):
+                db.add(WorkflowEvent(org_key=org, period_id=pid, source=tag, source_event_id=f"{i:016x}", **{k: e[k] for k in ("staff_ref", "role", "screen_template", "action_type", "ts", "duration_ms", "session_id")}))
+            db.commit()
+        add(dt.date.today() - dt.timedelta(days=2), "a")
+        assert upkeep.one(db, org) == ["discovery"]
+        add(dt.date.today() - dt.timedelta(days=1), "b")                                          # happened before the last run, arrived after it
+        assert upkeep.one(db, org, dt.datetime.utcnow() + dt.timedelta(hours=21)) == ["discovery"]
 
 
 def test_working_days_follow_the_clinic_not_utc():

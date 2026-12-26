@@ -238,3 +238,16 @@ privacy filter blanked the approved path before the approval check. Clinics need
 
 **Tested** on a real OpenEMR 8.4.1 (6 of 8 appointments noted and read back, 2 handed to a person) and end to end against
 the stand-in (`tests/test_insurance_agent_e2e.py`, `tests/test_office_agents.py`).
+
+## 12. Watching a real clinic, start to finish
+
+1. **The clinic signs up.** Connecting a system can be skipped. Setup ends at **Watch your clinic** (`guide.py`, `/api/program/setup`).
+2. **The clinic sets it up:** agreement, dates, which sites to watch, and one personal link per staff member (7 days, one person).
+3. **Althais confirms the signed BAA** at `/admin/watching`. Collection can't start before this. The same page lists every clinic, who joined, and screens we didn't recognise.
+4. **Staff join** at `/observer` (public; the key is in the URL fragment, so it never reaches the server log). `/observer/consent` is the printable form. Set `OBSERVER_STORE_URL` once the add-on is in the Chrome Web Store.
+5. **It runs itself** (`upkeep.py`, hourly from `main.py`): discovery about once a day when new steps arrived, counting steps up to 3 days late; the period ends on its last day after one more discovery; steps past the retention are deleted.
+6. **The clinic confirms a finding** and presses **Ask Althais to fix this**. That opens an engineering case and alerts the team. It does not run an agent.
+
+Agents that work inside an EHR run only for clinics in `BILLING_SANDBOX_ORGS`; the server refuses the rest (`openemr._test_only`). Lifting that for a clinic needs its EHR vendor's permission.
+
+Not supported: EHRs that aren't web pages, a live payer connection, and reading a real EHR's schedule.

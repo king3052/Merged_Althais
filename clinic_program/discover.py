@@ -383,7 +383,7 @@ def workflow_findings(events: List[dict], hourly: float = DEFAULT_HOURLY) -> Lis
                             "volume", dollars=c["agent_hours_month"] * hourly, hours=c["agent_hours_month"], confidence="medium",
                             text=[f"Done about {c['runs_month']} times a month by {c['people']} people, typically {c['median_min']} min each: {c['hours_month']} hours a month.",
                                   f"{c['same_path']:.0%} of runs follow the same screens with a similar number of steps, so about {c['agent_hours_month']} of those hours are routine enough for an agent.",
-                                  "Althais already has an agent for this task. Nothing runs until a person approves." if has_agent(c) else
+                                  "Althais already has an agent for this task on test systems. Running it in your own EHR needs the EHR vendor's permission, and a person approves every run." if has_agent(c) else
                                   "Next step: someone who does it records it once with \"Record this task\" in the extension. Nothing runs until a person approves."],
                             counts={k: c[k] for k in ("runs", "runs_month", "median_min", "hours_month", "same_path", "routine", "agent_hours_month", "role", "people")}
                                    | {"path": c["path"]},

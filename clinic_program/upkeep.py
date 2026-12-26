@@ -20,6 +20,7 @@ from opsintel import observe as ob
 
 WHO = "Althais (scheduled)"
 EVERY_H = 20                          # at most about once a day per clinic
+LATE = dt.timedelta(days=3)           # how late a step may arrive and still set off a nightly run
 
 
 def orgs() -> List[str]:
@@ -41,8 +42,11 @@ def one(db, org: str, now: Optional[dt.datetime] = None) -> List[str]:
     if p is not None and p.status in ("active", "paused"):
         newest = db.scalar(select(func.max(WorkflowEvent.ts)).where(WorkflowEvent.org_key == org))
         last = _last_run(db, org)
-        fresh = newest is not None and (last is None or newest > int(last.replace(tzinfo=dt.timezone.utc).timestamp() * 1000))
         over = observation.is_over(p, now)
+        # A laptop that was offline sends its steps late, so steps from just before the last run still count as new,
+        # and the last run of a period always happens.
+        since = None if last is None else int((last - LATE).replace(tzinfo=dt.timezone.utc).timestamp() * 1000)
+        fresh = newest is not None and (over or since is None or newest > since)
         if fresh and (over or last is None or now - last >= dt.timedelta(hours=EVERY_H)):
             findings.run_discovery(db, org, WHO)
             did.append("discovery")

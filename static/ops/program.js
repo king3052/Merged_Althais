@@ -6,11 +6,12 @@
   'use strict';
   var S = null;
   var money = function (v) { return '$' + Math.round(v || 0).toLocaleString(); };
-  var REF = { outcomes: 'Outcomes', variance: 'Internal variance', rules: 'Rules', volume: 'How often it happens', peers: 'Peers' };
+  var REF = { outcomes: 'Outcomes', variance: 'Compared within your clinic', rules: 'Rules', volume: 'How often it happens', peers: 'Peers' };
   var STATUS = { proposed: 'orange', confirmed: 'blue', dispatched: 'purple', resolved: 'green', rejected: 'gray', superseded: 'gray', recorded: 'orange', compiled: 'blue', dry_run_ok: 'green', pending: 'orange', accepted: 'green', open: 'orange', recorded: 'green', waiting: 'orange', approved: 'blue', running: 'blue', done: 'green', stopped: 'red' };
   var AGENT = { insurance_check: 'Insurance check', denials: 'Denials', appeals: 'Appeals', pre_send: 'Pre-send check', coding_feedback: 'Coding feedback', autofill: 'Autofill' };
   function put(u, b) { return j(u, { method: 'PUT', body: JSON.stringify(b || {}) }); }
-  function pill(s) { return '<span class="pill ' + (STATUS[s] || 'gray') + '">' + e(s) + '</span>'; }
+  var WORDS = { proposed: 'new', dispatched: 'being fixed', superseded: 'replaced', dry_run_ok: 'tested' };      // what a clinic reads for our status names
+  function pill(s) { return '<span class="pill ' + (STATUS[s] || 'gray') + '">' + e(WORDS[s] || String(s).replace(/_/g, ' ')) + '</span>'; }
   async function load() { S = await j('/api/program'); return S; }
   // Every button handler gets its arguments, with the button itself last (onclick="OpsProgram.x(1,'y',this)").
   function act(fn) {
@@ -49,13 +50,13 @@
     // time findings lead with hours (the dollars are only those hours at the staff rate); billing findings lead with dollars
     var hrs = f.estimated_hours_per_month, usd = f.estimated_dollars;
     var nums = hrs ? hrs + ' h/mo' + (usd ? ' <span class="small muted" style="font-weight:400">≈ ' + money(usd) + ' of staff time</span>' : '') : usd ? money(usd) + '/mo' : f.finding_type === 'slow_handoff' ? 'A wait, not staff time' : 'Delay or risk: not priced';
-    var cand = f.finding_type === 'automation_candidate', who = cand ? roleName(f.evidence.counts.role) : '', ready = f.ehr_workflow === 'openemr_insurance_check';
-    var agent = ready ? 'Agent ready: insurance check' : cand ? 'Opportunity: record it once, then an agent runs it' : f.matched_agent_id ? (AGENT[f.matched_agent_id] || f.matched_agent_id) : 'No agent for this yet';
+    var cand = f.finding_type === 'automation_candidate', who = cand ? roleName(f.evidence.counts.role) : '', ready = S.test_mode && f.ehr_workflow === 'openemr_insurance_check';
+    var agent = !S.test_mode && !S.has_claims ? (f.status === 'dispatched' ? 'Althais is working on it' : 'Confirm it, then ask Althais to fix it') : ready ? 'Agent ready: insurance check' : cand ? 'Opportunity: record it once, then an agent runs it' : f.matched_agent_id ? (AGENT[f.matched_agent_id] || f.matched_agent_id) : 'No agent for this yet';
     var btns = '';
     if (f.status === 'proposed') btns = '<button class="btn sm" onclick="OpsProgram.decide(' + f.id + ',\'confirmed\',this)">Confirm</button><button class="btn sm ghost" onclick="OpsProgram.decide(' + f.id + ',\'rejected\',this)">Not a problem</button>';
     if (ready && (f.status === 'confirmed' || f.status === 'dispatched')) btns = '<button class="btn sm" onclick="OpsProgram.ehrFix(' + f.id + ',this)">Check the next day\'s appointments</button>';
-    else if (f.status === 'confirmed' && S.admin) btns = '<button class="btn sm" onclick="OpsProgram.dispatch(' + f.id + ',this)">' + (cand ? 'Ask ' + e(who) + ' to record it' : 'Dispatch to ' + e(f.matched_agent_id ? (AGENT[f.matched_agent_id] || f.matched_agent_id) : 'engineering')) + '</button>';
-    if (f.ehr_fixable && (f.status === 'confirmed' || f.status === 'dispatched'))
+    else if (f.status === 'confirmed' && S.admin) btns = '<button class="btn sm" onclick="OpsProgram.dispatch(' + f.id + ',this)">' + (!S.test_mode && (cand || !f.matched_agent_id || f.matched_agent_id === 'autofill') ? 'Ask Althais to fix this' : cand ? 'Ask ' + e(who) + ' to record it' : 'Dispatch to ' + e(f.matched_agent_id ? (AGENT[f.matched_agent_id] || f.matched_agent_id) : 'engineering')) + '</button>';
+    if (S.test_mode && f.ehr_fixable && (f.status === 'confirmed' || f.status === 'dispatched'))
       btns += '<button class="btn sm ghost" onclick="OpsProgram.ehrFix(' + f.id + ',this)">Fix these visits in OpenEMR</button>';
     var peer = f.evidence.peer ? '<div class="small muted">Peers (' + f.evidence.peer.group_size + ' clinics): ' + e(String(f.evidence.peer.peers)) + '</div>' : '';
     return '<div class="panel pg-f" id="pg-f' + f.id + '"><div class=pg-fh><div><b>' + e(f.title) + '</b><div class="small muted">' + e(REF[f.reference_point_used] || f.reference_point_used) +
@@ -88,8 +89,8 @@
         (c.owner ? ' · ' + e(c.owner) : '') + '</span></span><span>' + pill(c.status) + (S.admin ? next.map(function (n) {
           return ' <button class="btn sm ghost" onclick="OpsProgram.caseTo(' + c.id + ',\'' + n + '\',this)">' + n + '</button>'; }).join('') : '') + '</span></div>';
     }).join('');
-    return '<div class=panel><div class=pf-ph><b>Dispatches</b></div><div class=tm-pb>' + (rows || '<div class="muted small">Nothing dispatched yet.</div>') + '</div></div>' +
-      '<div class=panel><div class=pf-ph><b>Engineering cases</b><span class="small muted">A person builds, tests and approves each agent. Nothing auto-deploys.</span></div><div class=tm-pb>' +
+    return (S.test_mode || S.has_claims ? '<div class=panel><div class=pf-ph><b>Dispatches</b></div><div class=tm-pb>' + (rows || '<div class="muted small">Nothing dispatched yet.</div>') + '</div></div>' : '') +
+      '<div class=panel><div class=pf-ph><b>' + (S.test_mode || S.has_claims ? 'Engineering cases' : 'What Althais is fixing') + '</b><span class="small muted">People at Althais build and test each fix. Nothing changes here by itself.</span></div><div class=tm-pb>' +
       (cases || '<div class="muted small">None.</div>') + '</div></div>';
   }
   // Agent work in the EHR: jobs a person approves; the extension runs them in the browser where the EHR is signed in
@@ -141,7 +142,7 @@
     return header('Findings', (S.has_claims ? 'What Althais found in this clinic\'s own records and observed work, priced in dollars and hours against reference points: payer outcomes, the clinic\'s own best performers, billing rules. ' :
       'Where this clinic\'s time goes, found by watching how the work gets done and comparing it with the clinic\'s own best. ') +
       (open ? open + ' waiting for your answer.' : ''), btn) + mapHTML(M) + '<div class=pg-wrap><div>' + body + '</div><div><div id=pg-ehr></div>' + dispatchesHTML() + '</div></div>' +
-      '<h2 style="margin:26px 0 10px">Agent registry</h2>' + registryHTML();
+      (S.test_mode || S.has_claims ? '<h2 style="margin:26px 0 10px">Agent registry</h2>' + registryHTML() : '');
   }
 
   // ── Observation period ─────────────────────────────────────────────────────────────────────────────────────
