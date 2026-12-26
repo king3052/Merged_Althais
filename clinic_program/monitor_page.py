@@ -106,9 +106,15 @@ def everything() -> dict:
     for c in out:
         c["attention"] = attention(c)
     level = {"bad": 0, "warn": 1, "info": 2}
-    need = sorted(({"org": c["org"], "test": c["test"], **a} for c in out for a in c["attention"]), key=lambda a: (a["test"], level[a["level"]], a["org"]))
+    import tenancy
+    sep = tenancy.status()
+    ours = [] if sep["ok"] is not False else [{"org": "Every clinic", "test": False, "level": "bad", "tab": "clinics", "sub": sep["why"],
+                                              "text": "Clinics aren't kept separate in the database, so real clinics are locked"}]
+    ours += [{"org": o, "test": False, "level": "bad", "tab": "clinics", "text": "Locked: its name is too close to another clinic's",
+              "sub": f"It would share records with {first}. Rename it to unlock it."} for o, first in sorted(sep["locked"].items())]
+    need = ours + sorted(({"org": c["org"], "test": c["test"], **a} for c in out for a in c["attention"]), key=lambda a: (a["test"], level[a["level"]], a["org"]))
     out.sort(key=lambda c: (c["test"], {"active": 0, "pending_consent": 1, "paused": 2, "complete": 3}.get(c.get("status"), 4), c["org"].lower()))
-    return {"clinics": out, "attention": need, "at": dt.datetime.utcnow().isoformat() + "Z"}
+    return {"clinics": out, "attention": need, "separation": sep, "at": dt.datetime.utcnow().isoformat() + "Z"}
 
 
 def _admin(request: Request):

@@ -33,7 +33,8 @@ router = APIRouter()
 
 
 def namespace(org: str) -> str:
-    return "org_" + re.sub(r"[^a-z0-9]+", "_", (org or "").strip().lower()).strip("_")
+    import tenancy
+    return tenancy.namespace(org)
 
 
 def keys_for(db: Session, org: str) -> list:
@@ -51,8 +52,6 @@ def pin(db: Session, key: str) -> None:
     import agent_loop
     agent_loop.scope(db, key)
     db.execute(text("SELECT 1"))                 # begins the transaction, which sets the pin
-    if db.bind.dialect.name == "postgresql":
-        db.execute(text("SELECT set_config(:k, :v, true)"), {"k": agent_loop.RLS_SETTING, "v": key})
 
 
 def counts(db: Session, org: str) -> dict:
@@ -98,7 +97,11 @@ def export_zip(db: Session, org: str) -> bytes:
         n_files = 0
         if "payment_files" in tables:
             import monitor
-            for f in db.scalars(select(monitor.PaymentFile).where(monitor.PaymentFile.org_key.in_(keys))):
+            files = []
+            for k in keys:                       # one key at a time, like the tables above
+                pin(db, k)
+                files += db.scalars(select(monitor.PaymentFile).where(monitor.PaymentFile.org_key == k)).all()
+            for f in files:
                 try:
                     body = crypto_box.open_text(f.sealed, "payfile", "PHI_ENC_KEY")
                 except Exception:

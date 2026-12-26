@@ -294,8 +294,8 @@ def claim_txn(db, org: str) -> str:
 
 def claims_namespace(user: User) -> str:
     """The claim store's key for a clinic (same derivation as main._org_namespace)."""
-    base = (user.organization or user.email or "unknown").strip().lower()
-    return "org_" + re.sub(r"[^a-z0-9]+", "_", base).strip("_")
+    import tenancy
+    return tenancy.namespace(user.organization, user.email)
 
 
 def is_owner(user: User) -> bool:
@@ -2540,10 +2540,13 @@ async def webhook(partner: str, request: Request, db: Session = Depends(get_db))
     except ValueError:
         return JSONResponse({"error": "bad json"}, status_code=400)
     ref = str(ev.get("account") or "")
-    row = next((r for r in db.scalars(select(BillingProfile)) if json.loads(r.data or "{}").get("webhookRef") == ref), None) if ref else None
+    import tenancy
+    with tenancy.as_system(db):          # the partner names an account, not a clinic
+        row = next((r for r in db.scalars(select(BillingProfile)) if json.loads(r.data or "{}").get("webhookRef") == ref), None) if ref else None
     if not row:
         return JSONResponse({"error": "unknown account"}, status_code=404)
     org = row.org_key
+    tenancy.pin(db, org)
     env = chx.environment_for(org)
     connector = chx.connector_for(org)
     if connector.name != partner or not connector.capabilities.get("webhooks"):

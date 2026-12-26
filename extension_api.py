@@ -34,6 +34,7 @@ from sqlalchemy import select as sa_select
 from sqlalchemy.orm import Session
 
 import emr_connect as ec
+import tenancy
 import icd10
 from auth import OrgSettings, _org_namespace, get_db, require_biller
 
@@ -65,13 +66,19 @@ def _auth(db, authorization):
     m = re.fullmatch(r"Bearer\s+(\d{1,9})\.([A-Za-z0-9_\-]{20,80})", authorization or "")
     if not m:
         return None
-    row = db.get(OrgSettings, int(m.group(1)))
+    with tenancy.as_system(db):          # the token says which row; the row says whose it is
+        row = db.get(OrgSettings, int(m.group(1)))
     if not row or row.category != CATEGORY:
         return None
     h = _hash(m.group(2))
     for t in _doc(row).get("tokens", []):
         if hmac.compare_digest(t.get("h", ""), h):
-            return row.org_key, f"{row.id}", t.get("uid")
+            from auth import User
+            u = db.get(User, t["uid"]) if t.get("uid") else None
+            got = row.org_key, f"{row.id}", t.get("uid")
+            same = u is not None and tenancy.namespace(u.organization, u.email) == got[0]
+            tenancy.pin(db, tenancy.key_of(u) if same else got[0])
+            return got
     return None
 
 

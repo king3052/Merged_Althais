@@ -53,6 +53,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 import agent_loop as al
 import observe_mining as om
+import tenancy
 from auth import Base, engine
 
 router = APIRouter()
@@ -323,8 +324,8 @@ def pair(code: str) -> Optional[str]:
     """A pairing code (any clinic) -> a device token, once. The code is found by its hash; the clinic comes from its row."""
     from auth import SessionLocal
     with SessionLocal() as db:
-        d = db.scalar(select(ObsDevice).where(ObsDevice.pair_hash == _h(str(code or "").strip().upper()), ObsDevice.token_hash == "",
-                                              ObsDevice.revoked_at.is_(None)))
+        d = tenancy.owned(db, select(ObsDevice).where(ObsDevice.pair_hash == _h(str(code or "").strip().upper()), ObsDevice.token_hash == "",
+                                                      ObsDevice.revoked_at.is_(None)))
         if d is None or (d.pair_expires and d.pair_expires < _now()):
             return None
         org = d.org_key
@@ -346,7 +347,7 @@ def device_of(authorization: str):
     if not tok.startswith("obs_"):
         return None
     with SessionLocal() as db:
-        d = db.scalar(select(ObsDevice).where(ObsDevice.token_hash == _h(tok), ObsDevice.revoked_at.is_(None)))
+        d = tenancy.owned(db, select(ObsDevice).where(ObsDevice.token_hash == _h(tok), ObsDevice.revoked_at.is_(None)))
         if d is None:
             return None
         return d.org_key, d.id, d.staff_id

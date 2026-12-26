@@ -130,8 +130,15 @@ def make_client(timeout=25, max_retries=0):
     return Groq(api_key=os.environ.get("GROQ_API_KEY"), timeout=timeout, max_retries=max_retries)
 
 
+def _claude_allowed() -> bool:
+    """Like make_client: on the live servers Claude is only called inside Google Cloud, never on Anthropic's API with a plain key."""
+    return os.environ.get("CLAUDE_ON_VERTEX") == "1" or not os.environ.get("K_SERVICE") or os.environ.get("ALLOW_UNCOVERED_AI") == "1"
+
+
 def anthropic_client(timeout=60.0, max_retries=1):
-    """Claude: Anthropic's API, or Claude on Vertex AI (same Google Cloud BAA) with CLAUDE_ON_VERTEX=1."""
+    """Claude: Claude on Vertex AI (inside the Google Cloud project) with CLAUDE_ON_VERTEX=1, or Anthropic's API off the live servers."""
+    if not _claude_allowed():
+        return _Refuses()
     import anthropic
     if os.environ.get("CLAUDE_ON_VERTEX") == "1":
         return anthropic.AnthropicVertex(project_id=PROJECT or None, region=os.environ.get("CLAUDE_VERTEX_REGION") or LOCATION,
@@ -141,7 +148,7 @@ def anthropic_client(timeout=60.0, max_retries=1):
 
 def claude_ready() -> bool:
     """Whether Claude can be called: an Anthropic key, or Claude on Vertex switched on."""
-    return bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN") or os.environ.get("CLAUDE_ON_VERTEX") == "1")
+    return _claude_allowed() and bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN") or os.environ.get("CLAUDE_ON_VERTEX") == "1")
 
 
 def status() -> dict:

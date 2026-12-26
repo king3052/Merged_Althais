@@ -18,6 +18,7 @@ import dental_rcm as rcm
 import dental_rules
 import dental_vendors as vendors
 import dental_x12 as x12
+import tenancy
 from dental_api import router, public, need, C, patient, patient_dict, coverage, history, balance, providers, today, _age, fee_for
 
 
@@ -930,7 +931,7 @@ def _base():
 
 
 def _pay_req(db, token):
-    r = db.scalar(select(m.PaymentRequest).where(m.PaymentRequest.token == token)) if len(token) > 20 else None
+    r = tenancy.owned(db, select(m.PaymentRequest).where(m.PaymentRequest.token == token)) if len(token) > 20 else None
     if not r or (dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) - r.created).days > 30:
         raise HTTPException(404, "This payment link has expired. Call the office for a new one.")
     return r

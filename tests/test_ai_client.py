@@ -57,7 +57,7 @@ def test_groq_stays_the_default_and_health_answers():
     import main
     assert ai_client.PROVIDER == "groq" and ai_client.status()["provider"] == "groq"
     r = TestClient(main.app).get("/api/health")
-    assert r.status_code == 200 and r.json() == {"ok": True, "ai": "groq"}
+    assert r.status_code == 200 and r.json() == {"ok": True, "ai": "groq", "clinics_separate": True}
 
 
 def test_claude_ready_counts_vertex(monkeypatch):

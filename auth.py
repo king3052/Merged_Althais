@@ -26,6 +26,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import update as sa_update, create_engine, String, Integer, DateTime, Text, UniqueConstraint, select, text, func
 from sqlalchemy.orm import declarative_base, sessionmaker, Mapped, mapped_column, Session
 import bcrypt
+import tenancy   # keeping clinics apart: one key each, every request pinned to one
 import jwt  # PyJWT
 
 # ──────────────────────────────────────────────────────────────────────────
@@ -159,8 +160,7 @@ class EmailVerificationToken(Base):
 
 def _org_namespace(user) -> str:
     """Return a stable, filesystem-safe org key for scoping DB rows to an org."""
-    safe = re.sub(r'[^a-z0-9]+', '_', (user.organization or 'default').lower()).strip('_')
-    return f"org_{safe or 'default'}"
+    return tenancy.namespace(user.organization, getattr(user, "email", "") or "")
 
 
 from sqlalchemy.types import TypeDecorator as _TypeDecorator
@@ -260,7 +260,7 @@ class UserActivity(Base):
 def record_activity(db, user, kind: str, count: int = 1) -> None:
     """Never lets a logging problem break the action being logged."""
     try:
-        db.add(UserActivity(user_id=user.id, org_key=(user.organization or "").strip(), kind=kind, count=max(1, int(count or 1))))
+        db.add(UserActivity(user_id=user.id, org_key=tenancy.key_of(user), kind=kind, count=max(1, int(count or 1))))
     except Exception:
         pass
 
@@ -524,6 +524,8 @@ def current_user(request: Request, db: Session = Depends(get_db)):
         return None
     if u is not None and getattr(u, "active", 1) == 0:
         return None   # paused by the clinic's admin
+    if u is not None:
+        tenancy.signed_in(db, u)   # from here this request sees one clinic only
     return u
 
 
@@ -676,7 +678,8 @@ def register(
     org = organization.strip()
     # Sign-up only ever starts a new clinic. Joining an existing one takes an invitation from its admins
     # (Staff > Onboarding, or Manager): typing a clinic's name must not grant access to its records.
-    if org and db.scalar(select(User.id).where(func.lower(func.trim(User.organization)) == org.lower()).limit(1)):
+    # Nor a name that would share its records key ("Mesa Clinic." and "Mesa Clinic"): tenancy.py.
+    if org and tenancy.taken(db, org):
         return JSONResponse({"error": "That practice already uses Althais. Ask one of its admins to invite you."}, status_code=403)
     new_clinic = True
     user = User(
@@ -689,6 +692,7 @@ def register(
     db.add(user)
     db.commit()
     db.refresh(user)
+    tenancy.signed_in(db, user)
 
     # A brand-new clinic starts on the plan chosen in the admin console (joining an existing clinic keeps its plan)
     if new_clinic and prefs["new_clinic_plan"] != "suite":
@@ -754,6 +758,7 @@ def login(
         if getattr(user, "must_change_password", 0):
             return JSONResponse({"error": "That invitation was cancelled or replaced. Use the newest invitation email from your clinic."}, status_code=403)
         return JSONResponse({"error": "Your clinic’s admin has paused this account. Ask them to turn it back on."}, status_code=403)
+    tenancy.signed_in(db, user)   # the password was right: the clinic's own sign-in rules can be read now
     if user.mfa_enabled and not org_test_clinic(user, db):
         # the password was right: the code from the authenticator app finishes the sign-in (security.login_mfa).
         # A test clinic (set in /admin) skips it, even for people who turned two-step login on.
@@ -771,6 +776,7 @@ def finish_sign_in(request: Request, db: Session, user: User, detail: str = "") 
         if not accept_pending_invites(db, user):
             return JSONResponse({"error": "Your invitation has expired or was cancelled. Ask your clinic to send a new one."}, status_code=403)
 
+    tenancy.signed_in(db, user)   # accepting an invitation can have moved them to that clinic
     # Track login stats
     user.failed_logins = 0
     user.login_count = (user.login_count or 0) + 1
@@ -1684,7 +1690,10 @@ def current_admin(request: Request) -> bool:
     token = request.cookies.get(ADMIN_COOKIE)
     if not token:
         return False
-    return verify_admin_token(token, request)
+    if not verify_admin_token(token, request):
+        return False
+    tenancy.verified_admin()   # the admin console reads every clinic
+    return True
 
 
 def require_admin(request: Request):
@@ -2152,7 +2161,6 @@ async def admin_clinic_start(org_key: str, request: Request, db: Session = Depen
 async def admin_rename_clinic(org_key: str, request: Request, db: Session = Depends(get_db), _: bool = Depends(require_admin)):
     """Rename a clinic. Its name is also its key, so every table that stores it is updated in one transaction."""
     import re as _re
-    from sqlalchemy import inspect as _inspect
     if org_key.startswith("user:") or not _clinic_exists(db, org_key):
         return JSONResponse({"error": "Not found."}, status_code=404)
     name = _re.sub(r"\s+", " ", str((await request.json()).get("name") or "")).strip()
@@ -2160,7 +2168,7 @@ async def admin_rename_clinic(org_key: str, request: Request, db: Session = Depe
         return JSONResponse({"error": "Enter the clinic's name (2 to 120 characters)."}, status_code=400)
     if name == org_key:
         return {"ok": True, "org_key": name}
-    if name.lower() != org_key.lower() and name.lower() in _clinic_names(db):
+    if tenancy.taken(db, name, but=org_key):
         return JSONResponse({"error": "A clinic with that name is already in Althais."}, status_code=409)
     import clinic_data
     from clinic_program import observation
@@ -2168,27 +2176,15 @@ async def admin_rename_clinic(org_key: str, request: Request, db: Session = Depe
     if observation.current(db, org_key) is not None:         # staff's add-ons are enrolled under the clinic's name
         return JSONResponse({"error": "This clinic is being watched, and its staff's add-ons are tied to its name. End its observation period first, then rename it."}, status_code=409)
     try:
-        tables = _org_key_tables(db)                         # looked up before anything is locked
-        if db.bind.dialect.name == "postgresql":
-            db.execute(text("SET LOCAL lock_timeout = '8s'"))
-        forced = [r[0] for r in db.execute(text("SELECT relname FROM pg_class WHERE relforcerowsecurity"))] if db.bind.dialect.name == "postgresql" else []
-        for t in forced:                                     # a row can't move between clinics under row-level security: lifted inside this transaction only
-            db.execute(text(f'ALTER TABLE "{t}" NO FORCE ROW LEVEL SECURITY'))
-        for table in tables:
-            db.execute(text(f'UPDATE "{table}" SET org_key = :new WHERE org_key = :old'), {"new": name, "old": org_key})
+        tenancy.move_clinic(db, org_key, name)
         for u in db.scalars(select(User)):
             if (u.organization or "").strip() == org_key:
                 u.organization = name
-        db.flush()
-        for t in forced:
-            db.execute(text(f'ALTER TABLE "{t}" FORCE ROW LEVEL SECURITY'))
-        import agent_loop
-        clinic_data.pin(db, name)
-        agent_loop.resign_after_rename(db, name, org_key)
         db.commit()
     except Exception:
         db.rollback()
         return JSONResponse({"error": "Could not rename the clinic. Nothing was changed."}, status_code=500)
+    tenancy.refresh_locked(db)
     log_admin_action(db, "clinic_renamed", target=name, detail=f"Renamed {org_key} to {name}")
     return {"ok": True, "org_key": name}
 
@@ -2256,7 +2252,7 @@ async def admin_add_clinic(request: Request, db: Session = Depends(get_db), _: b
         return JSONResponse({"error": "Practice type must be medical or dental."}, status_code=400)
     if len(name) < 2 or len(name) > 120:
         return JSONResponse({"error": "Enter the clinic's name (2 to 120 characters)."}, status_code=400)
-    if name.lower() in _clinic_names(db):
+    if tenancy.taken(db, name):
         return JSONResponse({"error": "A clinic with that name is already in Althais."}, status_code=409)
     if not products or any(p not in PRODUCTS for p in products):
         return JSONResponse({"error": "Choose at least one tool."}, status_code=400)
@@ -2322,6 +2318,7 @@ async def admin_remove_clinic(org_key: str, request: Request, db: Session = Depe
         db.rollback()
         return JSONResponse({"error": "Could not delete the clinic. Nothing was changed."}, status_code=500)
     cert = clinic_data.certificate(org_key, before, len(members), dt.datetime.utcnow())
+    tenancy.refresh_locked(db)
     log_admin_action(db, "clinic_deleted", target=org_key,
                      detail=f"Deleted {org_key} and {len(members)} account{'' if len(members) == 1 else 's'}: " + (", ".join(u.email for u in members) or "none")
                      + " CERTIFICATE " + _json.dumps(cert))

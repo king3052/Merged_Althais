@@ -35,6 +35,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 import crypto_box
 import lost_money as lm
+import tenancy
 from auth import Base, ROLE_LEVELS, SessionLocal, current_user, engine, get_db, require_user
 
 router = APIRouter()
@@ -1037,6 +1038,7 @@ def digest_unsubscribe(t: str = "", db: Session = Depends(get_db)):
         assert tok.get("p") == "recovery-digest-off"
     except Exception:
         return HTMLResponse("<p style='font-family:sans-serif'>This link isn't valid.</p>", status_code=400)
+    tenancy.pin(db, tok["o"])
     row, data = _settings(db, tok["o"])
     off = set(data.get("off") or [])
     off.add(tok["e"])

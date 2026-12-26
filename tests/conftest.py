@@ -19,3 +19,27 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if os.environ.get("ENVELOPE_LOCAL") == "1":      # the whole suite with envelope encryption: keys made up front, as at startup
     import key_store
     key_store.ensure_keys()
+
+
+# Some tests swap the sign-in for a made-up person (app.dependency_overrides). The real sign-in is what tells tenancy.py whose request it
+# is, so the swap has to say so too, or Postgres rightly shows that request nothing.
+import tenancy  # noqa: E402
+
+_box_init = tenancy._Box.__init__
+
+
+def _box_with_overrides(self):
+    _box_init(self)
+    main, auth = sys.modules.get("main"), sys.modules.get("auth")
+    swaps = getattr(getattr(main, "app", None), "dependency_overrides", None) or {}
+    for dep, fake in swaps.items():
+        name = getattr(dep, "__name__", "")
+        if name in ("require_admin", "current_admin"):
+            self.admin = True
+        elif name in ("current_user", "require_user", "require_biller", "_user") or name in ("_check", "check"):
+            u = fake()
+            if isinstance(u, auth.User) or hasattr(u, "organization"):
+                self.org = tenancy.key_of(u)
+
+
+tenancy._Box.__init__ = _box_with_overrides
