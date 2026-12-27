@@ -154,8 +154,9 @@ def known(task_key: str) -> Tuple[str, str]:
     return "", stage
 
 
-def stage_of(finding_type: str, task_key: str) -> str:
-    if task_key:
-        return known(task_key)[1]
+def stage_of(finding_type: str, task_key: str, screen: str = "") -> str:
+    """task_key: the finding's task. screen: for a queue between two roles, the screen the work waits on."""
+    if task_key or screen:
+        return known(task_key or screen)[1]
     return {"denial_pattern": "paid", "provider_denial_rate": "billing", "payer_shift": "paid", "missed_charges": "billing", "coding_risk": "billing", "no_response": "paid",
             "fixable_denials": "paid", "underpayment": "paid"}.get(finding_type, "")

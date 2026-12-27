@@ -29,11 +29,24 @@
 
   // The discovery agent's map: every task it saw, where it happens, how long it takes, and what it found there.
   function mins(s) { return s >= 90 ? (s / 60).toFixed(1) + ' min' : s + ' s'; }
+  // The clinic's day as one line, booking to getting paid: where the hours go and where the problems are. Click a stage to see only that.
+  var STAGE = '', ALLROWS = false;
+  function lineHTML(M) {
+    var st = (M.stages || []).filter(function (s) { return s.tasks || s.problems; });
+    if (st.length < 3) return '';                              // only a corner of the clinic was watched: there's no line to draw yet
+    var top = Math.max.apply(null, st.map(function (s) { return s.hours_month; })) || 1;
+    return '<div class=pl role=group aria-label="From booking to getting paid">' + st.map(function (s) {
+      return '<button class="pl-s' + (STAGE === s.id ? ' on' : '') + '" aria-pressed=' + (STAGE === s.id) + ' onclick="OpsProgram.stage(\'' + s.id + '\')"><b>' + e(s.label) + '</b><span class=pl-h>' + s.hours_month.toLocaleString() + ' h a month</span>' +
+        '<i class=pl-b><i style="width:' + Math.max(3, Math.round(s.hours_month / top * 100)) + '%"></i></i><span class="pl-p' + (s.problems ? ' has' : '') + '">' + (s.problems ? plural(s.problems, 'problem') : 'Nothing found') + '</span></button>';
+    }).join('') + '</div>';
+  }
   function mapHTML(M, more) {
     if (!M.tasks || !M.tasks.length) return '';
     var top = M.tasks[0].hours_month || 1, apps = M.apps;
     var stat = function (n, l) { return '<div><b>' + n.toLocaleString() + '</b><span>' + l + '</span></div>'; };
-    var rows = M.tasks.map(function (t, i) {
+    var shown = M.tasks.filter(function (t) { return !STAGE || t.stage === STAGE; }), extra = STAGE || ALLROWS || shown.length <= 8 ? 0 : shown.length - 6;
+    if (extra) shown = shown.slice(0, 6);
+    var rows = shown.map(function (t, i) {
       var total = t.path.reduce(function (a, p) { return a + p.seconds; }, 0) || 1;
       var path = t.path.slice(0, 6).map(function (p) { return '<span class="dm-s a' + (apps.indexOf(p.app) % 5) + '">' + e(p.screen) + '</span>'; }).join('<i>→</i>') + (t.path.length > 6 ? '<i>→ …</i>' : '');
       var flags = t.flags.map(function (f) { return '<a class="pill ' + (f.label === 'Agent could do it' ? 'purple' : 'orange') + '" href="#findings" onclick="OpsProgram.show(' + f.finding + ');return false">' + e(f.label) + '</a>'; }).join(' ');
@@ -44,7 +57,8 @@
         '<p class="small muted">' + t.people + ' people (' + e(t.role) + ') did this ' + t.runs + ' times while Althais watched. ' + Math.round(t.same_path * 100) + '% went the same way' + (t.ways > 1 ? '; there were ' + t.ways + ' ways of doing it' : '') + '.</p></div></details>';
     }).join('');
     return '<div class="panel dm" id=dm><div class=dm-hd><div><b>What the discovery agent saw</b><p class="small muted">' + M.people + ' people over ' + M.days + ' working days. It keeps which screens, in what order and for how long. Never names, typed values or screenshots.</p></div>' +
-      '<div class=dm-stats>' + stat(M.steps, 'steps watched') + stat(M.runs, 'pieces of work') + stat(M.tasks.length, 'kinds of task') + stat(M.findings, 'findings') + '</div></div>' + (more || '') + rows + '</div>';
+      '<div class=dm-stats>' + stat(M.steps, 'steps watched') + stat(M.runs, 'pieces of work') + stat(M.tasks.length, 'kinds of task') + stat(M.findings, 'findings') + '</div></div>' + (more || '') + lineHTML(M) + rows +
+      (extra ? '<button class="btn ghost dm-all" onclick="OpsProgram.allRows()">Show the other ' + extra + ' kinds of work</button>' : '') + '</div>';
   }
 
   function card(f) {
@@ -140,17 +154,24 @@
     try { M = await j('/api/program/map'); } catch (x) {}
     var open = S.findings.filter(function (f) { return f.status === 'proposed'; }).length;
     var empty = !S.findings.length;
-    var btn = '<div class=row>' + (S.admin && S.test_mode && !M.steps && !S.has_claims ? '<button class="btn" onclick="OpsProgram.demoOffice(this)">Load demo clinic</button>' +
-        '<details class=dm-more><summary class="btn ghost">Billing demos</summary><div><button class="btn sm ghost" onclick="OpsProgram.demo(this)">Load SYNTHETIC clinic</button><button class="btn sm ghost" onclick="OpsProgram.demoEmr(this)">Load OpenEMR demo clinic</button></div></details>' : '') +
+    var btn = '<div class=row>' + (S.admin && S.test_mode && !M.steps && !S.has_claims ? '<button class="btn" onclick="OpsProgram.demoFull(this)">Load demo clinic</button>' +
+        '<details class=dm-more><summary class="btn ghost">Other demos</summary><div><button class="btn sm ghost" onclick="OpsProgram.demoOffice(this)">Front desk only (smaller)</button><button class="btn sm ghost" onclick="OpsProgram.demo(this)">Load SYNTHETIC clinic</button><button class="btn sm ghost" onclick="OpsProgram.demoEmr(this)">Load OpenEMR demo clinic</button></div></details>' : '') +
       (M.steps || S.has_claims ? '<button class="btn ghost" onclick="OpsProgram.discover(this)">Check again now</button>' : '') + '</div>';
     // new ones first. A card keeps its place while you're on the page, so the next button is where you just clicked
     var rank = { proposed: 0, confirmed: 1, dispatched: 2, resolved: 3 }, by = function (f) { return SEAT[f.id] != null ? SEAT[f.id] : 1000 + (rank[f.status] == null ? 4 : rank[f.status]); };
     var list = S.findings.slice().sort(function (a, b) { return by(a) - by(b); });
     list.forEach(function (f, i) { SEAT[f.id] = i; });
-    var body = empty ? '<div class="hm-list hm-ok"><i style="background:var(--muted)"></i><span>Nothing found yet. ' + (M.steps ? 'Althais needs to see a task a couple of dozen times before it says anything about it.' : S.admin ? '<a href="#program" style="text-decoration:underline">Set up watching</a> and findings appear here after the first night.' : 'Findings appear here once your clinic’s admin sets up watching.') + '</span></div>' : list.map(card).join('');
+    if (STAGE && !(M.stages || []).some(function (s) { return s.id === STAGE; })) STAGE = '';
+    var here = list.filter(function (f) { return !STAGE || f.stage === STAGE; });
+    // Work that isn't a problem, only routine: kept apart once there's a lot of it, so the problems aren't buried. One with an agent ready stays on top.
+    var calm = here.filter(function (f) { return f.finding_type === 'automation_candidate' && f.status === 'proposed' && !(S.test_mode && f.ehr_workflow); });
+    if (calm.length > 3 && calm.length < here.length) here = here.filter(function (f) { return calm.indexOf(f) < 0; }); else calm = [];
+    var name = STAGE ? (M.stages.filter(function (s) { return s.id === STAGE; })[0] || {}).label : '';
+    var body = empty ? '<div class="hm-list hm-ok"><i style="background:var(--muted)"></i><span>Nothing found yet. ' + (M.steps ? 'Althais needs to see a task a couple of dozen times before it says anything about it.' : S.admin ? '<a href="#program" style="text-decoration:underline">Set up watching</a> and findings appear here after the first night.' : 'Findings appear here once your clinic’s admin sets up watching.') + '</span></div>' : (here.length ? here.map(card).join('') : '<div class="hm-list hm-ok"><i style="background:var(--muted)"></i><span>Nothing to fix in this part of the clinic.</span></div>') +
+      (calm.length ? '<details class=pg-more id=pg-calm><summary>Routine work an agent could take (' + calm.length + ')</summary>' + calm.map(card).join('') + '</details>' : '');
     var fixing = S.engineering_cases.length || S.dispatches.length, tech = S.test_mode || S.has_claims;
     return header('Findings', open ? plural(open, 'finding') + ' to look at. Say which are real problems; nothing changes until you do.' : empty ? 'Where the clinic’s time goes, and what’s worth fixing.' : 'You’ve answered everything here. New findings appear as Althais learns more.', btn) +
-      '<div id=pg-ehr></div>' + mapHTML(M) + (empty ? '' : '<h2>What to fix</h2>') + body +
+      '<div id=pg-ehr></div>' + mapHTML(M) + (empty ? '' : '<h2 id=pg-fixh>What to fix' + (name ? ': ' + e(name.toLowerCase()) : '') + (name ? ' <button class="btn sm ghost" onclick="OpsProgram.stage(\'\')">Show every stage</button>' : '') + '</h2>') + body +
       (tech ? '<details class=pg-more><summary>For Althais: what was handed to whom, and the agent registry</summary>' + dispatchesHTML() + registryHTML() + '</details>' : fixing ? '<div class=pg-more>' + dispatchesHTML() + '</div>' : '');
   }
 
@@ -295,6 +316,9 @@
       return post('/api/program/vbc/' + id + '/decide', { decision: d, reason: reason || '' });
     }),
     vbcDemo: act(function () { return post('/api/program/vbc/demo'); }),
+    demoFull: act(function () { return post('/api/program/demo?dataset=full'); }),
+    stage: function (id) { STAGE = STAGE === id ? '' : id; if (location.hash !== '#findings') location.hash = 'findings'; else route(); },
+    allRows: function () { ALLROWS = true; route(); },
     demoOffice: act(function () { return post('/api/program/demo?dataset=office'); }),
     // Where a clinic that hasn't started (or is waiting) should go next; '' once there's something to look at
     nextStep: async function () {
@@ -317,7 +341,7 @@
           open.map(function (f) { return '<a class=dm-fx href="#findings" onclick="OpsProgram.show(' + f.id + ')"><span>' + e(f.title) + '</span><b>' + (f.estimated_hours_per_month ? f.estimated_hours_per_month + ' h/mo' : f.estimated_dollars ? money(f.estimated_dollars) + '/mo' : 'a wait') + '</b>' + pill(f.status) + '</a>'; }).join('') + '</div>' : '');
       } catch (x) { return ''; }
     },
-    show: function (id, n) { var c = document.getElementById('pg-f' + id); if (!c && (n || 0) < 20) { if (!n) location.hash = 'findings'; setTimeout(function () { OpsProgram.show(id, (n || 0) + 1); }, 200); } if (c) { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); c.classList.add('hl'); setTimeout(function () { c.classList.remove('hl'); }, 2400); } },
+    show: function (id, n) { var c = document.getElementById('pg-f' + id); if (!c && (n || 0) < 20) { if (!n) location.hash = 'findings'; setTimeout(function () { OpsProgram.show(id, (n || 0) + 1); }, 200); } if (!c && STAGE) { STAGE = ''; route(); } if (c) { var d = c.closest('details:not([open])'); if (d) d.open = true; c.scrollIntoView({ block: 'center', behavior: 'smooth' }); c.classList.add('hl'); setTimeout(function () { c.classList.remove('hl'); }, 2400); } },
     demoEmr: act(function () { return post('/api/program/demo?dataset=openemr'); }),
     ehrFix: act(function (id) { GO_EHR = true; return post('/api/program/findings/' + id + '/ehr-fix', { base: 'http://localhost:8300', limit: 5 }); }),
     ehrApprove: async function (btn) {

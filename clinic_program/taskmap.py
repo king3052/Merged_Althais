@@ -8,9 +8,11 @@ import bisect
 from collections import defaultdict
 from typing import Dict, List
 
-from clinic_program import discover, mining
+from clinic_program import discover, mining, screens
 
-FLAG = {"automation_candidate": "Agent could do it", "rework_loop": "Loops back", "slow_task": "Uneven", "double_entry": "Typed twice"}
+FLAG = {"automation_candidate": "Agent could do it", "rework_loop": "Loops back", "slow_task": "Uneven", "double_entry": "Typed twice",
+        "rejected_submit": "Sent back", "status_chasing": "Checked over and over", "abandoned": "Not finished", "after_hours": "After hours", "one_person": "One person only",
+        "skipped_step": "Step skipped", "copy_paste": "Copied by hand", "searching": "Searching", "backlog": "Piling up", "interrupted": "Interrupted", "waiting_on": "Waiting"}
 
 
 def _screen(tpl: str) -> dict:
@@ -38,7 +40,7 @@ def _where(runs: List[dict], by_session: Dict, path: List[str]) -> List[dict]:
 def build(events: List[dict], findings: List[dict]) -> dict:
     """events as observation.events() returns them; findings as findings.ranked() returns them."""
     if not events:
-        return {"steps": 0, "days": 0, "people": 0, "apps": [], "runs": 0, "tasks": [], "findings": 0}
+        return {"steps": 0, "days": 0, "people": 0, "apps": [], "runs": 0, "tasks": [], "stages": [], "findings": 0}
     ts, days = mining.tasks(events), mining.observed_days(events)
     by_staff: Dict[str, List[dict]] = defaultdict(list)
     for e in sorted(events, key=lambda e: e["ts"]):
@@ -46,7 +48,7 @@ def build(events: List[dict], findings: List[dict]) -> dict:
     by_staff = {k: (v, [e["ts"] for e in v]) for k, v in by_staff.items()}
     flags: Dict[str, List[dict]] = defaultdict(list)
     for f in findings:
-        key = (f.get("task_key") or "")
+        key = f.get("task_key") or ((f.get("evidence") or {}).get("counts") or {}).get("task_key") or ""
         if key and f["finding_type"] in FLAG:
             flags[key].append({"finding": f["id"], "label": FLAG[f["finding_type"]]})
     by_key: Dict[str, List[dict]] = defaultdict(list)
@@ -65,13 +67,18 @@ def build(events: List[dict], findings: List[dict]) -> dict:
         role, who = max(role_people.items(), key=lambda kv: len(kv[1]))
         n_month = mining.per_month(len(runs), days)
         med = mining.median([r["ms"] for r in runs])
-        out.append({"key": key, "name": discover.task_name(key), "runs": len(runs), "runs_month": round(n_month), "median_min": round(med / 60000, 1),
+        out.append({"key": key, "stage": screens.known(key)[1], "name": discover.task_name(key), "runs": len(runs), "runs_month": round(n_month), "median_min": round(med / 60000, 1),
                     "hours_month": round(med / 3_600_000 * n_month, 1), "people": len({r["staff_ref"] for r in runs}),
                     "role": role.replace("_", " ") if len(who) >= discover.ROLE_MIN and role != "unknown" else "staff",
                     "same_path": round(top[1] / len(runs), 2), "ways": len(paths), "apps": sorted({_screen(s)["app"] for r in runs for s in r["path"]}),
                     "path": _where(runs, by_staff, top[0].split(" > ")), "flags": flags.get(key, [])})
     out.sort(key=lambda t: -t["hours_month"])
-    return {"steps": len(events), "days": days, "people": len(by_staff), "apps": sorted({a for t in out for a in t["apps"]}), "runs": len(ts), "tasks": out,
+    line = []                                             # the clinic's work from booking to paid, in the order it happens
+    for sid, label in screens.STAGES:
+        mine = [t for t in out if t["stage"] == sid]
+        line.append({"id": sid, "label": label, "tasks": len(mine), "hours_month": round(sum(t["hours_month"] for t in mine)),
+                     "problems": sum(1 for f in findings if f.get("stage") == sid and f["finding_type"] not in discover.OPPORTUNITIES)})
+    return {"steps": len(events), "days": days, "stages": line, "people": len(by_staff), "apps": sorted({a for t in out for a in t["apps"]}), "runs": len(ts), "tasks": out,
             "findings": len(findings)}
 
 

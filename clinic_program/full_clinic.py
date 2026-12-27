@@ -8,6 +8,7 @@ EXPECT is the answer key: (finding type, task name). It is never read by the dis
 from __future__ import annotations
 
 import datetime as dt
+import functools
 import random
 from typing import Dict, List, Optional, Tuple
 
@@ -60,6 +61,7 @@ S: Dict[str, Tuple[str, str, str]] = {                    # key: (app, address, 
 }
 
 
+@functools.lru_cache(maxsize=None)
 def tpl(key: str) -> str:
     app, url, name = S[key]
     return screens.template(app, EMR + url, name)
