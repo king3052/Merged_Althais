@@ -80,6 +80,37 @@ def test_an_invited_person_joins_with_their_role_and_their_link_works_once(clini
     assert c.post("/api/program/setup/people", json={"people": []}).status_code == 400
 
 
+def test_the_staff_list_offers_who_is_at_this_clinic_and_not_who_already_has_a_link(clinic):
+    import staff_onboarding as so
+    c, org, tag = clinic
+    pick = lambda: [(p["name"], p["role"]) for p in c.get("/api/program/setup").json()["staff"]]
+    with auth.SessionLocal() as db:
+        me = db.scalar(select(auth.User).where(auth.User.organization == org))
+        me.full_name = "Ana Owner"
+        for i, (n, role, o, on) in enumerate([("Bo Desk", "front_desk", org, 1), ("Cy Same", "provider", org, 1), ("Cy Same", "viewer", org, 1),
+                                              ("Gone Person", "biller", org, 0), ("Other Clinic", "biller", org + " West", 1)]):
+            db.add(auth.User(email=f"s{i}-{tag}@example.test", password_hash="x", full_name=n, organization=o, role=role, claims_submitted=0, onboarding_complete=1, active=on, email_verified=1))
+        db.commit()
+    with al.tenant(org) as db:
+        row, doc = so.load_staff(db, org)
+        doc["people"] += [{"id": "p1", "name": "Dee Nurse", "role": "Nurse"}, {"id": "p2", "name": "bo desk", "role": "Front Desk"}]
+        so.save_staff(db, org, row, doc)
+        db.commit()
+    assert pick() == [("Ana Owner", "manager"), ("Bo Desk", "front_desk"), (f"Cy Same (s1-{tag}@example.test)", "clinician"),
+                      (f"Cy Same (s2-{tag}@example.test)", "other"), ("Dee Nurse", "clinician")]
+    _start(c, org)
+    c.post("/api/program/setup/people", json={"people": [{"name": "Bo Desk", "role": "front_desk"}]}, headers=HOST)
+    assert "Bo Desk" not in [n for n, _ in pick()]
+    biller = _client(f"bill-{tag}@example.test", org, "biller")
+    assert biller.get("/api/program/setup").status_code == 403
+
+
+def test_job_titles_become_roles():
+    got = {t: guide._job(t) for t in ("Front Desk", "Medical Assistant", "NP / PA", "Biller", "Practice Manager", "Volunteer", "Patient Coordinator", "Certified Coder")}
+    assert got == {"Front Desk": "front_desk", "Medical Assistant": "clinician", "NP / PA": "clinician", "Biller": "biller", "Practice Manager": "manager",
+                   "Volunteer": "other", "Patient Coordinator": "other", "Certified Coder": "coder"}
+
+
 def test_a_screen_is_named_from_a_fixed_list_and_the_heading_itself_is_never_kept(clinic):
     c, org, _ = clinic
     _start(c, org)
