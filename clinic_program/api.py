@@ -93,6 +93,26 @@ def task_map(request: Request, db=Depends(_db)):
     return taskmap.for_org(db, org)
 
 
+@router.get("/api/agents/status")
+def agents_status(request: Request, db=Depends(_db)):
+    """What each built agent is doing now, for the orbs (agent_status.py). Billing agents are marked hidden until the
+    clinic has given claim files, as everywhere else in the console."""
+    u, org, bad = _who(request, db, "viewer")
+    if bad:
+        return bad
+    from auth import ROLE_LEVELS
+    from clinic_program import agent_status, home
+    out = agent_status.view(db, org)
+    if ROLE_LEVELS.get(u.role or "viewer", 0) < ROLE_LEVELS["biller"]:
+        db.commit()
+        return JSONResponse(home.staff_agents(out), headers={"Cache-Control": "no-store"})
+    claims = _has_claims(db, org)
+    for a in out["agents"]:
+        a["hidden"] = a["tone"] == "revenue" and not claims and a["state"] == "watching"
+    db.commit()
+    return JSONResponse(out, headers={"Cache-Control": "no-store"})
+
+
 @router.get("/api/program")
 def state(request: Request, db=Depends(_db)):
     u, org, bad = _who(request, db, "biller")
@@ -262,6 +282,8 @@ async def engineering(cid: int, request: Request, db=Depends(_db)):
     u, org, bad = _who(request, db, "admin")
     if bad:
         return bad
+    if not al.is_sandbox(org):                           # Althais builds the fix, so Althais says how far it is (/admin, Requests)
+        return JSONResponse({"error": "Althais updates this as the fix is built."}, status_code=403)
     b = await _body(request)
     try:
         c = dispatch.move_case(db, org, cid, str(b.get("status") or ""), u.email, str(b.get("note") or ""))

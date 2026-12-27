@@ -44,6 +44,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 import crypto_box
 import lost_money as lm
+import tenancy
 from auth import Base, SessionLocal, current_user, engine, get_db
 
 router = APIRouter()
@@ -404,7 +405,7 @@ def revoke(db, org: str, aid: int) -> int:
 
 def open_share(token: str) -> Optional[dict]:
     with SessionLocal() as db:
-        s = db.scalar(select(AssessmentShare).where(AssessmentShare.token_hash == _sha((token or "").encode())))
+        s = tenancy.owned(db, select(AssessmentShare).where(AssessmentShare.token_hash == _sha((token or "").encode())))
         if not s or s.revoked or s.expires_at < _now():
             return None
         try:

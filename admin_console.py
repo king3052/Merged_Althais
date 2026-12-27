@@ -1,8 +1,9 @@
 """The Althais admin console (/admin): the founders' view across every clinic, in the Ops console's look.
 
 Same admin sign-in and the same admin APIs as before (auth.py, security.py, clinic_data.py, demo_data.py, ops_alerts.py,
-agent_review.py, billing_activation.py); the previous page stays at /admin/classic. New here: System, which puts email,
-encryption, AI and agent status, alerts, the clearinghouse and demo data on one page.
+agent_review.py, billing_activation.py); the previous page stays at /admin/classic. Overview, Requests and each clinic's live state
+come from clinic_program/monitor_page.py and refresh by themselves. System puts email, encryption, AI, alerts, the clearinghouse and demo
+data on one page.
 """
 from __future__ import annotations
 
@@ -82,7 +83,18 @@ td{padding:10px 14px;border-bottom:1px solid var(--line2);vertical-align:middle}
 .use{display:grid;grid-template-columns:1fr 1fr;gap:8px}.use div{background:var(--card);border:1px solid var(--line2);border-radius:10px;padding:9px 11px;font-size:12.5px;color:var(--ink2)}.use b{display:block;font-size:17px;font-weight:500;color:var(--ink)}
 .spark{display:flex;align-items:flex-end;gap:2px;height:44px}.spark i{flex:1;background:var(--ink);opacity:.75;border-radius:2px 2px 0 0;min-height:1px}
 .plan{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}.plan ul{margin:8px 0 0;padding-left:18px;color:var(--ink2);font-size:13px}
-@media(max-width:820px){.app{flex-direction:column;height:auto}.side{width:auto}.main{margin:0 10px 10px}}
+.orb-w{display:inline-flex;align-items:center;gap:10px;min-width:0}.orb-x{display:flex;flex-direction:column;gap:1px;min-width:0}.orb-c{flex:none;display:inline-block;width:40px;height:40px}.orb-c canvas{display:block;width:100%;height:100%}.orb-c.off{opacity:.35;filter:grayscale(1)}.orb-c.none,.orb-t.none{display:none}
+.orb-t{display:block;font-size:12.5px;line-height:1.4;color:var(--muted)}.orb-t b{font-weight:600;color:var(--ink2)}.orb-t.needs b{color:var(--orange)}.orb-t.failed b,.orb-t .orb-e{color:var(--red)}.orb-t.working b{color:var(--blue)}.orb-t.done b{color:var(--green)}.orb-t .orb-e{display:block}
+.ag{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px 18px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:22px}.kpis>*{padding:15px 18px;border-left:1px solid var(--line2);background:var(--panel)}.kpis>*:first-child{border-left:0}.kpis .k{color:var(--ink2);font-size:13px}.kpis .v{font-size:25px;font-weight:500;letter-spacing:-.01em;margin:3px 0 1px;font-variant-numeric:tabular-nums}.kpis .s{color:var(--muted);font-size:12.5px}
+.need{display:flex;align-items:center;gap:14px;padding:13px 18px;border-bottom:1px solid var(--line2)}.need:last-child{border-bottom:0}.need:hover{background:var(--card)}.need i{width:9px;height:9px;border-radius:50%;flex:none;background:var(--muted)}.need.bad i{background:var(--red)}.need.warn i{background:#d08a2e}.need .tx .t,.need .tx .sb{white-space:normal}
+.sect{margin:0 0 26px}.sect>h2{font-size:17px;margin:0 0 11px}.okay{padding:16px 18px;color:var(--ink2);display:flex;gap:11px;align-items:center}.okay i{width:9px;height:9px;border-radius:50%;background:var(--green)}
+.steps6{display:flex;gap:4px;margin:10px 0 6px}.steps6 i{flex:1;height:6px;border-radius:9px;background:var(--gray-bg)}.steps6 i.on{background:var(--ink)}
+.rq{padding:16px 18px;border-bottom:1px solid var(--line2)}.rq:last-child{border-bottom:0}.rq .tools{margin-top:10px}.kvs{display:grid;grid-template-columns:130px 1fr;gap:7px 14px;font-size:13.5px}.kvs span:nth-child(odd){color:var(--muted)}
+.ckl{list-style:none;margin:8px 0 0;padding:0;font-size:13px}.ckl li{padding:3px 0;color:var(--ink2)}.ckl li.ok::before{content:'✓ ';color:var(--green)}.ckl li.no::before{content:'○ ';color:var(--muted)}
+.fresh{font-size:12.5px;color:var(--muted)}.fresh.bad{color:var(--red)}
+@media(max-width:900px){.kpis{grid-template-columns:1fr 1fr}.kpis>*:nth-child(3){border-left:0}.kpis>*:nth-child(n+3){border-top:1px solid var(--line2)}}
+@media(max-width:820px){.app{flex-direction:column;height:auto}.side{width:auto;padding:12px 14px 6px;position:sticky;top:0;z-index:20;background:var(--bg)}.brand{padding-bottom:8px}.nav{display:flex;gap:4px;overflow-x:auto}.nav .sec,.side .theme,.side .foot{display:none}.nav a{white-space:nowrap;padding:8px 11px}.nav a svg{display:none}.main{margin:0;border-radius:0;border-width:1px 0 0;overflow:visible}.view{padding:22px 14px 50px}h1{font-size:26px}.panel{overflow-x:auto}.head .tools input{width:100%!important}}
 </style></head><body>
 <div class=app>
 <aside class=side>
@@ -90,14 +102,17 @@ td{padding:10px 14px;border-bottom:1px solid var(--line2);vertical-align:middle}
   <nav class=nav id=nav></nav>
   <div class=theme id=theme role=group aria-label="Color theme"></div>
   <div class=foot><b style="color:var(--ink);font-weight:500">Althais team</b><span id=sess></span>
-    <a href="/admin/watching">Clinics being watched</a><a href="/admin/agents">Agent rollout</a><a href="/admin/classic">Classic admin (brand colors, palette)</a><a href="/ops">Ops console</a><button id=logout>Sign out</button></div>
+    <a href="/admin/classic">Classic admin (brand colors)</a><button id=logout>Sign out</button></div>
 </aside>
 <main class=main><div class=view id=view></div></main>
 </div>
 <div class=drawer id=drawer hidden><div class=in id=drawerIn></div></div>
+<script src="/static/ops/althais-orb.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// A value as a JavaScript string inside an onclick attribute. Clinic names come from sign-up: never put one there any other way.
+const q=s=>e(JSON.stringify(String(s??'')));
 const money=v=>'$'+Number(v||0).toLocaleString(undefined,{maximumFractionDigits:0});
 const when=iso=>{if(!iso)return'never';const s=(Date.now()-new Date(iso))/1000;if(s<60)return'just now';if(s<3600)return Math.round(s/60)+'m ago';if(s<86400)return Math.round(s/3600)+'h ago';if(s<86400*30)return Math.round(s/86400)+'d ago';return new Date(iso).toLocaleDateString()};
 const day=iso=>iso?new Date(iso).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'';
@@ -110,9 +125,10 @@ const I={overview:'<rect x=3.5 y=3.5 width=7 height=7 rx=1.5 /><rect x=13.5 y=3.
  clinics:'<path d="M4 20V9l8-5 8 5v11"/><path d="M9.5 20v-5h5v5M12 8.5v3M10.5 10h3"/>',accounts:'<circle cx=9 cy=8 r=3 /><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx=17 cy=9 r=2.3 /><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/>',
  plans:'<rect x=4 y=4.5 width=16 height=15 rx=2 /><path d="M8 9h8M8 12.5h8M8 16h5"/>',
  settings:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx=16 cy=7 r=2 /><circle cx=10 cy=17 r=2 />',system:'<rect x=3.5 y=4.5 width=17 height=11.5 rx=2 /><path d="M8.5 20h7M12 16v4"/>',
+ requests:'<path d="M4 13.5 6.5 5h11L20 13.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20"/>',
  audit:'<path d="M12 3.5 19.5 6v5.5c0 4.5-3.2 8-7.5 9-4.3-1-7.5-4.5-7.5-9V6z"/><path d="M9 12h6M9 15h4"/>'};
 const ico=(k,s=17)=>`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round>${I[k]}</svg>`;
-const NAV=[['Workspace',[['overview','Overview'],['clinics','Clinics'],['accounts','Accounts']]],['Configuration',[['plans','Plans & tools'],['settings','Settings'],['system','System'],['audit','Audit log']]]];
+const NAV=[['Workspace',[['overview','Overview'],['requests','Requests'],['clinics','Clinics'],['accounts','Accounts']]],['Configuration',[['plans','Plans & tools'],['settings','Settings'],['system','System'],['audit','Audit log']]]];
 const PLAN_KEYS=['suite','scribe','coding','insurance','staff'];
 const PLANS={suite:['Full Suite','All of Althais for the whole practice. Comes with Althea unless switched off.',['Overview, tasks, AI inbox and analytics','EMR: patients, charts, schedule and Scribe','Revenue: claims, denials, appeals, payments, coding review','Staff workspace']],
  scribe:['Scribe','Record a visit and get a signed SOAP note.',['Write a note from a recording or transcript','Drafts, signing, copy and download']],
@@ -127,7 +143,7 @@ const shownOrgs=()=>D.set.hide_test_accounts?D.orgs.filter(o=>!o.test_clinic):D.
 const inactive=u=>!u.last_login||(Date.now()-new Date(u.last_login))/864e5>Number(D.set.inactive_after_days||30);
 const planPills=o=>(o.products.length?o.products.map(k=>`<span class=pill>${e((PLANS[k]||[k])[0])}</span>`).join(' '):'<span class="pill red">No access</span>')+(o.althea?' <span class="pill purple">Althea</span>':'');
 async function load(){const [u,o,s]=await Promise.all([j('/api/admin/users'),j('/api/admin/orgs'),j('/api/admin/settings')]);D.users=u;D.orgs=o;D.set=s}
-function nav(active){$('nav').innerHTML=NAV.map(([g,items])=>`<div class=sec>${g}</div>`+items.map(([k,l])=>{const n=k==='clinics'?shownOrgs().length:k==='accounts'?shownUsers().length:'';
+function nav(active){$('nav').innerHTML=NAV.map(([g,items])=>`<div class=sec>${g}</div>`+items.map(([k,l])=>{const n=k==='requests'?openReq().length||'':k==='clinics'?shownOrgs().length:k==='accounts'?shownUsers().length:'';
  return `<a href="#${k}" class="${k===active?'on':''}">${ico(k)}<span>${l}</span>${n!==''?`<span class=n>${n}</span>`:''}</a>`}).join('')).join('')}
 function theme(){try{return localStorage.getItem('althais-ops-theme')||'system'}catch(x){return'system'}}
 function setTheme(t){try{localStorage.setItem('althais-ops-theme',t)}catch(x){}if(t==='system')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t);drawTheme()}
@@ -136,49 +152,101 @@ drawTheme();
 $('logout').onclick=async()=>{await fetch('/admin/logout',{method:'POST',credentials:'same-origin'});location.href='/admin/login'};
 const head=(t,lead,tools)=>`<div class=head><div><h1>${t}</h1><p class=lead>${lead}</p></div><div class=tools>${tools||''}</div></div>`;
 
-// ── Overview ──
-function vOverview(){const us=shownUsers(),os=shownOrgs(),logins=us.reduce((a,u)=>a+(u.login_count||0),0),mrr=os.reduce((a,o)=>a+(o.mrr||0),0);
- const week=us.filter(u=>u.last_login&&(Date.now()-new Date(u.last_login))<7*864e5).length,newM=us.filter(u=>u.created_at&&(Date.now()-new Date(u.created_at))<30*864e5).length;
- const counts=PLAN_KEYS.map(k=>[PLANS[k][0],os.filter(o=>o.products.includes(k)).length]).concat([['No access',os.filter(o=>!o.products.length).length],['+ Althea',os.filter(o=>o.althea).length]]);
- const max=Math.max(1,...counts.map(c=>c[1]));
- const byE=Object.fromEntries(us.map(u=>[u.email,u]));
- const act=os.map(o=>({o,logins:o.users.reduce((a,x)=>a+((byE[x]||{}).login_count||0),0),last:o.users.map(x=>(byE[x]||{}).last_login).filter(Boolean).sort().pop()})).sort((a,b)=>b.logins-a.logins).slice(0,6);
- const attn=[];if(!D.set.signups_open)attn.push(['New sign-ups are paused','settings','orange']);const ina=us.filter(u=>u.active&&inactive(u)).length;if(ina)attn.push([`${ina} account${ina>1?'s':''} not seen in ${D.set.inactive_after_days} days`,'accounts?f=inactive','gray']);
- return head('Overview','Accounts, clinics and usage across Althais.')+
- `<div class=stats><div class=stat><div class=k>Accounts</div><div class=v>${us.length}</div><div class=s>${newM} new in 30 days</div></div>
- <div class=stat><div class=k>Clinics</div><div class=v>${os.length}</div><div class=s>${os.filter(o=>o.test_clinic).length} test clinic${os.filter(o=>o.test_clinic).length==1?'':'s'}</div></div>
- <div class=stat><div class=k>Active this week</div><div class=v>${week}</div><div class=s>${logins.toLocaleString()} sign-ins in all</div></div>
- <div class=stat><div class=k>Monthly revenue</div><div class=v>${money(mrr)}</div><div class=s>${os.filter(o=>o.mrr>0).length} clinics with a contract value</div></div></div>`+
- (attn.length?`<div class=panel><div class=panel-h><h2>Needs a look</h2></div>${attn.map(([t,h,c])=>`<a class=item href="#${h}"><span class="pill ${c}">!</span><div class=tx><div class=t>${e(t)}</div></div><span class=muted>Open →</span></a>`).join('')}</div>`:'')+
- `<div class=grid2><div class=panel><div class=panel-h><h2>Clinics by plan</h2><a class="small muted" href="#plans">Plans →</a></div><div class=panel-b>${counts.map(([l,n])=>`<div class=mix><span>${e(l)}</span><div class=bar><i style="width:${n?Math.max(3,n/max*100):0}%"></i></div><span class=num style="text-align:right">${n}</span></div>`).join('')}</div></div>
- <div class=panel><div class=panel-h><h2>Newest accounts</h2><a class="small muted" href="#accounts">All →</a></div>${us.slice().sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0)).slice(0,6).map(u=>`<a class=item href="#accounts/${u.id}"><span class=av>${e(ini(u.full_name||u.email))}</span><div class=tx><div class=t>${e(u.full_name||u.email)}</div><div class=sb>${e(u.organization||'No clinic')}</div></div><span class="small muted">${when(u.created_at)}</span></a>`).join('')||'<div class=empty>No accounts yet.</div>'}</div></div>
- <div class=panel><div class=panel-h><h2>Most active clinics</h2><a class="small muted" href="#clinics">All →</a></div>${act.map(({o,logins,last})=>`<a class=item href="#clinics/${encodeURIComponent(o.org_key)}"><span class=av>${e(ini(o.name))}</span><div class=tx><div class=t>${e(o.name)}</div><div class=sb>${o.users.length} ${o.users.length==1?'person':'people'} · last seen ${when(last)}</div></div><span>${planPills(o)}</span><span class=num style="width:80px;text-align:right">${logins.toLocaleString()} <span class="small muted">sign-ins</span></span></a>`).join('')||'<div class=empty>No clinics yet.</div>'}</div>`}
+// ── Live state of every clinic (monitor_page.py) ──
+let M={clinics:[],attention:[],at:null},MBAD='';
+const mOf=org=>M.clinics.find(c=>c.org===org),mine=c=>!(D.set.hide_test_accounts&&c.test),live=()=>M.clinics.filter(mine);
+const reqs=()=>live().flatMap(c=>(c.requests||[]).map(r=>({...r,test:c.test}))),openReq=()=>reqs().filter(r=>!['approved','declined'].includes(r.status)&&!r.test);
+async function mload(fresh){try{M=await j('/api/admin/monitor'+(fresh?'?fresh=1':''));MBAD=''}catch(x){MBAD=x.message}}
+const hrs=h=>Number(h||0).toLocaleString(undefined,{maximumFractionDigits:0})+' h';
+const WATCH={pending_consent:['Setting up','gray'],active:['Watching','green'],paused:['Paused','orange'],complete:['Finished','blue'],'':['Not started','gray']};
+const wpill=c=>{const w=WATCH[c.status||'']||[c.status,'gray'];return `<span class="pill ${w[1]}">${w[0]}${c.status==='active'&&c.progress?`, day ${c.progress.day} of ${c.progress.of}`:''}</span>`};
+const freshLine=()=>!M.at&&!MBAD?'<span class=fresh>Reading every clinic…</span>':MBAD?`<span class="fresh bad">Can’t refresh: ${e(MBAD)}. Showing ${when(M.at)}.</span>`:`<span class=fresh>Updated ${when(M.at)}</span>`;
+const hrefOf=a=>a.tab==='requests'?'#requests':'#clinics/'+encodeURIComponent(a.org);
+// Orbs: one per agent slot, kept across redraws, state set from the server's answer only
+const ORBS=new Map();
+const WORD={watching:'Watching',working:'Working',needs:'Waiting on the clinic',done:'Done'};
+const agent=(org,a)=>`<span class=orb-w><span class="orb-c${a.on?'':' off'}" data-o="${e(org+'|'+a.key)}" data-s="${a.state}" data-t="${a.tone}" aria-hidden=true></span><span class=orb-x><span class=t>${e(a.name)}</span><span class="orb-t ${a.rank==='failed'?'failed':a.on?a.state:''}"><b>${a.rank==='failed'?'Failed':a.on?WORD[a.state]:'Off'}</b> · ${e(a.text)}${a.error?`<span class=orb-e>${e(a.error)}</span>`:''}</span></span></span>`;
+function orbs(){document.querySelectorAll('[data-o]').forEach(b=>{const id=b.dataset.o+(b.closest('.drawer')?'|d':''),s=b.dataset.s;let o=ORBS.get(id);
+  if(!o){const cv=document.createElement('canvas');b.appendChild(cv);o={cv,s,orb:AlthaisOrb.mount(cv,{tone:b.dataset.t,state:s})};ORBS.set(id,o)}
+  else{if(o.cv.parentNode!==b)b.appendChild(o.cv);if(o.s!==s)o.orb.set({state:o.s=s})}});
+ ORBS.forEach((o,id)=>{if(!o.cv.isConnected){o.orb.destroy();ORBS.delete(id)}})}
+const busyAgents=c=>(c.agents||[]).filter(a=>!a.hidden&&(a.state!=='watching'));
+
+// ── Overview: what needs you, then every clinic ──
+function vOverview(){setTimeout(orbs,0);const cs=live(),real=cs.filter(c=>!c.test),need=M.attention.filter(a=>mine(a));
+ const w=cs.filter(c=>c.status==='active'),ppl=cs.reduce((n,c)=>n+(c.people||[]).filter(p=>p.state==='on').length,0),day=cs.reduce((n,c)=>n+(c.steps_day||0),0),h=cs.reduce((n,c)=>n+(c.hours||0),0);
+ const act=cs.flatMap(c=>busyAgents(c).map(a=>({c,a}))).sort((x,y)=>['failed','working','needs','done'].indexOf(x.a.rank)-['failed','working','needs','done'].indexOf(y.a.rank));
+ const sys=[];if(!D.set.signups_open)sys.push(['warn','New sign-ups are paused','People need an invitation to join.','#settings']);if(SYS.email)sys.push(['bad','Email isn’t going out',SYS.email,'#system']);if(SYS.alerts===false)sys.push(['warn','Alerts aren’t being emailed to anyone','Problems show only on the System page.','#system']);
+ const LV={bad:0,warn:1,info:2},all=sys.map(([level,text,sub,href])=>({level,text,sub,href})).concat(need.map(a=>({...a,href:hrefOf(a)}))).sort((a,b)=>(a.test?1:0)-(b.test?1:0)||LV[a.level]-LV[b.level]);
+ return head('Overview',real.length?`${real.length} clinic${real.length==1?'':'s'}${cs.length>real.length?` and ${cs.length-real.length} test clinic${cs.length-real.length==1?'':'s'}`:''}.`:'No clinics yet.',freshLine()+'<button class="btn ghost sm" onclick="again(this)">Refresh</button>')+
+ `<div class=kpis><div><div class=k>Being watched now</div><div class=v>${w.length}</div><div class=s>${ppl} ${ppl==1?'person':'people'} seen working lately</div></div>
+ <div><div class=k>Steps in the last day</div><div class=v>${day.toLocaleString()}</div><div class=s>across every clinic</div></div>
+ <div><div class=k>Confirmed waste</div><div class=v>${hrs(h)}</div><div class=s>a month, said real by clinics</div></div>
+ <a href="#requests"><div class=k>Open requests</div><div class=v>${openReq().length}</div><div class=s>fixes clinics asked for</div></a></div>
+ <div class=sect><h2>Needs you</h2><div class=panel>${all.map(a=>`<a class="need ${a.level}" href="${a.href}"><i></i><div class=tx><div class=t>${a.org?e(a.org)+(a.test?' <span class="pill orange">Test</span>':'')+': ':''}${e(a.text)}</div>${a.sub?`<div class=sb>${e(a.sub)}</div>`:''}</div><span class=muted>→</span></a>`).join('')||'<div class=okay><i></i>Nothing needs you right now.</div>'}</div></div>
+ <div class=sect><h2>Clinics</h2><div class=panel><table><thead><tr><th>Clinic</th><th>Watching</th><th class=num>People</th><th class=num>Steps today</th><th>Last step</th><th class=num>Findings</th><th class=num>Confirmed</th></tr></thead><tbody>${cs.map(c=>c.error?`<tr><td class=t>${e(c.org)}</td><td colspan=6 class=err>Couldn’t be read: ${e(c.error)}</td></tr>`:`<tr class=row onclick="location.hash=${q('clinics/'+encodeURIComponent(c.org))}"><td><a class=t href="#clinics/${encodeURIComponent(c.org)}">${e(c.org)}</a>${c.test?' <span class="pill orange">Test</span>':''}</td><td>${wpill(c)}</td><td class=num>${c.people.length?c.people.filter(p=>p.state==='on').length+' of '+c.people.length:'<span class=muted>none</span>'}</td><td class=num>${c.steps_day.toLocaleString()}</td><td class="small muted">${c.last_step?when(c.last_step):'never'}</td><td class=num>${c.findings.new+c.findings.confirmed+c.findings.resolved}${c.findings.new?` <span class="small muted">${c.findings.new} new</span>`:''}</td><td class=num>${c.hours?hrs(c.hours)+'/mo':'<span class=muted>0</span>'}</td></tr>`).join('')||'<tr><td colspan=7 class=empty>No clinics yet. <a href="#clinics" style="text-decoration:underline">Add one</a>.</td></tr>'}</tbody></table></div></div>
+ <div class=sect><h2>Agents with something going on</h2><div class="panel">${act.length?`<div class="panel-b ag">${act.slice(0,24).map(({c,a})=>`<a href="#clinics/${encodeURIComponent(c.org)}" style="min-width:0">${agent(c.org,a)}<div class="small muted" style="margin:2px 0 0 50px">${e(c.org)}</div></a>`).join('')}</div>`:'<div class=okay><i style="background:var(--muted)"></i>Every agent is idle.</div>'}</div></div>`}
+async function again(b){b.disabled=true;await mload(1);route()}
+
+// ── Requests: what clinics asked us to fix ──
+const RQ={open:['New','red'],building:['Building','blue'],testing:['Testing','purple'],approved:['Ready','green'],declined:['Declined','gray']},RQB={building:'Start building',testing:'Move to testing',approved:'Mark ready',declined:'Decline'};
+function vRequests(){const all=reqs(),open=all.filter(r=>!['approved','declined'].includes(r.status)),done=all.filter(r=>['approved','declined'].includes(r.status));
+ const row=r=>`<div class=rq><div style="display:flex;gap:10px;align-items:baseline;justify-content:space-between"><div class=t style="white-space:normal">${e(r.title)}</div><span class="pill ${RQ[r.status][1]}">${RQ[r.status][0]}</span></div>
+  <div class="small muted" style="margin-top:3px"><a href="#clinics/${encodeURIComponent(r.org)}" style="text-decoration:underline">${e(r.org)}</a>${r.test?' (test)':''} · asked ${when(r.at)}${r.hours?' · about '+hrs(r.hours)+' a month':''}</div>${r.fix?`<div class=small style="margin-top:6px">Suggested fix: ${e(r.fix)}</div>`:''}
+  ${r.next.length?`<div class=tools>${r.next.map(n=>`<button class="btn ${n==='declined'?'ghost':n===r.next[0]?'':'ghost'} sm" onclick="moveReq(${q(r.org)},${r.id},'${n}',this)">${r.status==='testing'&&n==='building'?'Back to building':RQB[n]}</button>`).join('')}</div>`:''}</div>`;
+ return head('Requests','Problems a clinic confirmed and asked Althais to fix. The clinic sees each step you mark here.',freshLine())+
+ `<div class=panel>${open.map(row).join('')||'<div class=okay><i></i>No open requests.</div>'}</div>${done.length?`<div class=sect><h2>Closed</h2><div class=panel>${done.map(row).join('')}</div></div>`:''}`}
+async function moveReq(org,id,status,b){if(status==='declined'&&!confirm('Decline this request? The clinic sees “We can’t fix this one”. It can’t be reopened.'))return;b.disabled=true;
+ try{await send('/api/admin/monitor/request','POST',{org,id,status});await mload(1);route();toast('Updated. The clinic can see it.')}catch(x){toast(x.message,1);b.disabled=false}}
+
+// ── One clinic's live state, at the top of its page ──
+const SETUP=[['start','Dates'],['consent','Consent'],['baa','BAA'],['sites','Sites'],['people','People'],['watching','Started']];
+function liveBox(key){const c=mOf(key);if(!c)return '';if(c.error)return `<div class=box><h4>Right now</h4><div class="small err">Couldn’t be read: ${e(c.error)}</div></div>`;
+ const at=c.next_key?SETUP.findIndex(s=>s[0]===c.next_key):SETUP.length,on=c.people.filter(p=>p.state==='on').length,quiet=c.people.filter(p=>p.state==='quiet').length;
+ return `<div class=box><h4>Watching ${wpill(c)}</h4>${c.status?`<div class=steps6>${SETUP.map((s,i)=>`<i class="${i<at?'on':''}" title="${s[1]}"></i>`).join('')}</div><div class="small muted">${c.next?'Next: '+e(c.next):c.status==='active'?'Set up and running':''}</div>
+  ${!c.baa&&!c.test&&c.status!=='complete'?`<div class=tools style="margin:10px 0"><button class="btn sm" onclick="confirmBaa(${q(key)},this)">Confirm its signed BAA</button><span class="small muted">Only once both sides have signed.</span></div>`:''}
+  <div class=kvs style="margin-top:10px"><span>Dates</span><span>${e(c.from)} to ${e(c.to)}</span><span>Agreements</span><span>Consent ${c.consent?'recorded':'not recorded'}, BAA ${c.baa?'confirmed':c.test?'not needed (test)':'<b class=err>not confirmed</b>'}</span>
+  <span>People</span><span>${c.people.length} joined, ${on} working lately${quiet?`, <span class=err>${quiet} gone quiet</span>`:''}${c.invited?`, ${c.invited} not joined yet`:''}</span><span>Steps</span><span>${c.steps.toLocaleString()} in all, ${c.steps_day.toLocaleString()} in the last day${c.last_step?', last '+when(c.last_step):''}</span>
+  ${c.sites.map(s=>`<span>${e(s.app)}</span><span>${e(s.match)}: ${s.steps.toLocaleString()} steps${s.recognised==null?'':`, <span class="${s.recognised<.5?'err':''}">${Math.round(s.recognised*100)}% of screens recognised</span>`}</span>`).join('')}</div>`:'<div class="small muted">This clinic hasn’t started setup.</div>'}</div>
+ <div class=box><h4>What was found</h4><div class="small muted">${c.findings.new} new, ${c.findings.confirmed} confirmed, ${c.findings.resolved} fixed, ${c.findings.rejected} said not a problem</div>${c.top.map(f=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0 0;font-size:13.5px"><span>${e(f.title)}</span><span class="muted" style="white-space:nowrap">${f.hours?f.hours+' h/mo':''}</span></div>`).join('')}</div>
+ <div class=box><h4>Agents</h4><div class=ag>${c.agents.filter(a=>!a.hidden).map(a=>agent(key,a)).join('')}</div></div>
+ <div class=box id=rollbox><h4>How far billing agents may go</h4><div class="small muted">Loading…</div></div>`}
+async function rollBox(key){const b=$('rollbox');if(!b)return;try{const c=(await j('/api/admin/agents')).clinics.find(x=>x.org===key);if(!c||c.error)throw new Error(c?c.error:'No agents yet.');
+ const down={pilot:'shadow',live:'pilot'}[c.stage],ready=c.next&&c.checks.every(k=>k.ok);
+ b.innerHTML=`<h4>How far billing agents may go <span class="pill">${c.test_mode?'test mode':{shadow:'suggestions only',pilot:'pilot',live:'live'}[c.stage]}</span>${c.paused?` <span class="pill red">paused ${c.paused_by_althais?'by Althais':'by the clinic'}</span>`:''}</h4>
+ ${c.next?`<div class="small muted">Before it can move to ${c.next}:</div><ul class=ckl>${c.checks.map(k=>`<li class=${k.ok?'ok':'no'}>${e(k.title)} <span class=muted>· ${e(k.detail)}</span></li>`).join('')}</ul>`:''}
+ <div class=tools style="margin-top:10px">${c.next?`<button class="btn sm" ${ready?'':'disabled'} onclick="roll(${q(key)},'stage','${c.next}')">Move to ${c.next}</button>`:''}${down&&!c.test_mode?`<button class="btn ghost sm" onclick="roll(${q(key)},'stage','${down}')">Back to ${down}</button>`:''}<button class="btn ghost sm" onclick="roll(${q(key)},'${c.paused?'resume':'pause'}')">${c.paused?'Turn agents back on':'Pause all agents'}</button></div>`}catch(x){b.innerHTML='<h4>How far billing agents may go</h4><div class="small muted">'+e(x.message)+'</div>'}}
+async function roll(org,action,stage){let reason='';if(action==='pause'){reason=prompt('Why pause the agents at '+org+'? The clinic sees this.');if(reason===null)return}else if(!confirm((action==='resume'?'Turn the agents back on at ':'Move to '+stage+': ')+org+'?'))return;
+ try{await send('/api/admin/agents','POST',{org,action,stage,reason});toast('Done.');rollBox(org);mload(1)}catch(x){toast(x.message,1)}}
+async function confirmBaa(org,b){if(!confirm('Has the business associate agreement between Althais and '+org+' been signed by both sides? Real patient systems can be watched after this.'))return;b.disabled=true;
+ try{await send('/api/admin/watching/baa','POST',{org});await mload(1);toast('Confirmed.');openClinic(org);nav('clinics')}catch(x){toast(x.message,1);b.disabled=false}}
 
 // ── Clinics ──
 let CQ='';
-function vClinics(arg){const q=CQ.toLowerCase();
- const rows=shownOrgs().filter(o=>!q||o.name.toLowerCase().includes(q)||o.users.some(x=>x.includes(q)));
+function vClinics(arg){const t=CQ.toLowerCase();
+ const rows=shownOrgs().filter(o=>!t||o.name.toLowerCase().includes(t)||o.users.some(x=>x.includes(t)));
  setTimeout(()=>{const s=$('cq');if(s){s.oninput=()=>{CQ=s.value;$('ctab').innerHTML=clinicRows()};}if(arg)openClinic(decodeURIComponent(arg))},0);
- return head('Clinics','Every clinic: its plan, people, contract value and access. Click one to change it.',`<input id=cq type=search placeholder="Search clinics or people" value="${e(CQ)}" style="width:240px"><a class="btn ghost" href="/api/admin/export/orgs.csv">Export CSV</a><button class=btn onclick="newClinic()">Add clinic</button>`)+
- `<div class=panel><table><thead><tr><th>Clinic</th><th>Plan</th><th>Type</th><th class=num>People</th><th class=num>Monthly</th><th>Started</th></tr></thead><tbody id=ctab>${clinicRows()}</tbody></table></div>`}
-function clinicRows(){const q=CQ.toLowerCase();const rows=shownOrgs().filter(o=>!q||o.name.toLowerCase().includes(q)||o.users.some(x=>x.includes(q)));
- return rows.map(o=>`<tr class=row onclick="location.hash='clinics/${encodeURIComponent(o.org_key)}'"><td><div class=t>${e(o.name)}</div><div class=sb>${o.test_clinic?'<span class="pill orange">Test clinic</span> ':''}${o.manager?'':'<span class=pill>No Manager</span>'}</div></td><td>${planPills(o)}</td><td>${o.practice==='dental'?'Dental':'Medical'}</td><td class=num>${o.users.length}</td><td class=num>${o.mrr?money(o.mrr):'<span class=muted>—</span>'}</td><td class="small muted">${day(o.startDate)}</td></tr>`).join('')||'<tr><td colspan=6 class=empty>No clinics match.</td></tr>'}
+ return head('Clinics','Open one to see what is happening there, and to change its plan, people or access.',`<input id=cq type=search placeholder="Search clinics or people" value="${e(CQ)}" style="width:240px"><a class="btn ghost" href="/api/admin/export/orgs.csv">Export CSV</a><button class=btn onclick="newClinic()">Add clinic</button>`)+
+ `<div class=panel><table><thead><tr><th>Clinic</th><th>Watching</th><th>Plan</th><th>Type</th><th class=num>People</th><th class=num>Monthly</th><th>Started</th></tr></thead><tbody id=ctab>${clinicRows()}</tbody></table></div>`}
+function clinicRows(){const t=CQ.toLowerCase();const rows=shownOrgs().filter(o=>!t||o.name.toLowerCase().includes(t)||o.users.some(x=>x.includes(t)));
+ return rows.map(o=>`<tr class=row onclick="location.hash=${q('clinics/'+encodeURIComponent(o.org_key))}"><td><div class=t>${e(o.name)}</div><div class=sb>${o.test_clinic?'<span class="pill orange">Test clinic</span> ':''}${o.manager?'':'<span class=pill>No Manager</span>'}</div></td><td>${mOf(o.org_key)?wpill(mOf(o.org_key)):'<span class=muted>—</span>'}</td><td>${planPills(o)}</td><td>${o.practice==='dental'?'Dental':'Medical'}</td><td class=num>${o.users.length}</td><td class=num>${o.mrr?money(o.mrr):'<span class=muted>—</span>'}</td><td class="small muted">${day(o.startDate)}</td></tr>`).join('')||'<tr><td colspan=7 class=empty>No clinics match.</td></tr>'}
 function drawer(html){$('drawerIn').innerHTML=html;$('drawer').hidden=false}
 function closeDrawer(){$('drawer').hidden=true;const [k]=location.hash.slice(1).split('/');if(location.hash.includes('/'))history.replaceState(null,'','#'+k)}
 $('drawer').onclick=ev=>{if(ev.target===$('drawer'))closeDrawer()};document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!$('drawer').hidden)closeDrawer()});
 async function openClinic(key){const o=D.orgs.find(x=>x.org_key===key);if(!o){toast('No such clinic.',1);return}
  drawer(`<button class="btn ghost sm x" onclick="closeDrawer()">Close</button><h3>${e(o.name)}</h3><div class="small muted">${o.users.length} ${o.users.length==1?'person':'people'}${o.startDate?' · started '+day(o.startDate):''}</div>
+ ${liveBox(key)}
  <div class=box><h4>Plan and access</h4><div class=checks id=cprod>${PLAN_KEYS.map(k=>`<label><input type=checkbox value=${k} ${o.products.includes(k)?'checked':''}>${PLANS[k][0]}</label>`).join('')}</div>
   <div class=checks style="margin-top:8px"><label><input type=checkbox id=calth ${o.althea?'checked':''}>Althea</label><label><input type=checkbox id=cman ${o.manager?'checked':''}>Manager</label></div>
-  <div class=tools style="margin-top:10px"><select id=cprac><option value=medical ${o.practice!=='dental'?'selected':''}>Medical</option><option value=dental ${o.practice==='dental'?'selected':''}>Dental</option></select><button class="btn sm" onclick="saveAccess('${e(key)}')">Save access</button></div></div>
- <div class=box><h4>Test clinic</h4><div class=setrow style="padding:0;border:0"><div><div class=sb>Hidden from counts when test accounts are hidden.</div></div><button class="sw ${o.test_clinic?'on':''}" onclick="toggleTest('${e(key)}',this)"></button></div></div>
- <div class=box><h4>Contract</h4><div class=tools><label class="small muted">Monthly $</label><input id=cmrr type=number min=0 step=1 value="${o.mrr||''}" style="width:120px"><label class="small muted">Start</label><input id=cstart type=date value="${(o.startDate||'').slice(0,10)}"><button class="btn sm" onclick="saveContract('${e(key)}')">Save</button></div></div>
+  <div class=tools style="margin-top:10px"><select id=cprac><option value=medical ${o.practice!=='dental'?'selected':''}>Medical</option><option value=dental ${o.practice==='dental'?'selected':''}>Dental</option></select><button class="btn sm" onclick="saveAccess(${q(key)})">Save access</button></div></div>
+ <div class=box><h4>Test clinic</h4><div class=setrow style="padding:0;border:0"><div><div class=sb>Hidden from counts when test accounts are hidden.</div></div><button class="sw ${o.test_clinic?'on':''}" onclick="toggleTest(${q(key)},this)"></button></div></div>
+ <div class=box><h4>Contract</h4><div class=tools><label class="small muted">Monthly $</label><input id=cmrr type=number min=0 step=1 value="${o.mrr||''}" style="width:120px"><label class="small muted">Start</label><input id=cstart type=date value="${(o.startDate||'').slice(0,10)}"><button class="btn sm" onclick="saveContract(${q(key)})">Save</button></div></div>
  <div class=box><h4>People</h4><div id=cmem class="small muted">Loading…</div>
-  <div id=crows style="display:flex;flex-direction:column;gap:6px;margin-top:10px"></div><div class=tools style="margin-top:8px"><button class="btn ghost sm" onclick="addRow()">+ Person</button><button class="btn sm" onclick="addPeople('${e(key)}')">Add and email them</button></div><div id=cres class=small></div></div>
- <div class=box><h4>Name</h4><div class=tools><input id=cname value="${e(o.name)}" style="flex:1"><button class="btn ghost sm" onclick="rename('${e(key)}')">Rename</button></div></div>
+  <div id=crows style="display:flex;flex-direction:column;gap:6px;margin-top:10px"></div><div class=tools style="margin-top:8px"><button class="btn ghost sm" onclick="addRow()">+ Person</button><button class="btn sm" onclick="addPeople(${q(key)})">Add and email them</button></div><div id=cres class=small></div></div>
+ <div class=box><h4>Name</h4><div class=tools><input id=cname value="${e(o.name)}" style="flex:1"><button class="btn ghost sm" onclick="rename(${q(key)})">Rename</button></div></div>
  <div class=box style="border-color:var(--red-bg)"><h4>Leaving Althais</h4><div class="small muted" style="margin-bottom:8px">The BAA promises a leaving clinic its data on request. Download it first, then delete.</div>
-  <div class=tools><a class="btn ghost sm" href="/api/admin/clinics/${encodeURIComponent(key)}/export">Download its data</a><button class="btn danger sm" onclick="delClinic('${e(key)}')">Delete clinic…</button></div></div>`);
- addRow();
+  <div class=tools><a class="btn ghost sm" href="/api/admin/clinics/${encodeURIComponent(key)}/export">Download its data</a><button class="btn danger sm" onclick="delClinic(${q(key)})">Delete clinic…</button></div></div>`);
+ addRow();orbs();rollBox(key);
  try{const m=await j('/api/admin/org-members?org_key='+encodeURIComponent(key));$('cmem').innerHTML=m.members.map(p=>`<div class=item style="padding:7px 0"><span class=av>${e(ini(p.full_name||p.email))}</span><div class=tx><div class=t>${e(p.full_name||p.email)}</div><div class=sb>${e(p.email)} · ${e((ROLES.find(r=>r[0]===p.role)||[0,p.role])[1])}${p.mfa?' · 2-step on':''}${p.locked?' · <span class=err>locked</span>':''}${p.active?'':' · paused'}</div></div><a class="btn ghost sm" href="#accounts/${p.id}">Open</a></div>`).join('')||'Nobody yet.'}catch(x){$('cmem').textContent=x.message}}
 function addRow(){$('crows').insertAdjacentHTML('beforeend',`<div class=tools data-mrow><input data-k=name placeholder="Full name" style="flex:1"><input data-k=email type=email placeholder="Work email" style="flex:1.3"><select data-k=role>${ROLES.map(([v,l])=>`<option value=${v}>${l}</option>`).join('')}</select></div>`)}
 const readRows=()=>[...document.querySelectorAll('[data-mrow]')].map(r=>Object.fromEntries([...r.querySelectorAll('[data-k]')].map(x=>[x.dataset.k,x.value.trim()]))).filter(m=>m.name||m.email);
@@ -265,8 +333,8 @@ async function vSystem(){const g=u=>j(u).catch(x=>({__err:x.message}));
   <div class=tools style="margin-top:10px"><input id=etest type=email placeholder="you@althais.com" style="flex:1"><button class="btn ghost sm" onclick="testEmail(this)">Send a test</button></div><div id=eres class="small muted" style="margin-top:6px"></div></div>`}</div>
  <div class=panel><div class=panel-h><h2>Encryption</h2>${enc.__err?'':st(!!enc.envelope,enc.envelope?'Cloud KMS envelope':'App key only')}</div>${fail(enc)||`<div class=panel-b small>${enc.kek?`Key: <span class=mono>${e(enc.kek.name||enc.kek)}</span><br>`:''}${(enc.dataKeys||[]).length} data key(s). Patient data is sealed before it's written.${enc.envelope?'':'<div class=muted style="margin-top:6px">Production should use the Cloud KMS envelope (KMS_KEK_NAME).</div>'}</div>`}</div>
  <div class=panel><div class=panel-h><h2>AI and agents</h2>${ag.__err?'':st(ai.provider==='vertex',ai.provider==='vertex'?'Vertex, under the BAA':'Provider: '+e(ai.provider||'none'))}</div>${fail(ag)||`<div class=panel-b small>Models: <span class=mono>${e(ai.model||'—')}</span> / <span class=mono>${e(ai.fast_model||'—')}</span>${ai.location?` · ${e(ai.location)}`:''}<br>
-  Row-level security: ${ag.rls&&ag.rls.rls?st(true,'on'):st(false,'off')} <span class=muted>${e(ag.rls&&ag.rls.why||'')}</span><br>Rules version <span class=mono>${e(ag.rulesVersion||'')}</span>${ai.provider==='vertex'?'<div class=muted style="margin-top:6px">Check both models are GA (not preview) before real patient data.</div>':''}</div>`}</div>
- <div class=panel><div class=panel-h><h2>Alerts</h2>${al.__err?'':st(al.emailOn,al.emailOn?'Emailing '+al.recipients:'Not emailing')}</div>${fail(al)||((al.recent||[]).length?(al.recent||[]).slice(0,6).map(a=>`<div class=item><div class=tx><div class=t>${e(a.title||a.kind||'Alert')}</div><div class=sb>${e(a.detail||'')}</div></div><span class="small muted">${when(a.at||a.created_at)}</span></div>`).join(''):'<div class=empty>No recent alerts.</div>')}</div>
+  Clinic separation (row-level security): ${ag.rls&&ag.rls.rls?st(true,'on'):st(false,'off')} <span class=muted>${e(ag.rls&&ag.rls.why||'')}</span><br>Rules version <span class=mono>${e(ag.rulesVersion||'')}</span>${ai.provider==='vertex'?'<div class=muted style="margin-top:6px">Check both models are GA (not preview) before real patient data.</div>':''}</div>`}</div>
+ <div class=panel><div class=panel-h><h2>Alerts</h2>${al.__err?'':st(al.emailOn,al.emailOn?'Emailing '+al.recipients:'Not emailing')}</div>${fail(al)||((al.recent||[]).length?(al.recent||[]).slice(0,6).map(a=>`<div class=item><div class=tx><div class=t>${e((a.clinic?a.clinic+': ':'')+(a.alert||'Alert'))}</div><div class=sb>${e([a.error,a.detail].filter(Boolean).join(' · '))}</div></div><span class="small muted">${when(a.at||a.created_at)}</span></div>`).join(''):'<div class=empty>No recent alerts.</div>')}</div>
  <div class=panel><div class=panel-h><h2>Clearinghouse (Althais account)</h2>${ch.__err?'':st(!!ch.last4,ch.last4?'Connected':'Not connected')}</div>${fail(ch)||`<div class=panel-b small>${ch.last4?`${e(ch.partner||'Claim.MD')} key ••••${e(ch.last4)}, by ${e(ch.connectedBy)} ${when(ch.connectedAt)} · ${ch.sent} sent${ch.pollError?`<div class=err>${e(ch.pollError)}</div>`:''}${ch.eraError?`<div class=err>${e(ch.eraError)}</div>`:''}<div class=tools style="margin-top:8px"><button class="btn danger sm" onclick="chDisconnect()">Disconnect</button></div>`:
   `<div class=muted style="margin-bottom:8px">Paste the account key yourself; it's stored encrypted and never shown again.</div><div class=tools><input id=chkey type=password autocomplete=off placeholder="Account key" style="flex:1"><button class="btn sm" onclick="chConnect()">Connect</button></div>`}</div>`}</div>
  <div class=panel><div class=panel-h><h2>Demo clinics (for sales demos)</h2>${dd.__err?'':st(dd.loaded>0,dd.loaded?dd.loaded+' of '+dd.total+' loaded':'Not loaded')}</div>${fail(dd)||`<div class=panel-b small><div class=muted>${(dd.sites||[]).map(e).join(' · ')}</div><div class=tools style="margin-top:10px"><button class="btn ghost sm" onclick="demo('load')">Load</button><button class="btn ghost sm" onclick="demo('remove')">Remove</button></div></div>`}</div></div>`}
@@ -280,13 +348,17 @@ async function vAudit(){const rows=await j('/api/admin/audit-log');
  return head('Audit log','Every admin action: sign-ins, access changes, views-as, deletions. Kept for compliance.')+
  `<div class=panel><table><thead><tr><th>When</th><th>Who</th><th>What</th><th>On</th><th>Detail</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="small muted" style="white-space:nowrap">${new Date(r.created_at).toLocaleString()}</td><td>${e(r.actor_email)}</td><td><span class=pill>${e(String(r.action).replace(/_/g,' '))}</span></td><td>${e(r.target||'')}</td><td class="small muted">${e(r.detail||'')}</td></tr>`).join('')||'<tr><td colspan=5 class=empty>Nothing yet.</td></tr>'}</tbody></table></div>`}
 
-const VIEWS={overview:vOverview,clinics:vClinics,orgs:vClinics,accounts:vAccounts,plans:vPlans,settings:vSettings,system:vSystem,audit:vAudit};
+const VIEWS={overview:vOverview,requests:vRequests,clinics:vClinics,orgs:vClinics,accounts:vAccounts,plans:vPlans,settings:vSettings,system:vSystem,audit:vAudit};
 const curKey=()=>{const k=location.hash.slice(1).split(/[/?]/)[0];return k==='orgs'?'clinics':k};
 let N=0;
 async function route(){const raw=location.hash.slice(1);const [k,arg]=[raw.split(/[/?]/)[0],raw.split('?')[0].split('/')[1]];const key=VIEWS[k]?k:(D.set.start_page==='orgs'?'clinics':D.set.start_page)||'overview';
  const n=++N;nav(key==='orgs'?'clinics':key);document.title=(NAV.flatMap(g=>g[1]).find(x=>x[0]===key)||[0,'Admin'])[1]+' · Althais admin';$('drawer').hidden=true;
  try{const html=await VIEWS[key](arg);if(n!==N)return;$('view').innerHTML=html}catch(x){if(n===N)$('view').innerHTML=head('Admin','','')+`<div class=panel><div class="empty err">${e(x.message)}</div></div>`}}
 window.addEventListener('hashchange',()=>{route();document.querySelector('.main').scrollTop=0});
-(async()=>{try{await load()}catch(x){$('view').innerHTML=`<div class="empty err">${e(x.message)}</div>`;return}route();
+// Overview and Requests refresh by themselves; a page with something being typed or a drawer open is left alone
+setInterval(async()=>{const k=curKey()||'overview';if(document.hidden||!$('drawer').hidden||!['overview','requests'].includes(k)||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))return;await mload();if((curKey()||'overview')===k&&$('drawer').hidden){const m=document.querySelector('.main'),y=m.scrollTop;await route();m.scrollTop=y}},15000);
+const SYS={email:'',alerts:null};
+async function sysCheck(){const [em,al]=await Promise.all([j('/api/admin/email').catch(()=>null),j('/api/admin/alerts').catch(()=>null)]);if(em)SYS.email=em.problem||'';if(al)SYS.alerts=!!al.emailOn;if((curKey()||'overview')==='overview'&&$('drawer').hidden)route()}
+(async()=>{try{await load();sysCheck();mload().then(()=>{const [k,a]=location.hash.slice(1).split('/');if($('drawer').hidden)route();else if(k==='clinics'&&a&&!$('rollbox'))openClinic(decodeURIComponent(a))})}catch(x){$('view').innerHTML=`<div class="empty err">${e(x.message)}</div>`;return}route();
  try{const s=await j('/admin/api/session/status');if(s&&s.expires_at)$('sess').textContent='Signed in until '+new Date(s.expires_at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}catch(x){}})();
 </script></body></html>"""

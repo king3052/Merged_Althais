@@ -394,6 +394,7 @@ def _who(request: Request, db, authorization: Optional[str]) -> Tuple[str, str]:
 def _audit(db, org, who, what, detail):
     try:
         import agent_loop as al
+        _scope(db, org)                      # the audit table takes a row only from a session limited to that clinic
         al.audit(db, org, who, what, detail=detail)
     except Exception:
         pass

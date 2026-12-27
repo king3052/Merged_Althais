@@ -88,6 +88,18 @@ def save_run(db: Session, org: str, found: List[dict], who: str = "Althais (disc
 
 
 def run_discovery(db: Session, org: str, who: str = "Althais (discovery)", with_hypotheses: bool = True) -> dict:
+    """_discover(), with a failure written down: the console must not show a calm agent after a run that broke."""
+    try:
+        return _discover(db, org, who, with_hypotheses)
+    except Exception as e:
+        db.rollback()
+        al.scope(db, org)
+        al.audit(db, org, who, "program_discovery_failed", detail=type(e).__name__)      # the type only: a message could hold a record's contents
+        db.commit()
+        raise
+
+
+def _discover(db: Session, org: str, who: str, with_hypotheses: bool) -> dict:
     """Read the clinic's claims and remits (the last 200 days) and its observed workflow, find, store."""
     import monitor
     from clinic_program import observation

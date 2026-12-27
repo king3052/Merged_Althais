@@ -74,6 +74,7 @@ import althais_training
 app.include_router(althais_training.router)
 import staff_assistant
 app.include_router(staff_assistant.router)
+import tenancy
 import billing_activation
 app.include_router(billing_activation.router)
 import patient_intake
@@ -146,6 +147,9 @@ clinic_program.register()
 app.include_router(clinic_program_api.router)
 from clinic_program import admin_page as clinic_program_admin   # /admin/watching
 app.include_router(clinic_program_admin.router)
+from clinic_program import home as clinic_program_home, monitor_page as clinic_program_monitor   # Home for every role; /admin's monitoring
+app.include_router(clinic_program_home.router)
+app.include_router(clinic_program_monitor.router)
 import tebra   # Tebra (Kareo) PM connection, see tebra.py
 app.include_router(tebra.router)
 import claim_attachments   # X-rays, perio charts and narratives sent with a claim (PWK + PDF), see claim_attachments.py
@@ -269,7 +273,7 @@ def health():
     try:
         with SessionLocal() as db:
             db.execute(_t("SELECT 1"))
-        return {"ok": True, "ai": ai_client.PROVIDER}
+        return {"ok": True, "ai": ai_client.PROVIDER, "clinics_separate": tenancy.status()["ok"]}
     except Exception:
         return JSONResponse({"ok": False, "error": "database"}, status_code=503)
 
@@ -346,6 +350,8 @@ async def _billing_jobs():
                 if now.hour >= billing_activation.BATCH_HOUR_UTC and last_batch != now.date():   # Althais's end-of-day claim submission
                     last_batch = now.date()
                     await asyncio.to_thread(billing_activation.submit_queued)
+                if polls % 10 == 9:   # clinic separation still holds? (tenancy.py); if not, real clinics are locked and we're alerted
+                    await asyncio.to_thread(tenancy.check, engine)
                 polls += 1   # claim responses from the clearinghouse, every 5 minutes
                 if polls % 5 == 1:
                     await asyncio.to_thread(billing_activation.poll_clearinghouse)
@@ -586,9 +592,7 @@ def _org_namespace(user) -> str:
     e.g. "Mercy Cardiology" -> "org_mercy_cardiology"
          "doc@clinic.com"   -> "org_doc_clinic_com"
     """
-    base = (user.organization or user.email or "unknown").strip().lower()
-    safe = re.sub(r'[^a-z0-9]+', '_', base).strip('_')
-    return f"org_{safe}"
+    return tenancy.namespace(user.organization, user.email)
 
 
 def _render_emr(user) -> HTMLResponse:
@@ -1371,7 +1375,6 @@ def set_clinic_name(payload: dict = Body(...), user=Depends(require_user), db: S
     """Name the clinic for an account that was created without one. Until it has a name, the account is a solo
     workspace ("user:<email>"), and billing setup and claim sending are refused. Everything the account stored under
     its solo keys moves to the clinic in one transaction. Accounts already in a clinic are renamed by Althais support."""
-    from sqlalchemy import inspect as _inspect, text as _text
     if (user.organization or "").strip():
         return {"ok": True, "organization": user.organization, "unchanged": True}
     if (user.role or "") != "admin":
@@ -1379,25 +1382,14 @@ def set_clinic_name(payload: dict = Body(...), user=Depends(require_user), db: S
     name = re.sub(r"\s+", " ", str(payload.get("name") or "")).strip()
     if len(name) < 2 or len(name) > 120 or name.lower().startswith("user:"):
         return JSONResponse({"error": "Enter the clinic's name (2 to 120 characters)."}, status_code=400)
-    taken = db.scalar(sa_select(User).where(func.lower(func.trim(User.organization)) == name.lower(), User.id != user.id))
-    if taken:
+    if tenancy.taken(db, name):
         return JSONResponse({"error": "A clinic named " + name + " is already in Althais. Ask its admin to invite you, or use a different name."}, status_code=409)
-    old_doc, old_ns = f"user:{user.email}", _org_namespace(user)
-    email_ns = "org_" + re.sub(r"[^a-z0-9]+", "_", (user.email or "").lower()).strip("_")
-    solo_users = db.scalar(sa_select(func.count()).select_from(User).where(func.coalesce(func.trim(User.organization), "") == "")) or 0
     me = db.get(User, user.id)   # the copy in this session, so the change is saved with the moves
-    me.organization = name
-    new_ns = _org_namespace(me)
-    moves = {old_doc: name, email_ns: new_ns}
-    if solo_users <= 1:   # org_default is shared by every account without a clinic: only move it when this is the only one
-        moves[old_ns] = new_ns
     try:
-        for table in _inspect(engine).get_table_names():
-            if table != "admin_audit_log" and any(c["name"] == "org_key" for c in _inspect(engine).get_columns(table)):
-                for old, new in moves.items():
-                    if old != new:
-                        db.execute(_text(f'UPDATE "{table}" SET org_key = :new WHERE org_key = :old'), {"new": new, "old": old})
+        tenancy.move_clinic(db, f"user:{user.email}", name)      # the account's own rows become the clinic's
+        me.organization = name
         db.commit()
+        tenancy.signed_in(db, me)
     except Exception as e:
         db.rollback()
         return JSONResponse({"error": "Could not save the clinic name. Nothing was changed."}, status_code=500)
@@ -2862,3 +2854,17 @@ Spoken request: "{transcript}\""""
         return JSONResponse(result)
     except Exception as e:
         return _ai_trouble(e)
+
+
+# ── Keeping clinics apart (tenancy.py): the rules go on once every table exists, and are proved before a real clinic is let in ──
+@app.exception_handler(tenancy.Locked)
+async def _locked(request: Request, exc: tenancy.Locked):
+    if request.url.path.startswith("/api/") or "text/html" not in request.headers.get("accept", ""):
+        return JSONResponse({"error": str(exc), "detail": str(exc)}, status_code=503, headers={"Cache-Control": "no-store"})
+    return HTMLResponse("<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Althais</title><body style='font:16px/1.5 system-ui;"
+                        "max-width:34em;margin:18vh auto;padding:0 20px;color:#1b1b1a;background:#f5f4f0'><h1 style='font-weight:500;font-size:24px'>Althais is paused</h1><p>"
+                        + __import__("html").escape(str(exc)) + "</p><p><a href='/logout'>Sign out</a></p></body></html>", status_code=503, headers={"Cache-Control": "no-store"})
+
+
+app.add_middleware(tenancy.RequestBox)       # added last, so it's outermost: every session a request opens belongs to its clinic
+tenancy.start(engine)

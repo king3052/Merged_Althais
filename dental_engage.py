@@ -22,6 +22,7 @@ import auth
 import dental_db as m
 import dental_rcm as rcm
 import dental_vendors as vendors
+import tenancy
 from dental_api import router, public, need, C, patient, patient_dict, save_patient, providers, today, next_mrn, appt_dict
 
 # what patients can book online: (label, minutes, provider kind, operatory kind)
@@ -119,6 +120,7 @@ def _limit(ip: str, n=20, per=3600):
 
 
 def _org_ok(db, org):
+    tenancy.pin(db, org)
     locs = db.scalars(select(m.Location).where(m.Location.org_key == org, m.Location.active == 1, m.Location.online_booking == 1)).all()
     if not locs:
         raise HTTPException(404, "Online booking isn't available for this office")
@@ -275,6 +277,7 @@ async def sms_webhook(org: str, request: Request, db: Session = Depends(auth.get
     if not secret or not hmac.compare_digest(hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest(), sig):
         raise HTTPException(401, "Bad signature")
     b = __import__("json").loads(raw or b"{}")
+    tenancy.pin(db, org)
     return inbound(db, org, b.get("from", ""), b.get("body", ""))
 
 
@@ -433,7 +436,7 @@ async def form_send(mrn: str, request: Request, c: C = Depends(need("front"))):
 
 
 def _sub(db, token):
-    s = db.scalar(select(m.FormSubmission).where(m.FormSubmission.token == token)) if len(token) > 20 else None
+    s = tenancy.owned(db, select(m.FormSubmission).where(m.FormSubmission.token == token)) if len(token) > 20 else None
     if not s or (dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) - s.created).days > 30:
         raise HTTPException(404, "This form link has expired. Ask the office for a new one.")
     return s
@@ -546,7 +549,7 @@ def reviews(c: C = Depends(need("front"))):
 
 @public.get("/review/{token}")
 def review_public(token: str, db: Session = Depends(auth.get_db)):
-    r = db.scalar(select(m.ReviewRequest).where(m.ReviewRequest.token == token)) if len(token) > 20 else None
+    r = tenancy.owned(db, select(m.ReviewRequest).where(m.ReviewRequest.token == token)) if len(token) > 20 else None
     if not r:
         raise HTTPException(404, "This link has expired")
     loc = db.scalar(select(m.Location).where(m.Location.org_key == r.org_key))
@@ -555,7 +558,7 @@ def review_public(token: str, db: Session = Depends(auth.get_db)):
 
 @public.post("/review/{token}")
 async def review_public_submit(token: str, request: Request, db: Session = Depends(auth.get_db)):
-    r = db.scalar(select(m.ReviewRequest).where(m.ReviewRequest.token == token)) if len(token) > 20 else None
+    r = tenancy.owned(db, select(m.ReviewRequest).where(m.ReviewRequest.token == token)) if len(token) > 20 else None
     if not r:
         raise HTTPException(404, "This link has expired")
     b = await request.json()

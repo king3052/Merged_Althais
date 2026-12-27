@@ -40,6 +40,7 @@ from fastapi.responses import JSONResponse, Response
 from sqlalchemy import DateTime, Integer, String, Text, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
+import tenancy
 from auth import (COOKIE_NAME, SECRET_KEY, Base, SessionLocal, User, _org_namespace, decode_token, engine, get_db,
                   require_user)
 
@@ -74,6 +75,17 @@ class AccessLog(Base):
 Base.metadata.create_all(engine, tables=[AccessLog.__table__])
 
 _FIELDS = ("at", "org_key", "user_id", "user_email", "role", "on_behalf", "action", "what", "record_id", "method", "path", "status", "ip", "agent", "detail")
+
+
+def move_log(db, old: str, new: str) -> None:
+    """A renamed clinic keeps its access log. The clinic's key is part of each row's signature, so rows are signed again, but only those
+    whose signature was right: one that was altered stays visibly altered."""
+    for r in db.scalars(select(AccessLog).where(AccessLog.org_key == old)):
+        good = _sig(r) == r.sig
+        r.org_key = new
+        if good:
+            r.sig = _sig(r)
+    db.flush()
 
 
 def _sig(row: AccessLog) -> str:
@@ -130,7 +142,7 @@ def record(db: Session | None = None, *, user=None, email: str = "", org_key: st
             return
         for attempt in range(3):        # SQLite (local development) can be briefly locked by the request's own write
             try:
-                with SessionLocal() as s:
+                with tenancy.system_session() as s:      # the log's own writer: sign-ins and refused links have no clinic yet
                     s.add(row)
                     s.commit()
                 return

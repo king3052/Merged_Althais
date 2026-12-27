@@ -802,7 +802,7 @@ async def chat_send(thread: str, request: Request, db=Depends(_db)):
 
 @router.get("/ops", response_class=HTMLResponse)
 def page(request: Request, db=Depends(_db)):
-    u, org, bad = _who(request, db)
+    u, org, bad = _who(request, db, "viewer")            # every role; each API behind it still checks its own level
     if bad is not None and u is None:
         return RedirectResponse("/login?next=/ops", status_code=303)
     if bad is not None:

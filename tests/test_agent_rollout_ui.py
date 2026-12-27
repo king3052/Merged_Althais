@@ -76,13 +76,17 @@ def test_a_biller_works_a_fix_from_proposal_to_sent(server, monkeypatch):
         pg.get_by_role("button", name="Pause the agents").click()
         expect(pg.locator("#ro")).to_contain_text("Agents paused")
         shot("3-paused")
-        monkeypatch.setattr(auth, "current_admin", lambda r: True)
-        pg.goto(server + "/admin/agents")
-        row = pg.locator(".c", has_text=org)
+        import os
+        assert pg.context.request.post(server + "/admin/login", form={"username": os.environ.get("ADMIN_USERNAME", "admin"), "password": os.environ["ADMIN_PASSWORD"]}).ok
+        from urllib.parse import quote
+        import main
+        monkeypatch.setattr(main, "current_admin", lambda r: True)
+        pg.goto(server + "/admin#clinics/" + quote(org, safe=""))
+        row = pg.locator("#rollbox")
+        expect(row).to_be_visible(timeout=60000)                             # reads every clinic the other tests made
         expect(row).to_contain_text("paused by the clinic")
-        expect(row).not_to_contain_text("failed task")                   # a withdrawal is a decision, not a failure
-        row.get_by_role("button", name="Turn back on").click()
-        expect(row.locator(".pill.bad")).to_have_count(0)
+        row.get_by_role("button", name="Turn agents back on").click()
+        expect(row.locator(".pill.red")).to_have_count(0)
         if SHOTS:
             row.screenshot(path=f"{SHOTS}/4-admin.png")
         pg.set_viewport_size({"width": 390, "height": 800})

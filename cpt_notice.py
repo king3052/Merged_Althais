@@ -115,6 +115,9 @@ def _check(token: str) -> bool:
     with auth.SessionLocal() as db:
         ident = perf._load(token)
         u = db.get(auth.User, ident.user.id) if ident and ident.user is not None else None
+        if u is not None:
+            import tenancy
+            tenancy.signed_in(db, u)
         return _needs(u, db)
 
 

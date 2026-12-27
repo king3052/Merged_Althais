@@ -250,7 +250,7 @@ body.wf-open .wf-scrim{opacity:1;pointer-events:auto}body.wf-open .wf-drawer{tra
 /* ── Chat ── */
 .view.full{max-width:none;height:100%;padding:0}
 .cb{position:relative;display:grid;grid-template-columns:minmax(260px,25%) minmax(0,1fr);height:100%;min-height:0}
-.cb-side{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);background:var(--card)}
+.cb.solo{grid-template-columns:minmax(0,1fr)}.cb.solo .cb-side{display:none}.cb-side{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);background:var(--card)}
 .cb-top{display:flex;align-items:center;justify-content:space-between;padding:20px 18px 6px}.cb-top b{font-size:19px;font-weight:600;letter-spacing:-.01em}
 .cb-tools{display:flex;gap:2px}.cb-ib{background:none;border:0;color:var(--ink);width:32px;height:32px;border-radius:8px;display:grid;place-items:center;padding:0}.cb-ib:hover{background:var(--hover)}
 .cb-search{padding:6px 14px 2px}.cb-search input{width:100%;height:34px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink);padding:0 11px;font:inherit;font-size:13.5px;outline:none}.cb-search input:focus{border-color:var(--ink2)}
@@ -318,6 +318,19 @@ body.wf-open .wf-scrim{opacity:1;pointer-events:auto}body.wf-open .wf-drawer{tra
 @media (max-width:980px){.cb{grid-template-columns:1fr}.cb-side{display:none}.cb-msgs,.cb-foot{padding-left:14px;padding-right:14px}}
 
 /* ── platform ───────────────────────────────────────────── */
+.crumb{display:inline-block;color:var(--muted);font-size:13.5px;margin:-8px 0 14px}.crumb:hover{color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:90;max-width:min(560px,calc(100vw - 32px));background:var(--btn);color:var(--btn-ink);padding:11px 18px;border-radius:10px;font-size:14px;box-shadow:0 8px 28px rgba(0,0,0,.2)}
+@media(min-width:700px){.head{align-items:flex-start}.head>.row,.head>.tm-btns{flex:none;flex-wrap:nowrap;justify-content:flex-end}}
+.wsw.one{pointer-events:none}.wsw.one>button{border-color:transparent;background:none;padding:0 10px}.wsw.one .w,.wsw.one svg{display:none}.wsw.one .o{font-size:14px;font-weight:500;color:var(--ink)}
+.hm-sec{margin:0 0 30px}.hm-h{display:flex;align-items:baseline;justify-content:space-between;gap:14px;margin:0 0 12px}.hm-h h2{font-size:17px;font-weight:500;margin:0}.hm-h a{color:var(--ink2);font-size:13.5px}.hm-h a:hover{text-decoration:underline}
+.hm-list{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}.hm-r{display:flex;align-items:center;gap:16px;padding:14px 18px;border-top:1px solid var(--line2);color:var(--ink)}.hm-r:first-child{border-top:0}a.hm-r:hover{background:var(--card)}
+.hm-r .n{flex:none;min-width:34px;height:34px;padding:0 8px;border-radius:9px;background:var(--orange-bg);color:var(--orange);display:grid;place-items:center;font-weight:600;font-variant-numeric:tabular-nums}.hm-r .n.time{min-width:86px}.hm-r .x{flex:1;min-width:0}.hm-r .x b{font-weight:500;display:block}.hm-r .x span{color:var(--muted);font-size:13.5px}.hm-r .go{color:var(--muted);flex:none}
+.hm-ok{display:flex;gap:12px;align-items:center;padding:16px 18px;color:var(--ink2)}.hm-ok i{width:9px;height:9px;border-radius:50%;background:var(--green);flex:none}
+.hm-t{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,240px) 92px;gap:18px;align-items:center;padding:14px 18px;border-top:1px solid var(--line2);color:var(--ink)}.hm-t:first-child{border-top:0}.hm-t:hover{background:var(--card)}.hm-t b{font-weight:500}.hm-t small{display:block;color:var(--muted);font-size:13px}.hm-t .b{height:7px;border-radius:9px;background:var(--gray-bg);overflow:hidden}.hm-t .b i{display:block;height:100%;background:var(--purple)}.hm-t .h{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hm-start{display:flex;align-items:center;gap:18px;justify-content:space-between;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:20px 22px;margin:0 0 30px;flex-wrap:wrap}.hm-start b{font-size:17px;font-weight:500;display:block;margin:0 0 4px}.hm-start span{color:var(--ink2)}
+.pg-f>details{margin:10px 0 0}.pg-f>details>summary{cursor:pointer;color:var(--ink2);font-size:13.5px}.pg-no{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.pg-no input{flex:1 1 260px}
+.pg-fix{margin:8px 0 0;font-size:14px;color:var(--ink2)}.pg-more{margin-top:26px}.pg-more>summary{cursor:pointer;color:var(--ink2);margin-bottom:12px}
+@media(max-width:700px){.hm-t{grid-template-columns:minmax(0,1fr) auto}.hm-t .b{display:none}.hm-r{padding:13px 14px;gap:12px}.hm-start .btn{width:100%;justify-content:center}}
 .wsw{position:relative;margin:0 0 14px}.wsw>button{width:100%;display:grid;grid-template-columns:1fr auto;text-align:left;gap:0 6px;border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:7px 10px;color:var(--ink)}
 .wsw .o{font-size:11.5px;color:var(--muted);grid-column:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wsw .w{font-weight:500;grid-column:1}.wsw svg{grid-column:2;grid-row:1/3;align-self:center;color:var(--muted)}
 .wsm{position:absolute;z-index:20;top:calc(100% + 4px);left:0;right:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(20,20,15,.1);padding:4px}
@@ -474,6 +487,12 @@ svg.focus .pf-mn:not(.on){opacity:.28}svg.focus .pf-me:not(.on){opacity:.08}svg.
 .ag-card{box-shadow:inset 0 3px 0 var(--ag,var(--line))}
 .ag-card.working{animation:agp 1.6s ease-in-out infinite}@keyframes agp{50%{box-shadow:inset 0 3px 0 color-mix(in srgb,var(--ag) 30%,transparent)}}
 .ag-m{flex:none;display:inline-block;background:var(--ink);-webkit-mask:url(/static/landing/img/althais-mark-ink.png) center/contain no-repeat;mask:url(/static/landing/img/althais-mark-ink.png) center/contain no-repeat}
+.orb-w{display:inline-flex;align-items:center;gap:11px;min-width:0;font-size:inherit}.orb-x{display:flex;flex-direction:column;gap:2px;min-width:0}.orb-c{flex:none;display:inline-block;width:40px;height:40px;transition:opacity .3s}.orb-c canvas{display:block;width:100%;height:100%}.orb-c.big{width:190px;height:190px}.orb-c.off{opacity:.35;filter:grayscale(1)}.orb-c.none,.orb-t.none{display:none}
+.orb-t{display:block;font-size:12.5px;font-weight:400;line-height:1.4;letter-spacing:0;color:var(--muted)}.orb-t b{font-weight:600;color:var(--ink2)}.orb-t.needs b{color:#a15c00}.orb-t.failed b,.orb-t .orb-e{color:#b42318}.orb-t.working b{color:#2f5fc4}.orb-t.done b{color:#1b7a4b}.orb-t .orb-e{display:block}.orb-t.in{display:inline}.orb-t.in .orb-e{display:inline}
+:root[data-theme=dark] .orb-t.needs b{color:#f0b35a}:root[data-theme=dark] .orb-t.failed b,:root[data-theme=dark] .orb-t .orb-e{color:#ff8f86}:root[data-theme=dark] .orb-t.working b{color:#8fb1ff}:root[data-theme=dark] .orb-t.done b{color:#6fd3a0}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .orb-t.needs b{color:#f0b35a}:root:not([data-theme=light]) .orb-t.failed b,:root:not([data-theme=light]) .orb-t .orb-e{color:#ff8f86}:root:not([data-theme=light]) .orb-t.working b{color:#8fb1ff}:root:not([data-theme=light]) .orb-t.done b{color:#6fd3a0}}
+.orb-hero{display:flex;align-items:center;gap:26px;margin:4px 0 20px}.orb-hero .orb-t{font-size:17px}.orb-hero p{max-width:44ch;margin-top:8px}.orb-bar{padding:12px 18px;border-bottom:1px solid var(--line2)}.orb-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}.orb-list .tm-emp{gap:9px}
+@media(max-width:640px){.orb-hero{flex-direction:column;align-items:flex-start;gap:10px}}
 .ag-g{flex:none;vertical-align:-2px}.ag-r{display:inline-flex;align-items:center;gap:5px}.ag-n{display:inline-flex;align-items:center;gap:7px}
 .ag-h{display:flex;align-items:center;gap:10px}.ag-h .ag-t{display:flex;flex-direction:column;min-width:0}
 @media (prefers-reduced-motion:reduce){.ag-card.working{animation:none}}
@@ -523,7 +542,7 @@ svg.focus .pf-mn:not(.on){opacity:.28}svg.focus .pf-me:not(.on){opacity:.08}svg.
  .oa-ff{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.oa-ff .btn.sm{flex:none;min-width:44px}
  #oa-feed{max-height:none}
 }
-</style><script src="/static/ops/graph.js" defer></script><script src="/static/ops/intelligence.js" defer></script><script src="/static/ops/chat.js" defer></script><script src="/static/ops/workforce.js" defer></script><script src="/static/ops/platform.js" defer></script><script src="/static/ops/observe.js" defer></script><script src="/static/ops/agents.js" defer></script><script src="/static/ops/program.js" defer></script><script src="/static/ops/team.js" defer></script><script src="/static/ops/pwa.js" defer></script></head><body>
+</style><script src="/static/ops/graph.js" defer></script><script src="/static/ops/intelligence.js" defer></script><script src="/static/ops/chat.js" defer></script><script src="/static/ops/workforce.js" defer></script><script src="/static/ops/platform.js" defer></script><script src="/static/ops/observe.js" defer></script><script src="/static/ops/agents.js" defer></script><script src="/static/ops/althais-orb.js" defer></script><script src="/static/ops/orbs.js" defer></script><script src="/static/ops/program.js" defer></script><script src="/static/ops/team.js" defer></script><script src="/static/ops/pwa.js" defer></script></head><body>
 <div class=app id=app>
 <aside class=side>
   <div class=brand><a class=logo href="#command" aria-label="Althais"><i aria-hidden=true></i><span>ALTHAIS</span></a><button class=icon-btn id=collapse title="Collapse sidebar" aria-label="Collapse sidebar">
@@ -558,15 +577,22 @@ const I={vbc:'<path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-
  sun:'<circle cx=12 cy=12 r=4 /><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',monitor:'<rect x=3.5 y=4.5 width=17 height=11.5 rx=2 /><path d="M8.5 20h7M12 16v4"/>',
  sliders:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx=16 cy=7 r=2 /><circle cx=10 cy=17 r=2 />',x:'<path d="M6 6l12 12M18 6 6 18"/>'};
 const ico=(k,s=18)=>`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round>${I[k]}</svg>`;
-const NAV=[['Workspace',[...(ME.test_site?[['start','Start here']]:[]),['command','Command Center'],['program','Watch your clinic'],['agent','Discovery Agent'],['findings','Findings'],['employees','AI Employees'],['ask','Ask Althais'],['approvals','Approvals']]],
- ['Clinic tools',[['trials','Trial matching'],['autofill','Autofill'],['vbc','Value-based care']]],
- ['Intelligence',[['organization','Organization'],['workflows','Workflows'],['impact','Impact']]],
- ['Configuration',[['integrations','Integrations'],['governance','Governance'],['advanced','Advanced Engineering']]]];
-// routes kept outside the sidebar (reached from Advanced Engineering and from links): their titles, and the nav item they belong to
-const HIDDEN={taskmining:['Task mining','advanced'],console:['Engineering console','advanced'],discovery:['Discovery pipeline','advanced'],engineering:['Engineering','advanced'],models:['Models','advanced'],
- workforce:['Agents','advanced'],observation:['Observation','advanced'],intelligence:['Graph explorer','organization'],onboarding:['Set up Althais','command'],opportunity:['Opportunity','command']};
+const STAFF=!['biller','admin'].includes(ME.role);          // front desk, providers, viewers: Home, the agents and the tools they may use
+const NAV=(STAFF?[['',[['command','Home'],['employees','Agents']]],
+ ['Tools',[...(ME.role==='provider'?[['trials','Trial matching']]:[]),...(ME.role!=='viewer'?[['autofill','Autofill']]:[])]],['You',[['settings','Settings']]]]
+:[['',[...(ME.test_site?[['start','Start here']]:[]),['command','Home'],['findings','Findings'],['employees','Agents'],['approvals','Approvals'],['ask','Ask Althais']]],
+ ['Tools',[['trials','Trial matching'],['autofill','Autofill'],['vbc','Value-based care']]],
+ ['Clinic',[...(ADMIN?[['program','Watch your clinic']]:[]),['settings','Settings']]]]).filter(g=>g[1].length);
+// Pages reached from another page: their title, and the page they belong to (which stays lit in the menu, and gets a way back)
+const HIDDEN={agent:['Discovery Agent','employees'],roles:['AI Employees','settings'],program:['Watch your clinic','command'],integrations:['Integrations','settings'],governance:['Permissions and safety','settings'],
+ app:['App and notifications','settings'],impact:['Impact','settings'],organization:['Organization','settings'],workflows:['Workflows','settings'],advanced:['Advanced Engineering','settings'],
+ taskmining:['Task mining','advanced'],console:['Engineering console','advanced'],discovery:['Discovery pipeline','advanced'],engineering:['Engineering','advanced'],models:['Models','advanced'],
+ workforce:['Developed agents','advanced'],observation:['Observation','advanced'],intelligence:['Graph explorer','advanced'],onboarding:['Connect your systems','settings'],opportunity:['Opportunity','agent']};
+NAV.forEach(g=>g[1].forEach(([k])=>delete HIDDEN[k]));
+const lit=k=>{while(HIDDEN[k])k=HIDDEN[k][1];return k};          // the menu item a page belongs to
+const STAFF_OK=['command','employees','trials','autofill','settings','app'];
 Object.assign(I,{command:'<rect x=3.5 y=3.5 width=7 height=7 rx=1.5 /><rect x=13.5 y=3.5 width=7 height=4.5 rx=1.5 /><rect x=13.5 y=11 width=7 height=9.5 rx=1.5 /><rect x=3.5 y=13.5 width=7 height=7 rx=1.5 />',
- ask:I.chat,engineering:'<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',models:'<path d="M12 3.5 20 8v8l-8 4.5L4 16V8z"/><path d="M4 8l8 4.5L20 8M12 12.5v8"/>',
+ settings:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx=16 cy=7 r=2 /><circle cx=10 cy=17 r=2 />',ask:I.chat,engineering:'<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',models:'<path d="M12 3.5 20 8v8l-8 4.5L4 16V8z"/><path d="M4 8l8 4.5L20 8M12 12.5v8"/>',
  workforce:I.agents,agent:I.discovery,employees:'<circle cx=9 cy=8 r=3 /><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx=17 cy=9 r=2.3 /><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/>',
  approvals:'<rect x=4 y=4.5 width=16 height=16 rx=2.5 /><path d="m8.5 12.5 2.5 2.5 4.5-5"/>',organization:'<circle cx=12 cy=5.5 r=2.2 /><circle cx=5.5 cy=18 r=2.2 /><circle cx=18.5 cy=18 r=2.2 /><path d="M12 7.7v4.3M12 12l-5 4.2M12 12l5 4.2"/>',
  advanced:'<path d="M14.5 5.5a4 4 0 0 0-5.2 5.2L4 16v4h4l5.3-5.3a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.4-.6-.6-2.4z"/>',observation:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx=12 cy=12 r=3 />',governance:'<path d="M12 3.5 19.5 6v5.5c0 4.5-3.2 8-7.5 9-4.3-1-7.5-4.5-7.5-9V6z"/><path d="m9 12 2 2 4-4"/>'});
@@ -580,18 +606,18 @@ function darkNow(){const t=document.documentElement.getAttribute('data-theme');r
 function skin(f){try{const d=f.contentDocument;if(!d||!d.documentElement)return;const h=d.documentElement;
  if(!d.getElementById('ops-embed')){const l=d.createElement('link');l.id='ops-embed';l.rel='stylesheet';l.href='/static/ops/embed.css?v=1';(d.head||h).appendChild(l)}
  h.classList.add('in-ops');h.classList.toggle('dark',darkNow())}catch(x){}}
-function toolView(k){return `<iframe class=toolframe id=toolframe title="${e(TITLES[k]||k)}" src="${TOOLS[k]}"></iframe>`}
+function toolView(k){return (k==='autofill'||k==='trials'?`<div class=orb-bar>${ORB.who(k,'<b>'+e(TITLES[k])+'</b>')}</div>`:'')+`<iframe class=toolframe id=toolframe title="${e(TITLES[k]||k)}" src="${TOOLS[k]}"></iframe>`}
 setInterval(()=>{const f=document.getElementById('toolframe');if(f)skin(f)},600);
 window.WS='';window.WSLIST=[];
 try{window.WS=localStorage.getItem('althais-ws')||''}catch(x){}
-async function loadWS(){try{const r=await j('/api/ops/workspaces');window.WSLIST=r.workspaces;const con=r.workspaces.filter(w=>w.connected);
+async function loadWS(){if(STAFF){window.WSLIST=[];drawWS(ME.org);return}try{const r=await j('/api/ops/workspaces');window.WSLIST=r.workspaces;const con=r.workspaces.filter(w=>w.connected);
  if(window.WS&&!con.some(w=>w.key===window.WS))window.WS='';if(!window.WS&&con.length)window.WS=con[0].key;drawWS(r.organization)}catch(x){}}
-function drawWS(org){if(org)$('wsorg').textContent=org;const w=window.WSLIST.find(x=>x.key===window.WS);$('wsname').textContent=w?w.label:'All workspaces';
+function drawWS(org){if(org)$('wsorg').textContent=org;document.querySelector('.wsw').classList.toggle('one',window.WSLIST.filter(w=>w.connected).length<2);const w=window.WSLIST.find(x=>x.key===window.WS);$('wsname').textContent=w?w.label:'All workspaces';
  $('wsmenu').innerHTML=window.WSLIST.map(x=>`<button class="${x.key===window.WS?'on':''}" ${x.connected?'':'disabled'} onclick="setWS('${e(x.key)}')"><b>${e(x.label)}</b><span>${x.connected?x.open+' open problems':'not connected'}</span></button>`).join('')+`<a href="#integrations" onclick="toggleWS(false)">Connect a system…</a>`}
 function toggleWS(on){const m=$('wsmenu');m.hidden=on===false?true:!m.hidden}
 function setWS(k){window.WS=k;try{localStorage.setItem('althais-ws',k)}catch(x){}toggleWS(false);drawWS();route()}
 document.addEventListener('click',ev=>{if(!ev.target.closest('.wsw'))toggleWS(false)});
-function navHTML(active,badge){$('nav').innerHTML=NAV.map(([g,items])=>`<div class=ng><div class=sec>${g}</div>${items.map(([k,l])=>`<a href="#${k}" class="${k===active?'on':''}" title="${l}">${ico(k,17)}<span class=lbl>${l}</span>${k==='approvals'&&badge?`<span class=badge>${badge}</span>`:''}</a>`).join('')}</div>`).join('')}
+function navHTML(active){$('nav').innerHTML=NAV.map(([g,items])=>`<div class=ng>${g?`<div class=sec>${g}</div>`:''}${items.map(([k,l])=>`<a href="#${k}" class="${k===active?'on':''}" title="${l}">${ico(k,17)}<span class=lbl>${l}</span>${BADGE[k]?`<span class=badge>${BADGE[k]}</span>`:''}</a>`).join('')}</div>`).join('')}
 const THEMES=[['light','sun','Light'],['dark','moon','Dark'],['system','monitor','System']];
 function theme(){try{return localStorage.getItem('althais-ops-theme')||'system'}catch(x){return 'system'}}
 function setTheme(t){try{localStorage.setItem('althais-ops-theme',t)}catch(x){}
@@ -606,14 +632,14 @@ function nextTheme(){const o=['light','dark','system'];setTheme(o[(o.indexOf(the
 function drawMini(){const t=theme(),ic=t==='dark'?'moon':t==='light'?'sun':'monitor';
  $('mini').innerHTML=`<button onclick="nextTheme()" title="Theme: ${t} (click to change)">${ico(ic,17)}</button><a href="/logout" title="Sign out">${ico('signout',17)}</a><span class=av title="${e(ME.name)} · ${e(ME.role)}">${e((ME.name||'?').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase())}</span>`}
 drawMini();
-async function refreshChrome(active){active=(HIDDEN[active]||[])[1]||active;navHTML(active,0);try{const d=await j('/api/ops/approvals?ws='+encodeURIComponent(window.WS||''));navHTML(active,d.count||'')}catch(x){}}
+window.BADGE=window.BADGE||{};
+async function refreshChrome(active){active=lit(active);navHTML(active);try{const h=await (window.HOMEP=j('/api/program/home'));BADGE={findings:(h.findings_new||0)||'',approvals:h.approvals||''};navHTML(lit((location.hash.slice(1)||'command').split('/')[0]))}catch(x){}}
 // The clinic's AI teammates (teammates.py): who's doing what, and everything waiting for a person. Shown on the Command Center.
-const TM_TONE={'Needs a yes':'orange','Working':'green','Idle':'gray','Paused':'red'};
 function teamPanel(tm,ny){if(!tm||!tm.team)return'';
  const cards=tm.team.map(t=>{const bits=[t.found?`${t.found} found`:'',t.needs_yes?`${t.needs_yes} waiting for a yes`:'',t.sent_waiting?`${t.sent_waiting} sent`:'',
   t.learned_checks?`${t.learned_checks} learned check${t.learned_checks>1?'s':''}`:'',t.claims_unanswered?`${t.claims_unanswered} unanswered claims`:'',
   t.paid&&t.paid.verified?`${money(t.paid.verified)} paid`:'',t.paid&&t.paid.simulated?`${money(t.paid.simulated)} paid in test mode`:''].filter(Boolean).join(' · ');
-  return `<a class=item href="${e(t.where)}"><div class=tx><div class=t>${e(t.name)}</div><div class=sb>${e(bits||t.role)}</div></div><span class="pill ${TM_TONE[t.status]||'gray'}">${e(t.status)}</span></a>`}).join('');
+  return `<a class=item href="${e(t.where)}">${ORB.dot(t.key)}<div class=tx><div class=t>${e(t.name)}</div>${ORB.text(t.key)}<div class=sb>${e(bits||t.role)}</div></div></a>`}).join('');
  const asks=(ny&&ny.items||[]).slice(0,6).map(x=>`<a class=item href="${e(x.where)}"><div class=tx><div class=t>${e(x.title)}${x.blocked?' <span class="pill red">needs an edit</span>':''}</div><div class=sb>${e(x.teammate)} · ${e(x.how)}</div></div>${x.dollars?`<span class=tm>${money(x.dollars)}</span>`:''}</a>`).join('');
  return `<div class=grid2><div class=panel><div class=panel-h>Your teammates${tm.testMode?' <span class=syn>TEST MODE</span>':''}${tm.testMode&&ADMIN?'<button class="btn sm ghost" onclick="teamDemo(this)">Load teammates demo</button>':''}</div>${cards}</div>
   <div class=panel><div class=panel-h>Needs a yes${ny&&ny.count?` <span class="pill orange">${ny.count}</span>`:''}</div>${asks||'<div class=empty>Nothing is waiting for you. Nothing goes to a payer without a person\'s yes.</div>'}</div></div>`}
@@ -631,16 +657,18 @@ async function vIntelligence(){return header('Intelligence','How Althais underst
 async function vAsk(){return '<div class=cb id=chat></div>'}
 const VIEWS={start:()=>toolView('start'),trials:()=>toolView('trials'),autofill:()=>toolView('autofill'),taskmining:()=>toolView('taskmining'),
  command:()=>OpsTeam.home(),agent:a=>OpsTeam.agent(a),employees:a=>OpsTeam.employees(a),approvals:a=>OpsTeam.approvals(a),onboarding:a=>OpsTeam.onboarding(a),
- organization:()=>OpsTeam.organization(),opportunity:a=>OpsTeam.opportunity(a),advanced:()=>OpsTeam.advanced(),console:()=>PF.command(),
+ organization:()=>OpsTeam.organization(),opportunity:a=>OpsTeam.opportunity(a),advanced:()=>OpsTeam.advanced(),settings:()=>OpsTeam.settings(),roles:()=>OpsTeam.roles(),console:()=>PF.command(),
  discovery:a=>PF.discovery(a),ask:vAsk,engineering:a=>PF.engineering(a),models:a=>PF.models(a),workforce:()=>OpsWF.agents(),
  intelligence:vIntelligence,workflows:()=>PF.workflows(),impact:()=>PF.impact(),integrations:()=>PF.integrations(),observation:()=>OpsObserve.page(),findings:()=>OpsProgram.findings(),program:()=>OpsProgram.period(),vbc:()=>OpsProgram.vbc(),governance:()=>PF.governance()};
 const ALIAS={overview:'command',chat:'ask',agents:'workforce',permissions:'governance',team:'employees','task-mining':'taskmining',observe:'taskmining'};
 const TITLES=Object.assign(Object.fromEntries(NAV.flatMap(g=>g[1])),Object.fromEntries(Object.entries(HIDDEN).map(([k,v])=>[k,v[0]])));
 let ROUTE_N=0;
+// Messages from the app, instead of the browser's own alert box
+window.alert=t=>{const d=document.createElement('div');d.className='toast';d.setAttribute('role','alert');d.textContent=String(t);document.body.appendChild(d);setTimeout(()=>d.remove(),Math.max(4000,String(t).length*70))};
 async function route(){let [k,arg]=(location.hash.slice(1)||'command').split('/');if(ALIAS[k]){location.replace('#'+ALIAS[k]+(arg?'/'+arg:''));return}
- const key=VIEWS[k]?k:'command',n=++ROUTE_N;refreshChrome(key);document.title=(TITLES[key]||'Althais')+' · Althais';
+ const key=VIEWS[k]&&(!STAFF||STAFF_OK.includes(k))?k:'command',n=++ROUTE_N;refreshChrome(key);document.title=(TITLES[key]||'Althais')+' · Althais';
  $('view').classList.toggle('wide',['intelligence','command','engineering','console','organization','agent'].includes(key));$('view').classList.toggle('full',key==='ask');$('view').classList.toggle('tool',!!TOOLS[key]);
- try{const html=await VIEWS[key](arg);if(n!==ROUTE_N)return;$('view').innerHTML=html;
+ try{const html=await VIEWS[key](arg);if(n!==ROUTE_N)return;const up=HIDDEN[key]&&!TOOLS[key]?HIDDEN[key][1]:'';$('view').innerHTML=(up?`<a class=crumb href="#${up}">← ${e(TITLES[up]||'Back')}</a>`:'')+html;if(window.ORB)ORB.refresh();
   if(key==='intelligence'&&window.OpsIntel)OpsIntel.mount($('intel'),window.WS);if(key==='ask'&&window.OpsChat)OpsChat.mount($('chat'),arg);
   if(TOOLS[key]){const f=$('toolframe');f.addEventListener('load',()=>skin(f));skin(f)}}
  catch(x){if(n===ROUTE_N)$('view').innerHTML=header(TITLES[key]||'','','')+'<div class="empty err">'+e(x.message)+'</div>'}}

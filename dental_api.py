@@ -31,6 +31,7 @@ import dental_db as m
 import dental_rcm as rcm
 import dental_rules
 import dental_vendors as vendors
+import tenancy
 
 router = APIRouter(prefix="/api/dental")
 public = APIRouter(prefix="/api/public/dental")
@@ -666,7 +667,7 @@ def plan_present(pid: int, c: C = Depends(need("front"))):
 
 @public.get("/plan/{token}")
 def plan_public(token: str, request: Request, db: Session = Depends(auth.get_db)):
-    plan = db.scalar(select(m.TreatmentPlan).where(m.TreatmentPlan.token == token)) if len(token) > 20 else None
+    plan = tenancy.owned(db, select(m.TreatmentPlan).where(m.TreatmentPlan.token == token)) if len(token) > 20 else None
     if not plan:
         raise HTTPException(404, "This link has expired")
     row = db.scalar(select(auth.OrgPatient).where(auth.OrgPatient.org_key == plan.org_key, auth.OrgPatient.mrn == plan.mrn))
@@ -685,7 +686,7 @@ def plan_public(token: str, request: Request, db: Session = Depends(auth.get_db)
 
 @public.post("/plan/{token}/accept")
 async def plan_public_accept(token: str, request: Request, db: Session = Depends(auth.get_db)):
-    plan = db.scalar(select(m.TreatmentPlan).where(m.TreatmentPlan.token == token)) if len(token) > 20 else None
+    plan = tenancy.owned(db, select(m.TreatmentPlan).where(m.TreatmentPlan.token == token)) if len(token) > 20 else None
     if not plan:
         raise HTTPException(404, "This link has expired")
     b = await request.json()

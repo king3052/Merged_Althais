@@ -61,7 +61,8 @@ MANIFEST = {
 SHELL = ["/offline", "/manifest.webmanifest", "/static/favicon/android-chrome-192x192.png", "/static/favicon/android-chrome-512x512.png",
          "/static/pwa/maskable-512.png", "/static/favicon/apple-touch-icon.png", "/static/ops/pwa.js",
          "/static/ops/team.js", "/static/ops/platform.js", "/static/ops/workforce.js", "/static/ops/chat.js",
-         "/static/ops/graph.js", "/static/ops/intelligence.js", "/static/ops/observe.js"]
+         "/static/ops/graph.js", "/static/ops/intelligence.js", "/static/ops/observe.js",
+         "/static/ops/althais-orb.js", "/static/ops/orbs.js"]
 
 SW = r"""// Althais service worker (opsintel/pwa.py). Caches the app shell only: never /api/, never a page with clinic data.
 const CACHE = '__VERSION__';

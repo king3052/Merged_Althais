@@ -48,6 +48,7 @@ from auth import (
 import asyncio
 import staff_extraction
 import staff_doc_review
+import tenancy
 
 router = APIRouter()
 
@@ -896,13 +897,15 @@ def _retire_temp_login(db: Session, email: str) -> None:
     """No open invitation left for a login that never set its own password: its temporary password stops working."""
     db.flush()
     u = db.scalar(select(User).where(User.email == email))
-    if u and u.must_change_password and not db.scalar(
-            select(StaffInvitation.id).where(StaffInvitation.email == email, StaffInvitation.status == "pending")):
-        u.active = 0
+    if u and u.must_change_password:
+        with tenancy.as_system(db):       # any clinic's: the login is one person's, wherever they were invited
+            still = db.scalar(select(StaffInvitation.id).where(StaffInvitation.email == email, StaffInvitation.status == "pending"))
+        if not still:
+            u.active = 0
 
 
 def _valid_invite(db: Session, token: str):
-    inv = db.scalar(select(StaffInvitation).where(StaffInvitation.token_hash == _hash(token or "")))
+    inv = tenancy.owned(db, select(StaffInvitation).where(StaffInvitation.token_hash == _hash(token or "")))
     if not inv:
         return None, "This invitation link isn't valid. Ask your clinic to send a new one."
     state = invite_state(inv)
@@ -2201,6 +2204,7 @@ def invitation_info(token: str, request: Request, db: Session = Depends(get_db))
     _, doc = load_staff(db, inv.org_key)
     p = person_of(doc, inv.person_id) or {}
     me = current_user(request, db)
+    tenancy.pin(db, inv.org_key)          # reading who's signed in moved the session to their clinic: back to the invitation's
     existing = db.scalar(select(User).where(User.email == inv.email))
     return {"clinic": _clinic_name(inv.org_key), "role": inv.role_name, "start": p.get("start", ""), "email": inv.email,
             "name": p.get("name", ""), "invitedBy": inv.invited_by_name, "expiresAt": _iso(inv.expires_at),
@@ -2222,6 +2226,7 @@ async def accept_invitation(request: Request, db: Session = Depends(get_db)):
     password = str(body.get("password") or "")
     existing = db.scalar(select(User).where(User.email == inv.email))
     me = current_user(request, db)
+    tenancy.pin(db, inv.org_key)          # reading who's signed in moved the session to their clinic: back to the invitation's
     if existing:
         # the account behind the invited email has to prove it's them: signed in as it, or its password
         if me and me.id != existing.id:
@@ -2278,10 +2283,13 @@ def _accept(db: Session, inv, user: User, p: dict, row, doc: dict) -> None:
 def accept_pending_invites(db: Session, user: User) -> int:
     """Signing in with an invitation's temporary password (auth.login) accepts every open invitation to that email."""
     n = 0
-    for inv in db.scalars(select(StaffInvitation).where(StaffInvitation.email == user.email, StaffInvitation.status == "pending")
-                          .order_by(StaffInvitation.id)).all():
+    with tenancy.as_system(db):           # whichever clinics invited this email
+        invs = db.scalars(select(StaffInvitation).where(StaffInvitation.email == user.email, StaffInvitation.status == "pending")
+                          .order_by(StaffInvitation.id)).all()
+    for inv in invs:
         if invite_state(inv) != "sent":
             continue
+        tenancy.pin(db, inv.org_key)
         row, doc = load_staff(db, inv.org_key)
         p = person_of(doc, inv.person_id)
         if not p or p.get("lifecycle") in ("SUSPENDED", "OFFBOARDED"):

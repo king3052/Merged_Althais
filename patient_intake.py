@@ -382,8 +382,8 @@ def available() -> bool:
 # ──────────────────────────────────────────────────────────────────────────
 def _org_namespace(user) -> str:
     """The clinic's key, the same derivation as main._org_namespace (patients and claims use it)."""
-    base = (user.organization or user.email or "unknown").strip().lower()
-    return "org_" + re.sub(r"[^a-z0-9]+", "_", base).strip("_")
+    import tenancy
+    return tenancy.namespace(user.organization, user.email)
 
 
 def _user(user=Depends(require_any_role(*INTAKE_ROLES)), db: Session = Depends(get_db)):

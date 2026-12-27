@@ -527,37 +527,6 @@ async def api_admin_set(request: Request, db=Depends(_db)):
     return out
 
 
-ADMIN_PAGE = """<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>Agent rollout</title><style>/*STYLE*/
-.c{border:1px solid var(--line);border-radius:4px;background:var(--card);padding:14px 16px;margin:12px 0}.h{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.h b{font-size:16px}.pill{padding:1px 9px;border-radius:9px;background:var(--accent-soft);font-size:12px}.pill.bad{background:#fdecea;color:var(--bad)}
-.n{color:var(--ink2);font-size:14px;margin:8px 0}.need{color:var(--bad);font-size:14px;margin:6px 0}ul{list-style:none;padding:0;margin:8px 0;font-size:14px}li{padding:2px 0}
-.ok{color:var(--good)}.no{color:var(--muted)}.bar{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}button.ghost{background:var(--card);color:var(--ink);border-color:var(--line)}
-</style></head><body><main><h1>Agent rollout</h1><p class=sub>How far the agents may go at each clinic. Every clinic starts in shadow and moves up one stage at a time, once every check passes.</p>
-<p id=msg></p><div id=out>Loading…</div><p class=more><a href=/admin>Back to admin</a></p></main><script>
-const $=i=>document.getElementById(i),e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));let C=[];
-async function j(o){const r=await fetch('/api/admin/agents',Object.assign({credentials:'same-origin'},o||{}));const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||r.status);return d}
-async function go(i,action,stage){const c=C[i];let reason='';if(action==='pause'){reason=prompt('Why pause the agents at '+c.org+'? The clinic sees this.');if(reason===null)return}
-else if(!confirm((action==='resume'?'Turn the agents back on at ':'Move to '+stage+': ')+c.org+'?'))return;
-try{await j({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({org:c.org,action,stage,reason})});$('msg').textContent='';load()}catch(x){$('msg').innerHTML='<span class=err>'+e(x.message)+'</span>'}}
-const pc=v=>v==null?'–':Math.round(v*100)+'%';
-function card(c,i){if(c.error)return `<div class=c><b>${e(c.org)}</b> <span class='pill bad'>couldn't be read: ${e(c.error)}</span></div>`;const r=c.results,need=[];
-if(r.ready_stale)need.push(r.ready_stale+' ready but not sent for 3+ days');if(r.no_answer)need.push(r.no_answer+' with no payer answer after 45 days');if(r.unknown)need.push(r.unknown+' with an unknown send');if(r.failed_7d)need.push(r.failed_7d+' failed task(s) this week');
-const down={pilot:'shadow',live:'pilot'}[c.stage],ready=c.next&&c.checks.every(k=>k.ok);
-return `<div class=c><div class=h><b>${e(c.org)}</b><span class=pill>${c.test_mode?'test mode':e(c.stage)}</span>${c.paused?`<span class='pill bad'>paused${c.paused_by_althais?' by Althais':' by the clinic'}</span>`:''}</div>
-<div class=n>${r.open} to review · ${r.decided} decided (${pc(r.agreement)} unchanged) · ${r.ready} ready to send · ${r.waiting} waiting on the payer · ${r.paid} of ${r.answered} paid, $${r.paid_dollars.toLocaleString()}${c.test_mode||!c.cap?'':` · ${c.today} of ${c.cap} today`}</div>
-${need.length?`<div class=need>Needs a person: ${need.map(e).join('; ')}</div>`:''}
-${c.next?`<ul>${c.checks.map(k=>`<li class=${k.ok?'ok':'no'}>${k.ok?'✓':'○'} ${e(k.title)} <span class=no>· ${e(k.detail)}</span></li>`).join('')}</ul>`:''}
-<div class=bar>${c.next?`<button ${ready?'':'disabled'} onclick="go(${i},'stage','${c.next}')">Move to ${c.next}</button>`:''}${down&&!c.test_mode?`<button class=ghost onclick="go(${i},'stage','${down}')">Back to ${down}</button>`:''}
-<button class=ghost onclick="go(${i},'${c.paused?'resume':'pause'}')">${c.paused?'Turn back on':'Pause'}</button></div></div>`}
-async function load(){try{C=(await j()).clinics;$('out').innerHTML=C.length?C.map(card).join(''):'<p class=sub>No clinics yet.</p>'}catch(x){$('out').innerHTML='<p class=err>'+e(x.message)+'</p>'}}load();
-</script></body></html>"""
-
-
-@router.get("/admin/agents", response_class=HTMLResponse)
-def admin_page(request: Request):
-    from auth import current_admin
-    import lost_money as lm
-    if not current_admin(request):
-        return RedirectResponse("/admin", status_code=303)
-    return HTMLResponse(ADMIN_PAGE.replace("/*STYLE*/", lm.STYLE), headers={"Cache-Control": "no-store"})
+@router.get("/admin/agents")
+def admin_page():
+    return RedirectResponse("/admin#clinics", status_code=303)      # each clinic's page in the admin console has its stage, checks and pause

@@ -67,3 +67,12 @@ elif [ "${TEST:-0}" != "1" ]; then
 else
   echo "Test copy deployed with no traffic and billing jobs off: open the 'candidate' URL above. The live site is unchanged."
 fi
+
+# Is every clinic's data kept apart on this database? (tenancy.py) If not, real clinics are locked and /admin says why.
+if [ "${TEST:-0}" != "1" ]; then
+  HEALTH="$(curl -fsS --max-time 60 "$(gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format='value(status.url)')/api/health" || true)"
+  case "$HEALTH" in
+    *'"clinics_separate":true'*) echo "Clinic separation: ON (checked on the live database)." ;;
+    *) echo; echo "!!! CLINIC SEPARATION IS NOT CONFIRMED. Real clinics are locked until it is. Open /admin to see why. Health said: ${HEALTH:-no answer}" ;;
+  esac
+fi

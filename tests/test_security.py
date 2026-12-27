@@ -205,7 +205,7 @@ def test_providers_are_optional_and_the_clinic_decides(enforce):
     user("mfa-adm@example.test", org="MFA Clinic B")
     user("mfa-prov@example.test", org="MFA Clinic B", role="provider")
     p, r = login("mfa-prov@example.test")
-    assert r.json()["redirect"] == "/overview" and p.get("/api/me").status_code == 200
+    assert r.json()["redirect"] == "/ops" and p.get("/api/me").status_code == 200
     a, _ = login("mfa-adm@example.test")
     _enroll(a)
     assert p.put("/api/clinic/security", json={"idle_minutes": 5, "mfa": "everyone"}).status_code == 403   # admins only

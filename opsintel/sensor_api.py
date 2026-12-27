@@ -29,6 +29,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 import agent_loop as al
+import tenancy
 from opsintel import models as m
 from opsintel import phi_guard
 from opsintel.api import _body, _db, _who
@@ -85,7 +86,7 @@ def _sensor(request: Request, db: Session) -> Tuple[Optional[m.OpsSensorToken], 
     raw = h[7:].strip() if h[:7].lower() == "bearer " else ""
     if not raw.startswith(PREFIX):
         return None, _err(401, "Missing or malformed sensor token.")
-    t = db.scalar(select(m.OpsSensorToken).where(m.OpsSensorToken.token_hash == hash_token(raw)))
+    t = tenancy.owned(db, select(m.OpsSensorToken).where(m.OpsSensorToken.token_hash == hash_token(raw)))
     if t is None or t.revoked_at is not None:
         return None, _err(401, "Unknown or revoked sensor token.")
     al.scope(db, t.org_key)

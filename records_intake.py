@@ -44,6 +44,7 @@ from sqlalchemy import DateTime, Integer, String, Text, func, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 import auth
+import tenancy
 from auth import Base, OrgPatient, OrgSettings, _org_namespace, engine, ensure_area, get_db, require_any_role
 
 router = APIRouter()
@@ -347,7 +348,7 @@ def _limited(key: str, per_hour: int = 30) -> bool:
 def _live_link(db, token):
     if not re.fullmatch(r"[A-Za-z0-9_\-]{20,64}", token or ""):
         return None
-    r = db.scalar(select(IntakeLink).where(IntakeLink.token_hash == _hash(token)))
+    r = tenancy.owned(db, select(IntakeLink).where(IntakeLink.token_hash == _hash(token)))
     return r if r and not r.revoked and r.expires_at > _now() else None
 
 
@@ -462,7 +463,9 @@ def _org_for_fax(db, number: str) -> str:
     want = _digits(number)
     if not want:
         return ""
-    for row in db.scalars(select(OrgSettings).where(OrgSettings.category == SETTINGS)).all():
+    with tenancy.as_system(db):          # every clinic's fax numbers: which one is this?
+        rows = db.scalars(select(OrgSettings).where(OrgSettings.category == SETTINGS)).all()
+    for row in rows:
         try:
             nums = json.loads(row.data or "{}").get("fax_numbers") or []
         except Exception:
@@ -493,6 +496,7 @@ async def fax_inbound(request: Request, db: Session = Depends(get_db)):
     org = _org_for_fax(db, b.get("to"))
     if not org:
         return JSONResponse({"error": "That fax number isn't assigned to a clinic."}, status_code=404)
+    tenancy.pin(db, org)
     mime = sniff(data)
     if not mime or len(data) > MAX_FILE:
         return JSONResponse({"error": "The fax must be a PDF or image under 15 MB."}, status_code=400)

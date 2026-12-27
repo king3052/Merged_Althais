@@ -5,31 +5,9 @@
   'use strict';
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
-  // ── avatars: original blob characters, picked from the agent's key so each keeps its look ───────────────
-  var SHAPES = [
-    'M32 6c13 0 25 9 25 25s-10 27-25 27S7 48 7 32 19 6 32 6z',
-    'M15 11c9-6 27-7 36 0s8 29 1 38-28 9-37 1-9-33 0-39z',
-    'M33 7c12 1 24 10 23 24-1 9-5 13-4 20 1 6-6 9-14 8-11-1-14-6-22-8C8 49 6 39 8 29 10 16 21 6 33 7z',
-    'M32 8c6 0 10 4 11 8 5-1 11 2 12 8s-2 9-5 11c3 3 4 9 0 13s-10 4-13 2c-2 4-6 7-10 6-5 0-8-4-9-7-4 2-10 1-12-4s0-9 3-11c-3-3-4-8-1-12s8-5 12-3c1-6 6-11 12-11z',
-    'M32 9c15 0 26 8 26 22 0 15-11 25-26 25S6 46 6 31 17 9 32 9z',
-    'M30 7c9-1 14 5 20 8s9 10 8 18-4 15-11 20-17 6-24 2-13-11-13-20 3-15 8-20 7-7 12-8z'
-  ];
-  var COLORS = ['#5fbfa6', '#8b6cf0', '#e4589a', '#5b8def', '#6cc78a', '#ef8a4b', '#d6bf55', '#4fb3d9'];
-  function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-  var ORDER = [];    // every agent's key, sorted: agents take colors and shapes in turn, so none in one org look alike
-  function look(key) {
-    if (key === 'discovery') return { shape: 0, color: COLORS[2], tilt: 0 };
-    var i = ORDER.indexOf(key), h = hash(key);
-    if (i < 0) return { shape: h % SHAPES.length, color: COLORS[(h >>> 3) % COLORS.length], tilt: ((h >>> 7) % 15) - 7 };
-    var pal = COLORS.filter(function (c, k) { return k !== 2; });
-    return { shape: (i + 1) % SHAPES.length, color: pal[i % pal.length], tilt: ((h >>> 7) % 15) - 7 };
-  }
+  // ── avatars: the same orbs as everywhere else (orbs.js), so an agent looks and moves the same here ──
   function blob(key, size) {
-    var L = look(key);
-    return '<svg class="cb-blob" width="' + size + '" height="' + size + '" viewBox="0 0 64 64" aria-hidden="true">' +
-      '<g transform="rotate(' + L.tilt + ' 32 32)"><path d="' + SHAPES[L.shape] + '" fill="' + L.color + '"/>' +
-      '<ellipse cx="26" cy="31" rx="2.6" ry="4.4" fill="#1d1c1a" opacity=".82" transform="rotate(8 26 31)"/>' +
-      '<ellipse cx="38" cy="30" rx="2.6" ry="4.4" fill="#1d1c1a" opacity=".82" transform="rotate(8 38 30)"/></g></svg>';
+    return window.ORB ? ORB.dot(key, size) : '';
   }
 
   // ── a little Markdown: paragraphs, - lists, **bold**, `code`, and links to pages inside this app (#...) ──
@@ -123,10 +101,9 @@
     return api('/api/ops/chat').then(function (r) {
       self.threads = r.threads; self.pinned = r.pinned; self.suggestions = r.suggestions;
       self.$('.cb-note').textContent = (r.model_on
-        ? 'Ask anything. Answers about your organization come from your records; leave out patient names and numbers. '
-        : 'Answers come from your connected records; free-form questions need a language model' + (r.model_missing ? ', and ' + r.model_missing : '.') + ' ') +
-        'Agents act only within the permissions your admin set.';
-      ORDER = r.threads.map(function (t) { return t.key; }).filter(function (k) { return k !== 'discovery'; }).sort();
+        ? 'Answers about your clinic come from its own records. Leave out patient names and numbers. '
+        : 'Answers come from your clinic’s own records, so it does best with questions like the ones above. Leave out patient names. ');
+      self.el.classList.toggle('solo', r.threads.length < 2);
       self.drawPins(); self.drawList();
       var key = want || self.sel || (r.threads.find(function (t) { return t.unread; }) || r.threads[0] || {}).key;
       if (key && key !== self.sel) return self.open(key);
@@ -181,7 +158,7 @@
   P.draw = function () {
     var h = this.hist, self = this, out = [], prev = null;
     if (!h.messages.length) {
-      out.push('<div class="cb-intro">' + blob(h.agent.key, 72) + '<b>' + esc(h.agent.name) + '</b><p>' + esc(h.agent.purpose) + '</p></div>');
+      out.push('<div class="cb-intro">' + blob(h.agent.key, 72) + '<b>' + esc(h.agent.name) + '</b><p>' + esc(h.agent.key === 'discovery' ? 'Ask what it found at your clinic, how it knows, and what it needs from you.' : h.agent.purpose) + '</p></div>');
     }
     h.messages.forEach(function (msg) {
       var t = new Date(msg.at);

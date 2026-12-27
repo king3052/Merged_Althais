@@ -39,12 +39,13 @@ from contextlib import contextmanager
 from typing import Dict, List, Optional, Tuple
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
-from sqlalchemy import (Boolean, DateTime, Float, Integer, String, Text, UniqueConstraint, event, select, text)
+from sqlalchemy import (Boolean, DateTime, Float, Integer, String, Text, UniqueConstraint, select, text)
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 import crypto_box
 import lost_money as lm
+import tenancy
 from auth import Base, SessionLocal, engine
 
 MODEL = "none (deterministic rules)"
@@ -257,19 +258,12 @@ def rls_status(db) -> dict:
                                         "use a separate, non-superuser role for the app." if on else "Policies aren't on yet: run enable_rls().")}
 
 
-@event.listens_for(Session, "after_begin")
-def _set_tenant(session, transaction, connection):
-    org = session.info.get("agent_org")
-    if org and connection.dialect.name == "postgresql":
-        connection.execute(text("SELECT set_config(:k, :v, true)"), {"k": RLS_SETTING, "v": org})
-
-
 @contextmanager
 def tenant(org: str):
     """A session that can see one clinic's agent rows only (and, on Postgres, can't see any other's)."""
     db = SessionLocal()
-    db.info["agent_org"] = org
     try:
+        tenancy.pin(db, org)
         yield db
     finally:
         db.close()
@@ -277,12 +271,7 @@ def tenant(org: str):
 
 def scope(db: Session, org: str) -> Session:
     """Pin an existing request session to one clinic: on Postgres every transaction it begins sets the tenant."""
-    was = db.info.get("agent_org")
-    if was and was != org and (db.new or db.dirty or db.deleted):
-        db.flush()                                            # what's queued belongs to the clinic pinned until now
-    db.info["agent_org"] = org
-    if db.in_transaction() and db.bind.dialect.name == "postgresql":
-        db.execute(text("SELECT set_config(:k, :v, true)"), {"k": RLS_SETTING, "v": org})
+    tenancy.pin(db, org)
     return db
 
 

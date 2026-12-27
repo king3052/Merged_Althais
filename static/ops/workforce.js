@@ -100,7 +100,7 @@
     }).join('');
     var cards = r.agents.map(function (a) {
       var s = a.stats;
-      return '<div class=agent><h3>' + e(a.name) + ' <span class="small muted">v' + a.version + '</span>' + agentPill(a.status) + '<span class="pill gray">' + e(a.industry) + '</span>' + syn(s.simulated) + '</h3>' +
+      return '<div class=agent><h3>' + ORB.dot(a.name) + e(a.name) + ORB.text(a.name) + ' <span class="small muted">v' + a.version + '</span>' + agentPill(a.status) + '<span class="pill gray">' + e(a.industry) + '</span>' + syn(s.simulated) + '</h3>' +
         '<div class=muted style="margin-top:4px">' + e(a.purpose) + '</div>' +
         '<div class="small wf-meta">' + (a.process && a.process.length ? '<span>Process: <b>' + e(a.process.join(', ')) + '</b></span>' : '') + '<span>Systems: ' + e((a.systems || []).join(', ') || '—') + '</span><span>Tools: ' + e((a.tools || []).join(', ') || '—') + '</span>' +
         '<span>Error rate ' + (s.error_rate == null ? '—' : Math.round(s.error_rate * 100) + '%') + '</span><span>Escalation rate ' + (s.escalation_rate == null ? '—' : Math.round(s.escalation_rate * 100) + '%') + '</span><span>Financial contribution: <b>$0 verified</b>' + (s.resolved_value_estimated ? ' · ' + money(s.resolved_value_estimated) + ' estimated' : '') + '</span></div>' + (a.status_reason ? '<div class=wf-wait style="margin:10px 0 0">' + e(a.status_reason) + '</div>' : '') +

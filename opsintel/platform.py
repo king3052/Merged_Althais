@@ -564,7 +564,7 @@ def integrations(db: Session, org: str, ws: str = "") -> dict:
 
 # ── governance ─────────────────────────────────────────────────────────────────────────────────────────────
 
-ROLES = [{"role": "viewer", "can": "No access to the operations platform."},
+ROLES = [{"role": "viewer", "can": "Home and what each agent is doing. No findings, dollars or approvals. Front desk and providers also get the clinic tools."},
          {"role": "biller", "can": "Read every page, Ask Althais, approve or decline changes, pause agents, report incorrect findings."},
          {"role": "admin", "can": "Everything, plus connect systems, set execution policy, pause/resume, roll back changes."}]
 
@@ -572,6 +572,9 @@ ROLES = [{"role": "viewer", "can": "No access to the operations platform."},
 def governance(db: Session, org: str, ws: str = "") -> dict:
     import agent_loop as al
     pol = autonomy.view(db, org, ws or None)
+    here = industries(db, org, ws) or ["healthcare"]          # a clinic isn't shown factory actions
+    known = {a.key for i in here if i in registry.names() for a in registry.get(i).actions()}
+    pol["actions"] = [a for a in pol["actions"] if a["key"] in known or a["grant"].get("allowed")]
     rows = db.scalars(select(al.AgentAudit).where(al.AgentAudit.org_key == org).order_by(al.AgentAudit.id.desc()).limit(80)).all()
     audit = [{"id": r.id, "at": _iso(r.at), "actor": r.actor, "action": r.action, "detail": r.detail, "model": getattr(r, "model", ""),
               "hash": (getattr(r, "hash", "") or "")[:12]} for r in rows if r.action.startswith(("ops_", "agent_"))]
