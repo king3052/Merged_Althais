@@ -48,6 +48,7 @@ def test_the_agent_checks_insurance_and_hands_over_what_it_should(server, monkey
                                                    args=[f"--disable-extensions-except={ext}", f"--load-extension={ext}"])
         ctx.on("request", lambda r: sent.append((r.url, r.post_data or "")))
         sw = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker", timeout=30000)
+        time.sleep(1.5)                                                 # installing opens the options page by itself: let that finish
         ctx.new_page().goto(f"{base}/interface/login/login.php?auto=1")
         opt = ctx.new_page()
         opt.goto(f"chrome-extension://{sw.url.split('/')[2]}/options.html")

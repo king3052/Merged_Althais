@@ -34,7 +34,7 @@
         : `<button id=recstart>Record this task</button>`) : ""}
       ${!st.agents && !ag.on ? "" : `<div class="st ${ag.on ? "on" : "off"}"><b>${ag.on ? "Althais agents can work in this browser" : "Althais agents are off in this browser"}</b>
         <span>${ag.running ? `Working on visit ${esc(ag.running.visit)}, step ${esc(ag.running.step + 1)} of ${esc(ag.running.steps)}.` : "Only jobs a person approved in Althais, on approved test sites. Every step is checked; anything unexpected stops it."}</span>
-        <button id=agtoggle>${ag.on ? "Turn agents off" : "Let agents work here"}</button>${ag.on ? " <button id=agpoll>Check for approved work</button>" : ""}</div>`}
+        <button id=agtoggle>${ag.on ? "Turn agents off" : "Let agents work here"}</button>${ag.on ? ` <button id=agpoll>Check for approved work</button> <button id=orbtoggle>${ag.orb ? "Hide the orb" : "Show the orb"}</button>` : ""}</div>`}
       ${!rs.on && reqs.length && st.observing ? reqs.slice(0, 3).map((q: any) => `<div class="st off"><b>Althais asks: record "${esc(q.name)}"</b><span>Next time you do it, press Record and do it as usual. Only the screens and which fields you fill are kept.</span>
         ${site && g && g.granted ? `<button class=primary data-req="${q.id}">Record it now</button>` : ""}</div>`).join("") : ""}
       <p class=meta>Employee id ${esc(st.pid)} · ${s.queued} waiting to send${s.dropped ? ` · ${s.dropped} dropped (queue full)` : ""}${s.last_sent ? ` · last sent ${new Date(s.last_sent).toLocaleTimeString()}` : ""}</p>
@@ -45,6 +45,7 @@
     on("opts", () => chrome.runtime.openOptionsPage());
     on("recstart", async () => { await ask({ t: "rec_start" }); draw(); });
     on("agtoggle", async () => { await ask({ t: "agent_toggle", on: !ag.on }); draw(); });
+    on("orbtoggle", async () => { await ask({ t: "float_show", on: !ag.orb }); draw(); });
     on("agpoll", async () => { await ask({ t: "agent_poll" }); draw(); });
     document.querySelectorAll<HTMLButtonElement>("[data-req]").forEach((b) => { b.onclick = async () => { await ask({ t: "rec_start", request_id: Number(b.dataset.req) }); draw(); }; });
     on("recstop", async () => {

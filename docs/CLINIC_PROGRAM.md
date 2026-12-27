@@ -213,7 +213,7 @@ with a popup stopped and left untouched, nothing before approval. The seed is ch
 (every column exists; all 3,249 statements parse). Not yet run against a live OpenEMR from here (Docker Hub isn't
 reachable from the build workspace); the runbook's first step on the demo laptop does that.
 
-## 11. Office work: the discovery map and the insurance check agent (extension 0.6.0)
+## 11. Office work: the discovery map and the insurance check agent (extension 0.7.0)
 
 **Demo clinic with no claims.** "Load demo clinic" (Findings, test-mode clinics; `POST /api/program/demo?dataset=office`)
 loads five days of made-up office work for seven people (`synthetic.office_workflow`) and no 837/835 files. Discovery finds
@@ -234,7 +234,7 @@ test hosts, a person confirms the finding and approves the jobs, and the registr
     python -m clinic_program.openemr_seed --appointments > appointments.sql     # before each demo: next workday, notes cleared
 
 **Fixed on the way:** in healthcare mode, a site approved by path (`site.com/provider`) was never recorded, because the
-privacy filter blanked the approved path before the approval check. Clinics need extension 0.6.0 for this.
+privacy filter blanked the approved path before the approval check. Clinics need extension 0.6.0 or later for this.
 
 **Tested** on a real OpenEMR 8.4.1 (6 of 8 appointments noted and read back, 2 handed to a person) and end to end against
 the stand-in (`tests/test_insurance_agent_e2e.py`, `tests/test_office_agents.py`).
@@ -258,3 +258,13 @@ Not supported: EHRs that aren't web pages, a live payer connection, and reading 
 - **The menu** is Home, Findings, Agents, Approvals, Ask Althais, the tools, Watch your clinic and Settings. Everything else is reached from Settings (`HIDDEN` in `opsintel/page.py` says which page each belongs to).
 - **`/admin`** is Althais's side: Overview (what needs us, every clinic, agents with something going on; refreshes every 15 seconds), Requests (fixes clinics asked for; only Althais moves them), and each clinic's live state, BAA, stage and pause. `/admin/watching` and `/admin/agents` redirect there.
 - In `admin_console.py`, put a clinic's name into an `onclick` only through `q()`: names come from sign-up.
+
+### The floating orb (extension 0.7.0)
+
+When "Let Althais agents work in this browser" is on, every approved page shows a small orb with a line of text: Ready, Working (which
+appointment and step), Done, Needs a person, or Not connected. It's told by the extension's background worker each time something really
+happens (a job started, a step began, a job finished or stopped, Althais had no more), never by a timer. Staff can drag it anywhere, open it
+for each appointment's result, or hide it (the popup shows it again). It shows appointment times and results only: no names, member IDs or
+dates of birth. `extension-observe/althais-orb.js` is a copy of `static/ops/althais-orb.js`; a test keeps them the same.
+
+Fixed with it: work the agent did in its own tab could be recorded as staff clicks after a settings refresh or between two appointments.
