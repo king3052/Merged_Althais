@@ -94,7 +94,7 @@
       (cases || '<div class="muted small">Nothing yet.</div>') + '</div></div>';
   }
   // Agent work in the EHR: jobs a person approves; the extension runs them in the browser where the EHR is signed in
-  var ehrTimer = 0, GO_EHR = false;
+  var ehrTimer = 0, GO_EHR = false, EHR_SIG = null;
   function clock(t) { var h = +t.split(':')[0]; return (h % 12 || 12) + ':' + t.split(':')[1] + (h < 12 ? ' AM' : ' PM'); }
   function ehrHTML(R) {
     if (!R.jobs.length) return '';
@@ -123,27 +123,34 @@
     if (!box) return;
     try {
       var R = await j('/api/program/ehr-jobs');
-      box.innerHTML = ehrHTML(R);
+      var h = ehrHTML(R), sig = R.jobs.map(function (x) { return x.status; }).join();
+      box.innerHTML = h && box.dataset.title ? '<h2 style="margin-top:26px">' + box.dataset.title + '</h2>' + h : h;
+      if (EHR_SIG !== null && EHR_SIG !== sig) drawPath();                                     // the numbers in the path bar and the menu follow
+      EHR_SIG = sig;
       if (GO_EHR && R.jobs.length) { GO_EHR = false; box.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
       if (R.jobs.some(function (x) { return x.status === 'approved' || x.status === 'running'; })) ehrTimer = setTimeout(ehrRefresh, 1500);
     } catch (x) {}
   }
 
+  var SEAT = {};
+  window.addEventListener('hashchange', function () { SEAT = {}; });
   async function findings() {
     await load();
     var M = {};
     try { M = await j('/api/program/map'); } catch (x) {}
-    setTimeout(ehrRefresh, 50);
     var open = S.findings.filter(function (f) { return f.status === 'proposed'; }).length;
     var empty = !S.findings.length;
     var btn = '<div class=row>' + (S.admin && S.test_mode && !M.steps && !S.has_claims ? '<button class="btn" onclick="OpsProgram.demoOffice(this)">Load demo clinic</button>' +
         '<details class=dm-more><summary class="btn ghost">Billing demos</summary><div><button class="btn sm ghost" onclick="OpsProgram.demo(this)">Load SYNTHETIC clinic</button><button class="btn sm ghost" onclick="OpsProgram.demoEmr(this)">Load OpenEMR demo clinic</button></div></details>' : '') +
       (M.steps || S.has_claims ? '<button class="btn ghost" onclick="OpsProgram.discover(this)">Check again now</button>' : '') + '</div>';
-    var rank = { proposed: 0, confirmed: 1, dispatched: 2, resolved: 3 }, list = S.findings.slice().sort(function (a, b) { return (rank[a.status] == null ? 4 : rank[a.status]) - (rank[b.status] == null ? 4 : rank[b.status]); });
+    // new ones first. A card keeps its place while you're on the page, so the next button is where you just clicked
+    var rank = { proposed: 0, confirmed: 1, dispatched: 2, resolved: 3 }, by = function (f) { return SEAT[f.id] != null ? SEAT[f.id] : 1000 + (rank[f.status] == null ? 4 : rank[f.status]); };
+    var list = S.findings.slice().sort(function (a, b) { return by(a) - by(b); });
+    list.forEach(function (f, i) { SEAT[f.id] = i; });
     var body = empty ? '<div class="hm-list hm-ok"><i style="background:var(--muted)"></i><span>Nothing found yet. ' + (M.steps ? 'Althais needs to see a task a couple of dozen times before it says anything about it.' : S.admin ? '<a href="#program" style="text-decoration:underline">Set up watching</a> and findings appear here after the first night.' : 'Findings appear here once your clinic’s admin sets up watching.') + '</span></div>' : list.map(card).join('');
     var fixing = S.engineering_cases.length || S.dispatches.length, tech = S.test_mode || S.has_claims;
     return header('Findings', open ? plural(open, 'finding') + ' to look at. Say which are real problems; nothing changes until you do.' : empty ? 'Where the clinic’s time goes, and what’s worth fixing.' : 'You’ve answered everything here. New findings appear as Althais learns more.', btn) +
-      '<div id=pg-ehr></div>' + mapHTML(M) + (empty ? '' : '<h2 style="margin:6px 0 12px;font-size:17px;font-weight:500">What to fix</h2>') + body +
+      '<div id=pg-ehr></div>' + mapHTML(M) + (empty ? '' : '<h2>What to fix</h2>') + body +
       (tech ? '<details class=pg-more><summary>For Althais: what was handed to whom, and the agent registry</summary>' + dispatchesHTML() + registryHTML() + '</details>' : fixing ? '<div class=pg-more>' + dispatchesHTML() + '</div>' : '');
   }
 
@@ -265,7 +272,7 @@
     var rows = V.suggestions.map(function (s) {
       return '<div class="panel pg-card" style="padding:14px 16px;margin-bottom:10px"><div class=row style="justify-content:space-between"><span><b>' + e(s.icd10) + '</b> ' + e(s.description) +
         ' <span class="small muted">' + e(s.category) + ' · patient ' + e(s.patient_ref.slice(0, 8)) + ' · ' + e(s.source) + '</span></span>' + pill(s.status) + '</div>' +
-        '<blockquote class=small style="margin:8px 0;padding-left:10px;border-left:3px solid #ccd">' + e(s.quote) + '</blockquote>' +
+        '<blockquote class=small style="margin:8px 0;padding-left:10px;border-left:3px solid var(--line)">' + e(s.quote) + '</blockquote>' +
         (s.status === 'pending' ? '<div class=row><button class="btn sm" onclick="OpsProgram.vbcDecide(' + s.id + ',\'accepted\',this)">Accept</button> <button class="btn sm ghost" onclick="OpsProgram.vbcDecide(' + s.id + ',\'rejected\',this)">Reject</button></div>'
           : '<p class="small muted">' + e(s.status) + ' by ' + e(s.decided_by) + (s.reason ? ': ' + e(s.reason) : '') + '</p>') + '</div>';
     }).join('');
@@ -273,15 +280,15 @@
       (V.test_mode && a ? '<button class="btn sm" onclick="OpsProgram.vbcDemo(this)">Load 40 synthetic charts</button>' : '') +
       (V.phi_allowed ? '<button class="btn sm ghost" onclick="OpsProgram.vbcGaps(this)">Quality-gap CSV' + (V.test_mode ? ' (synthetic panel)' : '') + '</button>' : '') + '</div>';
     return header(ORB.who('vbc', '<span>Value-based care</span>'), 'Conditions a note documents and addresses but the visit didn\'t code, each with the note\'s own words. A coder accepts or rejects every one; nothing goes on a claim from here.', tools) +
-      '<p class="small" style="color:var(--red)">' + e(V.mapping_note) + '</p>' +
+      '<p class="small muted" style="margin:0 0 14px">' + e(V.mapping_note) + '</p>' +
       (V.phi_allowed ? '' : '<p class="small muted">No patient data until Althais confirms the clinic\'s signed BAA.</p>') +
       '<div class=panel style="padding:16px;margin-bottom:14px"><b>Acceptance</b> <span class="small muted">' + A.total.accepted + ' accepted, ' + A.total.rejected + ' rejected, ' + A.total.pending + ' waiting · rate ' + pct(A.total.rate) + '</span>' +
       (cats ? '<table class=small style="margin-top:8px;width:100%"><tr><th align=left>Category</th><th align=right>Accepted</th><th align=right>Rejected</th><th align=right>Waiting</th><th align=right>Rate</th></tr>' + cats + '</table>' : '') + '</div>' +
-      (rows || '<p class="small muted">No suggestions yet.</p>');
+      (rows || '<div class="hm-list hm-ok"><i style="background:var(--muted)"></i>No suggestions yet. They appear once Althais has read some notes.</div>');
   }
 
   window.OpsProgram = {
-    vbc: vbc,
+    vbc: vbc, ehr: ehrRefresh,
     vbcDecide: act(function (id, d) {
       var reason = d === 'rejected' ? prompt('Why is it rejected? (no patient details)') : '';
       if (d === 'rejected' && !reason) throw new Error('Cancelled.');

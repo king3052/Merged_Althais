@@ -552,7 +552,8 @@ const panelQ=()=>'panel='+$('#panelSel').value;
 async function j(url,opt){const r=await fetch(url,opt);let b={};try{b=await r.json()}catch(_){}if(!r.ok)throw new Error(b.detail||('Error '+r.status));return b}
 async function loadList(){
   const first=!window.__trialsLoaded;window.__trialsLoaded=true;
-  let s;try{s=await j('/api/trials/summary?'+(first?'panel=auto':panelQ()))}catch(e){$('#panelInfo').textContent=e.message;$('#panelSel').value='sample';return loadList()}
+  let s;try{s=await j('/api/trials/summary?'+(first?'panel=auto':panelQ()))}catch(e){$('#panelInfo').textContent=e.message;if($('#panelSel').value==='sample'&&!first)return;   // the made-up panel failed too: stop, never retry forever
+    $('#panelSel').value='sample';return loadList()}
   if(first)$('#panelSel').value=s.panel.which;
   $('#panelInfo').textContent=s.panel.patients+' patients · '+({synthetic:'made-up',de_identified:'de-identified',real:'clinic data'}[s.panel.basis]||s.panel.basis);
   if($('#panelSel').value==='clinic'){const x=document.createElement('button');x.className='linkish';x.textContent='Remove uploaded patients';x.style.marginLeft='8px';

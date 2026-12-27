@@ -25,7 +25,8 @@
   function who(k, name, size) { return '<span class=orb-w>' + dot(k, size) + '<span class=orb-x><span>' + name + '</span>' + text(k) + '</span></span>'; }
   function words(a) {
     var w = a.staff ? 'Waiting' : a.rank === 'failed' ? 'Failed, needs you' : !a.on ? 'Off' : WORD[a.state];
-    return '<b>' + w + '</b> · ' + esc(a.text) + (stale ? ' (last known; can’t reach Althais)' : '') + (a.error ? '<span class=orb-e>' + esc(a.error) + '</span>' : '');
+    var idle = a.on && !a.staff && a.state === 'watching' && /^Ready\b/.test(a.text) && a.text.split('; ');       // "Ready; nothing to do yet": it isn't watching anything
+    return (idle ? '<b>' + esc(idle[0]) + '</b>' + (idle[1] ? ' · ' + esc(idle.slice(1).join('; ')) : '') : '<b>' + w + '</b> · ' + esc(a.text)) + (stale ? ' (last known; can’t reach Althais)' : '') + (a.error ? '<span class=orb-e>' + esc(a.error) + '</span>' : '');
   }
   function brief(a) { return '<b>' + (a.rank === 'failed' ? 'failed, needs you' : !a.on ? 'off' : WORD[a.state].toLowerCase()) + '</b>'; }
 

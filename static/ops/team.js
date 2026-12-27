@@ -226,15 +226,17 @@
   // ══ AI Employees ═══════════════════════════════════════════════════════════════════════════════════════════
   async function employees(arg) {
     if (arg && !STAFF) return employeeDetail(arg);
-    return header('Agents', STAFF ? 'What each agent is doing right now.' : 'What each agent is doing right now, from its own records. Open one to see its work.', '') + ORB.list();
+    return header('Agents', STAFF ? 'What each agent is doing right now.' : 'What each agent is doing right now, from its own records. Open one to see its work.', '') + ORB.list() + (STAFF ? '' : work('Latest work'));
   }
+  // the agents' work in the EHR (program.js draws it and keeps it live); the heading shows only when there is some
+  function work(title) { return '<div id=pg-ehr data-title="' + title + '"></div>'; }
   function settings() {
     var g = function (title, rows) { return hsec(title, '<div class=hm-list>' + rows.map(function (r) { return '<a class=hm-r href="' + r[0] + '"><span class=x><b>' + r[1] + '</b><span>' + r[2] + '</span></span><span class=go>→</span></a>'; }).join('') + '</div>'); };
     var app = ['#app', 'App and notifications', 'Put Althais on your phone or computer, and choose whether it can notify you.'];
-    if (STAFF) return header('Settings', '', '') + g('You', [app, ['/settings', 'Your account', 'Your name, password and two-step sign-in.'], ['/emr', 'Open the Althais EMR', 'Charts and schedule, if your clinic uses them here.']]);
+    if (STAFF) return header('Settings', '', '') + g('You', [app, ['#account', 'Your account', 'Your password, two-step sign-in and where you’re signed in.'], ['/emr', 'Open the Althais EMR', 'Charts and schedule, if your clinic uses them here.']]);
     return header('Settings', ADMIN ? 'How Althais works at your clinic.' : 'Only an admin can change most of these.', '') +
-      g('You', [app, ['/settings', 'Your account', 'Your name, password and two-step sign-in.']]) +
-      g('Your clinic', (ADMIN ? [['#program', 'Watch your clinic', 'Who is taking part, which sites are watched, and the dates.'], ['/manager/members', 'People and roles', 'Who can sign in, and what each person can do.']] : []).concat([
+      g('You', [app, ['#account', 'Your account', 'Your password, two-step sign-in and where you’re signed in.']]) +
+      g('Your clinic', (ADMIN ? [['#program', 'Watch your clinic', 'Who is taking part, which sites are watched, and the dates.'], ['#people', 'People and roles', 'Who can sign in, and what each person can do.']] : []).concat([
         ['#integrations', 'Integrations', 'Systems Althais reads. Optional: watching works without them.'], ['#governance', 'Permissions and safety', 'What agents may do without asking, the emergency stop and the audit log.']])) +
       g('Reports', [['#impact', 'Impact', 'What Althais changed, and what it was worth.'], ['#workflows', 'Workflows', 'How work moves through your connected systems.'], ['#organization', 'Organization', 'What Althais knows about the clinic, and where it learned it.']]) +
       g('For technical teams', [['#roles', 'AI Employees', 'Roles built on the connected-system agents: put one to work or pause it.'], ['#advanced', 'Advanced Engineering', 'Models, engineering sessions and raw records. Not needed day to day.']]);
@@ -294,14 +296,14 @@
       var res = a.result_status ? '<span class="pill ' + (a.result_status === 'done' ? 'green' : 'red') + '">' + e(a.result_status) + '</span>' : a.decision === 'approved' ? '<span class="pill gray">waiting for Ops Agents</span>' : '';
       return '<div class=tm-row><span>' + OA + ' ' + e(a.title) + '<span class="small muted"> · ' + e(a.decision) + ' by ' + e(a.decided_by) + (a.note ? ': “' + e(a.note) + '”' : '') + (a.result_output ? ' · ' + e(a.result_output) : '') + '</span></span>' + res + '</div>';
     }).join('') : '';
-    var H = await (window.HOMEP || j('/api/program/home')), jobs = H.waiting.filter(function (w) { return w.key === 'findings' || w.key === 'jobs' || w.key === 'handed'; });
+    var H = await (window.HOMEP || j('/api/program/home')), jobs = H.waiting.filter(function (w) { return w.key === 'findings' || w.key === 'handed'; });
     var body = (jobs.length ? sec('In Findings', '<div class=hm-list>' + jobs.map(function (w) { return hrow(w.href, w.n, w.title, w.sub); }).join('') + '</div>') : '') +
       (r.actions.length ? sec('Changes to approve', acts) : '') +
       (r.claim_reviews ? sec('Claims and letters', '<div class=hm-list>' + hrow('/agent-review', r.claim_reviews, plural(r.claim_reviews, 'draft') + ' to review', 'Nothing is sent without your approval.') + '</div>') : '') +
       ((r.sensor || []).length || senDone ? sec('From Ops Agents', ((r.sensor || []).length ? sen : '') + (senDone ? '<div class="tm-k" style="margin-top:12px">Recently decided</div>' + senDone : '')) : '') +
       (r.hires.length ? sec('AI employees recommended', hires) : '') + (r.permissions.length ? sec('Blocked by permissions', perms) : '');
     return header('Approvals', 'Everything waiting for a yes or no. Agents don’t change anything outside Althais without one.', '') +
-      (body || '<div class="hm-list hm-ok"><i></i>Nothing is waiting for you. When an agent needs a decision, it shows up here.</div>');
+      work('Agent work') + (body || H.jobs && (H.jobs.waiting || H.jobs.going || H.jobs.done || H.jobs.stopped) ? body : '<div class="hm-list hm-ok"><i></i>Nothing is waiting for you. When an agent needs a decision, it shows up here.</div>');
   }
 
   // ══ Onboarding ══════════════════════════════════════════════════════════════════════════════════════════════
@@ -389,13 +391,13 @@
 
   // ══ Advanced Engineering ════════════════════════════════════════════════════════════════════════════════════
   function advanced() {
-    var tiles = [['console', 'Engineering console', 'Systems health, policy, engine queue, models and lifecycle counts: the technical view of the Command Center.'],
+    var tiles = [['console', 'Engineering console', 'Systems health, policy, engine queue, models and lifecycle counts: the technical view behind Home.'],
       ['discovery', 'Discovery pipeline', 'Every case from discovered to resolved, with its investigation workspace.'],
       ['engineering', 'Engineering sessions', 'How each solution was designed, built, tested and validated, with its code and criteria.'],
       ['models', 'Models', 'Specialized models, training runs, holdout metrics and the promotion gate.'],
-      ['workforce', 'Agents', 'The developed agents behind each AI employee: versions, specs, actions and outcomes.'],
-      ['taskmining', 'Task mining (first version)', 'The billing team\'s own recorder, from before Watch your clinic. It uses a separate add-on.'],
-      ['observation', 'Workflow observation', 'Opt-in, scoped browser observation: policy, enrollments and the events stored.'],
+      ['workforce', 'Developed agents', 'The developed agents behind each AI employee: versions, specs, actions and outcomes.'],
+      ['taskmining', 'Task mining', 'The first version: the billing team\'s own recorder, from before Watch your clinic. It uses a separate add-on.'],
+      ['observation', 'Observation', 'Opt-in, scoped browser observation: policy, enrollments and the events stored.'],
       ['intelligence', 'Graph explorer', 'The full knowledge graph, record by record.']];
     return header('Advanced Engineering', 'The engineering underneath the operations team. Nothing here is needed day to day.', '') +
       '<div class=tm-emps>' + tiles.map(function (t) { return '<a class=tm-emp href="#' + t[0] + '"><div class=tm-emp-h><b>' + t[1] + '</b></div><div class="small muted">' + t[2] + '</div></a>'; }).join('') + '</div>';

@@ -1,24 +1,40 @@
-/* The Ops console's look for the tool pages it shows in a frame (Trial matching, Autofill, Task mining, Pilot readiness,
-   Start here). The Ops page adds this file and the class "in-ops" (plus "dark") to the framed page; on their own
-   (/trials, /autofill, ...) the pages keep their own look. Colors are opsintel/page.py's. */
-html.in-ops{--bg:#fff;--panel:#fff;--card:#fbfaf7;--soft:#f0efec;--ink:#1b1b1a;--ink2:#4f4c47;--muted:#8a867f;--mut:#8a867f;
-  --line:#e6e3dc;--accent:#2d5bb4;--brand:#1b1b1a;--good:#2f7d4a;--good-bg:#e8f3eb;--warn:#9a5a12;--warn-bg:#fbefdc;
-  --bad:#b4322a;--bad-bg:#fbeceb;--hover:#ebe9e4}
-html.in-ops.dark{color-scheme:dark;--bg:#1a1a19;--panel:#1a1a19;--card:#1f1f1d;--soft:#252422;--ink:#ecebe8;--ink2:#bdbab3;
-  --muted:#8d8981;--mut:#8d8981;--line:#2e2d2a;--accent:#8fb2f5;--brand:#ecebe8;--good:#6fcf8e;--good-bg:#17271c;
-  --warn:#e8ad62;--warn-bg:#2b2112;--bad:#f08b82;--bad-bg:#2d1715;--hover:#262523;
+/* The tools that are their own pages (Trial matching, Autofill, Task mining, Try the tools), shown in a frame inside the app.
+   opsintel/page.py adds this file and the class "in-ops" (plus "dark") to the framed page, and draws the page's title above the
+   frame, so here the page's own title is hidden and everything else takes the app's colors, type and spacing. On their own
+   (/trials, /autofill, ...) the pages keep their own look. Values are opsintel/page.py's: change them there first. */
+html.in-ops{--bg:#fff;--panel:#fff;--card:#fff;--soft:#f0efec;--ink:#1b1b1a;--ink2:#4f4c47;--muted:#8a867f;--mut:#8a867f;
+  --line:#e6e3dc;--accent:#6553b8;--brand:#1b1b1a;--good:#2f7d4a;--good-bg:#e8f3eb;--warn:#9a5a12;--warn-bg:#fbefdc;
+  --bad:#b4322a;--bad-bg:#fbeceb;--hover:#ebe9e4;--link:#2d5bb4}
+html.in-ops.dark{color-scheme:dark;--bg:#1a1a19;--panel:#1a1a19;--card:#1a1a19;--soft:#252422;--ink:#ecebe8;--ink2:#bdbab3;
+  --muted:#8d8981;--mut:#8d8981;--line:#2e2d2a;--accent:#a99bff;--brand:#ecebe8;--good:#6fcf8e;--good-bg:#17271c;
+  --warn:#e8ad62;--warn-bg:#2b2112;--bad:#f08b82;--bad-bg:#2d1715;--hover:#262523;--link:#8fb2f5;
   --ehr:#8fb2f5;--payer_portal:#6fcf8e;--clearinghouse:#a99bff}
-html.in-ops body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
-html.in-ops body>header{background:transparent;border-bottom:1px solid var(--line)}
-html.in-ops select,html.in-ops input[type=text],html.in-ops input[type=email],html.in-ops input[type=date],html.in-ops input[type=number],
-html.in-ops input:not([type]),html.in-ops textarea{background:var(--panel);color:var(--ink);border-color:var(--line)}
-html.in-ops button,html.in-ops .btn,html.in-ops a.btn{background:var(--panel);color:var(--ink);border-color:var(--line)}
-html.in-ops button:hover,html.in-ops .btn:hover{background:var(--hover)}
-html.in-ops button.primary,html.in-ops button.go,html.in-ops a.btn.p,html.in-ops .btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-html.in-ops section,html.in-ops .panel,html.in-ops .prog,html.in-ops .card,html.in-ops .step,html.in-ops .hero,html.in-ops .kpi,html.in-ops .stat{background:var(--card);border-color:var(--line)}
-html.in-ops dialog{background:var(--panel);color:var(--ink)}
-html.in-ops a{color:var(--accent)}
+html.in-ops body{background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01"}
+/* the app shows the title; what's left of the page's own top bar is its buttons */
+html.in-ops body>header{background:none;border:0;padding:2px 36px 14px;gap:10px}
+html.in-ops body>header h1,html.in-ops body>header .sub,html.in-ops body>header .brand,html.in-ops body>header>p,html.in-ops main>h1,html.in-ops main>h1+.lede,
+html.in-ops body>header a[href="/ops"],html.in-ops body>header a[href="/agent-review"]{display:none}
+html.in-ops body>header:not(:has(.tools,#mode)){display:none}
+html.in-ops body>header .tools{margin-left:0;width:100%}html.in-ops body>header .tools label{margin-right:auto}
+html.in-ops main{max-width:1240px;margin:0;padding:2px 36px 60px}
+html.in-ops h2,html.in-ops .panel h2,html.in-ops .step h2{font-size:16px;font-weight:500;line-height:1.35}html.in-ops main>h2{margin:26px 0 10px}
+html.in-ops h3{font-size:14px;font-weight:500}html.in-ops b{font-weight:500}html.in-ops th{font-weight:500;color:var(--muted);font-size:12.5px}
+html.in-ops section,html.in-ops .panel,html.in-ops .prog,html.in-ops .card,html.in-ops main .step,html.in-ops .hero,html.in-ops .kpi,html.in-ops .stat{background:var(--card);border-color:var(--line);border-radius:12px}
+html.in-ops .chain .step{border-radius:8px}
+html.in-ops .stat .v,html.in-ops .tile .v{font-size:22px;font-weight:500}
+html.in-ops button,html.in-ops .btn,html.in-ops a.btn,html.in-ops button.go{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:500 13px/1 Inter,system-ui,sans-serif}
+html.in-ops button:hover,html.in-ops .btn:hover{background:var(--hover);border-color:var(--line)}
+html.in-ops button.primary,html.in-ops button.go,html.in-ops button.pri,html.in-ops a.btn.p,html.in-ops .btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+html.in-ops button.primary:hover,html.in-ops button.go:hover,html.in-ops button.pri:hover,html.in-ops a.btn.p:hover{background:var(--ink);opacity:.9}
+html.in-ops select,html.in-ops textarea,html.in-ops input:not([type=checkbox]):not([type=radio]):not([type=file]){background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:32px;font:inherit;font-size:13.5px}
+html.in-ops input[type=checkbox],html.in-ops input[type=radio]{accent-color:var(--ink)}
+html.in-ops input[type=file]{font:inherit;font-size:13px;color:var(--muted)}
+html.in-ops input[type=file]::file-selector-button{font:500 13px/1 Inter,system-ui,sans-serif;height:32px;padding:0 12px;margin-right:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);cursor:pointer}
+html.in-ops :focus-visible{outline:2px solid var(--link);outline-offset:2px}
+html.in-ops dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px}
+html.in-ops a:not(.btn){color:var(--link)}
 html.in-ops .tile.nr{background:var(--soft);color:var(--accent)}
+html.in-ops .funnel .bar{opacity:1}
 html.in-ops.dark .tag.med{background:#221d3a;color:#a99bff}
 html.in-ops.dark tr.detail td{background:var(--soft)}
 html.in-ops.dark .flag{background:var(--warn-bg);border-color:#4a3516;color:var(--warn)}
@@ -26,5 +42,6 @@ html.in-ops.dark .pill.todo{background:var(--warn-bg);color:var(--warn)}
 html.in-ops.dark .pill.done{background:var(--good-bg);color:var(--good)}
 html.in-ops.dark svg text{fill:var(--ink)}
 html.in-ops.dark .sn{background:#3a3936}
-/* inside the console, the console is the way around: hide the pages' own links back to it */
-html.in-ops body>header a[href="/ops"],html.in-ops body>header a[href="/agent-review"]{display:none}
+@media(max-width:900px){html.in-ops main,html.in-ops body>header{padding-left:14px;padding-right:14px}}
+html.in-ops .empty{text-align:left;padding:4px 0}
+@media(max-width:900px){html.in-ops main{grid-template-columns:minmax(0,1fr)}html.in-ops .panel{overflow-x:auto}}
