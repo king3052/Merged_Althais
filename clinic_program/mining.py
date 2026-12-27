@@ -1,7 +1,8 @@
 """Process mining over workflow events. Pure functions: no database, no model, every number is arithmetic on the events.
 
 Vocabulary:
-    task        one person's run of steps: a session split where they stopped for IDLE_MS, or by task_start/task_end
+    task        one person's run of steps: a session split where they stopped for IDLE_MS, or finished one thing and began another.
+                (The observers' task_start/task_end are about one form on one page, not about the job, and are left out.)
     path        the task's screens in order with consecutive repeats collapsed
     task_key    the path with revisits removed (first-visit order): "the same task" however many loops it took
     rework      a screen revisited after leaving it, inside one task (A -> B -> A)
@@ -67,7 +68,7 @@ def tasks(events: List[dict]) -> List[dict]:
     quick looks and the work given up, since nothing is submitted at the end of those."""
     by_session: Dict[Tuple[str, str], List[dict]] = defaultdict(list)
     for e in events:
-        if not e["screen_template"].split(" | ")[0].endswith(SHELLS):
+        if e["action_type"] not in ("task_start", "task_end") and not e["screen_template"].split(" | ")[0].endswith(SHELLS):
             by_session[(e["staff_ref"], e["session_id"])].append(e)
     for evs in by_session.values():
         evs.sort(key=lambda e: e["ts"])
@@ -90,6 +91,7 @@ def _split(by_session: Dict[Tuple[str, str], List[dict]], inside: set, starts: f
         waits: List[dict] = []                            # hands off the keyboard for a minute or more, inside this run
 
         def close():
+            _settle(cur)
             for part in _looks(cur) if cur else ():
                 t = _task(staff, part, [w for w in waits if part[0]["ts"] <= w["ts"] <= part[-1]["ts"]] if len(part) < len(cur) else waits)
                 if t:
@@ -100,7 +102,7 @@ def _split(by_session: Dict[Tuple[str, str], List[dict]], inside: set, starts: f
                 if cur:
                     waits.append(e)
                 continue
-            if cur and (e["ts"] - cur[-1]["ts"] > IDLE_MS or e["action_type"] == "task_start" or cur[-1]["action_type"] == "task_end" or _new_task(cur, e, inside, starts)):
+            if cur and (e["ts"] - cur[-1]["ts"] > IDLE_MS or _new_task(cur, e, inside, starts)):
                 close()
                 cur = []
             cur.append(e)
@@ -240,8 +242,10 @@ def _inside_steps(sessions) -> set:
     for evs in sessions:
         prev = None
         for e in evs:
-            if e["action_type"] in ("idle_start", "idle_end"):
+            if e["action_type"] in ("idle_start", "idle_end", "click", "focus"):
                 continue
+            if prev is not None and prev["action_type"] == "submit" and e["action_type"] == "view" and (e["screen_template"] == prev["screen_template"] or e["ts"] - prev["ts"] <= LAND_MS):
+                continue                                  # the page reloading, or going somewhere by itself, after the submit
             if prev is not None and prev["action_type"] == "submit" and (e["screen_template"] != prev["screen_template"] or e["ts"] - prev["ts"] > IDLE_MS):
                 sent[prev["screen_template"]] += 1
             if prev is None or e["screen_template"] != prev["screen_template"]:
@@ -252,20 +256,55 @@ def _inside_steps(sessions) -> set:
     return {(x, y) for x, ys in after.items() for y, n in ys.items() if n >= STEP_MIN and n / sum(ys.values()) >= STEP_SHARE and (n / came[y] >= STEP_SHARE or n / max(sent[x], 1) >= NEXT_SHARE)}
 
 
+LAND_MS = 2_500                            # a page that changes this soon after a submit went there by itself
+
+
+def _sent(cur: List[dict]) -> Optional[int]:
+    """Where the run was submitted, if nothing has been done since: clicks, a field clicked into, the page reloading and the page it
+    went to by itself don't count as doing something."""
+    for i in range(len(cur) - 1, -1, -1):
+        a = cur[i]["action_type"]
+        if a == "submit":
+            return i if all(x["action_type"] != "view" or x["screen_template"] == cur[i]["screen_template"] or x["ts"] - cur[i]["ts"] <= LAND_MS for x in cur[i + 1:]) else None
+        if a not in ("click", "focus", "view"):
+            return None
+    return None
+
+
+def _settle(cur: List[dict]) -> None:
+    """A page that a save moved on to by itself, and that nobody did anything on, isn't a step of the task."""
+    i = 0
+    while i < len(cur):
+        if cur[i]["action_type"] == "submit":
+            s, k = cur[i]["screen_template"], i + 1
+            while k < len(cur) and cur[k]["screen_template"] == s and cur[k]["action_type"] in ("click", "focus", "view"):
+                k += 1
+            if k < len(cur) and cur[k]["action_type"] == "view" and cur[k]["ts"] - cur[i]["ts"] <= LAND_MS and cur[k]["screen_template"].split(":", 1)[0] == s.split(":", 1)[0]:
+                y, m = cur[k]["screen_template"], k
+                while m < len(cur) and cur[m]["screen_template"] == y and cur[m]["action_type"] in ("click", "focus", "view"):
+                    m += 1
+                if m == len(cur) or cur[m]["screen_template"] != y:
+                    del cur[k:m]
+        i += 1
+
+
 def _new_task(cur: List[dict], e: dict, inside: set, starts: frozenset) -> bool:
     """People at a busy desk go straight from one thing to the next, with no pause to split on. A task ends when it was submitted
     and the next step is somewhere new, or back where this run began. Going back to a screen in the middle of the run is a correction."""
     last, here = cur[-1], e["screen_template"]
     if here == last["screen_template"] or e["action_type"] == "submit":
         return False
-    if last["action_type"] != "submit":
+    at = _sent(cur)
+    if at is not None and e["ts"] - cur[at]["ts"] <= LAND_MS and e["action_type"] == "view" and here.split(":", 1)[0] == cur[at]["screen_template"].split(":", 1)[0]:
+        return False                                      # the page moved on by itself
+    if at is None:
         been = {x["screen_template"] for x in cur}
         if here in starts and here not in been:
             return True                                   # something that always begins a task: what came before was left as it was
         return False
     if here == cur[0]["screen_template"]:
         return True
-    return here not in {x["screen_template"] for x in cur} and (last["screen_template"], here) not in inside
+    return here not in {x["screen_template"] for x in cur[:at + 1]} and (cur[at]["screen_template"], here) not in inside
 
 
 def _task(staff: str, evs: List[dict], waits: Optional[List[dict]] = None) -> Optional[dict]:
@@ -274,7 +313,7 @@ def _task(staff: str, evs: List[dict], waits: Optional[List[dict]] = None) -> Op
     for s in screens:
         if not path or path[-1] != s:
             path.append(s)
-    glance = len(path) < 2 and len(evs) < 3               # not a task, unless something cut in and it goes on afterwards (rejoin)
+    glance = len(path) < 2 and sum(1 for e in evs if e["action_type"] != "focus") < 3               # not a task, unless something cut in and it goes on afterwards (rejoin)
     key, loops, seen = [], 0, set()
     for s in path:
         if s in seen:
@@ -287,7 +326,7 @@ def _task(staff: str, evs: List[dict], waits: Optional[List[dict]] = None) -> Op
     edit_apps = {e["screen_template"].split(":", 1)[0] for e in evs if e["action_type"] in ("edit", "paste")}
     roles = [e.get("role") or "unknown" for e in evs]
     return {"staff_ref": staff, "role": max(set(roles), key=roles.count), "start": start, "end": end, "ms": max(end - start, 0),
-            "steps": len(evs), "path": path, "task_key": " > ".join(key), "first": path[0], "last": path[-1],
+            "steps": sum(1 for e in evs if e["action_type"] not in ("click", "focus")), "path": path, "task_key": " > ".join(key), "first": path[0], "last": path[-1],
             "apps": sorted(apps), "edit_apps": sorted(edit_apps), "loops": loops, **_inside(evs, waits or []), **({"glance": True} if glance else {})}
 
 

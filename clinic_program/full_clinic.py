@@ -133,7 +133,7 @@ def _do(ev: List[dict], who: str, role: str, day: dt.date, start: dt.datetime, p
                 left -= 200
                 put(key, "view")
             t += dt.timedelta(seconds=left)
-        t += dt.timedelta(seconds=2)
+        t += dt.timedelta(seconds=4)                       # opening the next screen
     return t
 
 

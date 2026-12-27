@@ -225,7 +225,36 @@ def clinic(seed: int, days: int = 0) -> tuple:
                 for t in night:
                     t1 = _one(sim, rng, w, r, t1, t, speed[w], None, mess) + gap()
     ev = [e for e in sim.ev if e["action_type"] in ("submit", "idle_start", "idle_end") or rng.random() > .02]            # some events never arrive
-    return sorted(ev, key=lambda e: e["ts"]), truth
+    ev = sorted(ev, key=lambda e: e["ts"])
+    return (_as_the_extension_sends_it(ev, random.Random(seed * 7 + 1)) if seed % 5 < 3 else ev), truth
+
+
+def _as_the_extension_sends_it(ev: List[dict], rng: random.Random) -> List[dict]:
+    """The same work as a real browser reports it: a "task started" at every form clicked into and a "task ended" at every submit
+    (those are about forms, not about the job), focus events, the page reloading or moving on by itself after a save."""
+    on: dict = {}
+    lands: dict = {}
+    out = []
+    for e in ev:
+        who, s = e["staff_ref"], e["screen_template"]
+        extra = lambda a, ms, scr=None: out.append(dict(e, action_type=a, ts=e["ts"] + ms, screen_template=scr or s))   # noqa: E731
+        if e["action_type"] in ("edit", "paste") and on.get(who) != s:
+            extra("task_start", -300)
+            extra("focus", -290)
+            on[who] = s
+        out.append(e)
+        if e["action_type"] == "view":
+            on[who] = None
+            if rng.random() < .05:
+                extra("view", 40)
+        if e["action_type"] == "submit":
+            on[who] = None
+            extra("task_end", 1)
+            if s not in lands:                                # some screens go somewhere by themselves after saving, always the same place
+                lands[s] = rng.choice([None, None, s, s, s.split(":", 1)[0] + ":/after-save | dashboard"])
+            if lands[s]:
+                extra("view", rng.randrange(200, 1500), lands[s])
+    return sorted(out, key=lambda e: e["ts"])
 
 
 def _one(sim: Sim, rng, w, r, at, t, speed, phone, mess=1.0):
