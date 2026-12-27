@@ -45,9 +45,15 @@ ENVS+=",GOOGLE_CLOUD_PROJECT=${PROJECT_ID},VERTEX_LOCATION=${VERTEX_LOCATION:-us
 # Google Cloud is the live site (since Nov 17, 2026): a deploy runs the billing jobs unless TEST=1 asks for a test copy.
 [ "${TEST:-0}" = "1" ] && ENVS+=",JOBS_DISABLED=1"
 [ "${TEST_SITE:-0}" = "1" ] && ENVS+=",JOBS_DISABLED=1,TEST_SITE=1"     # no billing jobs; every clinic in test mode; banner
-# The live site's demo clinics are in test mode: sandbox only, synthetic data only. Set here so a by-hand deploy has it too.
-if [ "${TEST_SITE:-0}" != "1" ] && [[ "${EXTRA_ENV:-}" != *BILLING_SANDBOX_ORGS=* ]]; then
-  ENVS+=",BILLING_SANDBOX_ORGS=${BILLING_SANDBOX_ORGS:-Althais Demo Clinic|Althais Demo Clinic 2}"
+# The live site's demo clinics are in test mode: sandbox only, synthetic data only. The list lives in Secret Manager when there is a
+# secret by that name (Cloud Run refuses the same setting as both a secret and plain text); otherwise it's set here.
+DEMOS="Althais Demo Clinic|Althais Demo Clinic 2"
+if [ "${TEST_SITE:-0}" != "1" ] && [[ ",$SECRETS" == *,BILLING_SANDBOX_ORGS=* ]]; then
+  [[ "${EXTRA_ENV:-}" == *BILLING_SANDBOX_ORGS=* ]] && { echo "BILLING_SANDBOX_ORGS is a secret: add a new version of it instead of using EXTRA_ENV."; exit 1; }
+  HAVE="$(gcloud secrets versions access latest --secret BILLING_SANDBOX_ORGS --project "$PROJECT_ID" 2>/dev/null || true)"
+  [[ "|$HAVE|" == *"|Althais Demo Clinic|"* && "|$HAVE|" == *"|Althais Demo Clinic 2|"* ]] || echo "WARNING: the secret BILLING_SANDBOX_ORGS doesn't list both demo clinics ($DEMOS), or couldn't be read. They won't be in test mode."
+elif [ "${TEST_SITE:-0}" != "1" ] && [[ "${EXTRA_ENV:-}" != *BILLING_SANDBOX_ORGS=* ]]; then
+  ENVS+=",BILLING_SANDBOX_ORGS=${BILLING_SANDBOX_ORGS:-$DEMOS}"
 fi
 [ -n "${EXTRA_ENV:-}" ] && ENVS+=",${EXTRA_ENV}"    # e.g. EXTRA_ENV="BILLING_SANDBOX_ORGS=TEST CLINIC,RECORDS_NETWORK=mock"
 
