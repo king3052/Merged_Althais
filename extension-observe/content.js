@@ -70,6 +70,32 @@
     const isField = (t) => t instanceof HTMLInputElement && !["button", "submit", "reset", "image", "checkbox", "radio", "file"].includes(t.type) ||
         t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable);
     const fieldKind = (el) => el instanceof HTMLInputElement ? el.type : el instanceof HTMLSelectElement ? "select" : el instanceof HTMLTextAreaElement ? "textarea" : "rich";
+    // Many EHR Save buttons submit the page from a script, and browsers fire no submit event for that. A click on a button that says
+    // Save, Send, Post or Sign counts as submitted, once: the real event right after it, if there is one, isn't counted again.
+    const SAVES = /^(save|submit|post|send|sign(?!\s*(in|out|up|on)\b)|finali[sz]e|complete|approve|accept)\b/;
+    const FINISHES = /^(create|add|update|confirm|book|schedule|check ?in|check ?out|finish|generate|done|ok|record|apply)\b/; // only after typing something
+    let sentAt = 0, typed = false;
+    function submitted(f) {
+        leaveField();
+        if (!pol || !pol.capture.forms || Date.now() - sentAt < 1500)
+            return;
+        sentAt = Date.now();
+        typed = false;
+        const n = f ? Array.from(f.elements).filter((x) => isField(x) && !sensitiveField(x, fieldLabel(x))).length : 0;
+        send("form_submit", { label: label(f ? formLabel(f) : "page"), field_kind: "form", meta: { fields: n } });
+        if (task)
+            send("task_end", { label: label(f ? formLabel(f) : "page"), field_kind: "form", duration_ms: Date.now() - task.at, meta: { fields: task.fields.size, ok: true } });
+        task = null;
+    }
+    document.addEventListener("click", (e) => {
+        const b = e.target?.closest?.('button,a,[role="button"],input[type="submit"],input[type="button"]');
+        if (!b || b.disabled)
+            return;
+        const says = controlLabel(b).trim().toLowerCase();
+        leaveField(); // the last field is still open when the button is pressed
+        if (SAVES.test(says) || typed && FINISHES.test(says))
+            submitted(b.closest("form"));
+    }, true);
     // ── clicks ──────────────────────────────────────────────────────────────────────────────────────────────────────
     document.addEventListener("click", (e) => {
         if (!pol || !pol.capture.clicks)
@@ -91,6 +117,8 @@
             return;
         const c = cur;
         cur = null;
+        if (valueOf(c.el) !== c.start)
+            typed = true;
         if (valueOf(c.el) !== c.start && pol && pol.capture.fields)
             send("field_change", { label: label(c.name), field_kind: fieldKind(c.el), duration_ms: Date.now() - c.at, meta: { keys: c.keys, pasted: c.pasted } });
     }
@@ -128,17 +156,7 @@
             send("field_change", { label: label(name), field_kind: "select", meta: { keys: 0, pasted: false } });
     }, true);
     // ── forms ───────────────────────────────────────────────────────────────────────────────────────────────────────
-    document.addEventListener("submit", (e) => {
-        leaveField();
-        const f = e.target;
-        if (!pol || !pol.capture.forms)
-            return;
-        const n = Array.from(f.elements).filter((x) => isField(x) && !sensitiveField(x, fieldLabel(x))).length;
-        send("form_submit", { label: label(formLabel(f)), field_kind: "form", meta: { fields: n } });
-        if (task)
-            send("task_end", { label: label(formLabel(f)), field_kind: "form", duration_ms: Date.now() - task.at, meta: { fields: task.fields.size, ok: true } });
-        task = null;
-    }, true);
+    document.addEventListener("submit", (e) => submitted(e.target), true);
     // ── clipboard: that it happened and how long the selection was; never the text ─────────────────────────────────
     document.addEventListener("copy", (e) => {
         if (!pol || !pol.capture.clipboard)
@@ -179,7 +197,19 @@
     // OpenEMR keeps every open tab in its own frame, loaded but hidden. A hidden frame isn't in front of anyone: nothing is sent from
     // it, and coming back to a tab counts as opening that screen again. The page around the tabs is not a screen at all.
     const SHELL = /\/interface\/(main\/tabs\/main\.php|patient_file\/encounter\/encounter_top\.php)$/;
-    const hidden = () => inFrame && (innerWidth < 2 || innerHeight < 2);
+    function hidden() {
+        try {
+            for (let x = window; x !== x.top; x = x.parent) {
+                const f = x.frameElement;
+                if (!f)
+                    return false; // the page around it is another site's: it can't be asked
+                if (!f.getClientRects().length || f.offsetWidth < 2)
+                    return true;
+            }
+        }
+        catch (e) { }
+        return false;
+    }
     function nav() {
         if (hidden()) {
             href = "";
@@ -252,9 +282,14 @@
             nav();
     }
     chrome.runtime.sendMessage({ t: "hello" }).then(apply).catch(() => { });
-    chrome.runtime.onMessage.addListener((msg) => {
+    chrome.runtime.onMessage.addListener((msg, _from, reply) => {
         if (msg && msg.t === "state")
             apply(msg.state);
+        if (msg && msg.t === "seen" && on) { // the person came back to this browser tab
+            href = "";
+            nav();
+            reply(true);
+        }
         if (msg && msg.t === "rec") {
             rec = !!msg.on;
             if (rec && on)

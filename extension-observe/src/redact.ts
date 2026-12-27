@@ -95,7 +95,7 @@ function althaisOrigins(match: string): string[] {
 
 // Names a screen may have (opsintel/observe.py HC_SCREENS). The phrase itself is returned, never the text it was found in,
 // so "Insurance: Doe, Jane" becomes "insurance".
-const ALTHAIS_HC_SCREENS: string[] = ["prior authorization", "code search", "duplicate patients", "payment posting", "check eligibility", "eligibility check", "claim status", "new patient", "patient registration", "refill request", "refill requests", "refills", "lab orders", "lab results", "visit note", "progress note", "progress notes", "work queue", "work list", "worklist", "check-in", "check in", "check-out", "check out", "checkout", "patient search", "search results", "problem list", "office visit", "appointment details", "edit appointment", "new appointment", "eligibility", "coverage", "benefits", "insurance", "schedule", "scheduling", "appointments", "appointment", "calendar", "registration", "demographics", "documents", "messages", "prescriptions", "medications", "orders", "results", "referrals", "referral", "authorizations", "authorization", "intake", "forms", "encounters", "encounter", "visits", "visit", "chart", "allergies", "immunizations", "vitals", "billing", "charges", "claims", "denials", "payments", "statements", "tasks", "inbox", "recalls", "recall", "reminders", "reports", "fax", "faxes", "waiting room", "waitlist", "patients", "patient", "dashboard", "home", "collections", "clearinghouse"];
+const ALTHAIS_HC_SCREENS: string[] = ["prior authorization", "code search", "duplicate patients", "payment posting", "check eligibility", "eligibility check", "claim status", "new patient", "patient registration", "refill request", "refill requests", "refills", "lab orders", "lab results", "visit note", "progress note", "progress notes", "work queue", "work list", "worklist", "check-in", "check in", "check-out", "check out", "checkout", "patient search", "search results", "problem list", "office visit", "appointment details", "edit appointment", "new appointment", "eligibility", "coverage", "benefits", "insurance", "schedule", "scheduling", "appointments", "appointment", "calendar", "registration", "demographics", "documents", "messages", "prescriptions", "medications", "orders", "results", "referrals", "referral", "authorizations", "authorization", "intake", "forms", "encounters", "encounter", "visits", "visit", "chart", "allergies", "immunizations", "vitals", "billing", "charges", "claims", "denials", "payments", "invoice", "statements", "tasks", "inbox", "recalls", "recall", "reminders", "reports", "fax", "faxes", "waiting room", "waitlist", "patients", "patient", "dashboard", "home", "collections", "clearinghouse"];
 function althaisHcScreen(text: unknown): string {
   const n = " " + String(text == null ? "" : text).toLowerCase().replace(/[^a-z\-]+/g, " ") + " ";
   return ALTHAIS_HC_SCREENS.find((s) => n.includes(" " + s + " ")) || "";
@@ -150,8 +150,8 @@ const ALTHAIS_OPENEMR: Array<[string, string, string, string]> = [["/patient_fil
   ["/billing/billing_report.php", "", "", "claims"],
   ["/billing/billing_tracker.php", "", "", "claim status"],
   ["/billing/new_payment.php", "", "", "payment posting"],
-  ["/billing/sl_eob_search.php", "", "", "payment posting"],
-  ["/billing/sl_eob_invoice.php", "", "", "payment posting"],
+  ["/billing/sl_eob_search.php", "", "", "invoice"],
+  ["/billing/sl_eob_invoice.php", "", "", "invoice"],
   ["/billing/edi_270.php", "", "", "eligibility"],
   ["/billing/edi_271.php", "", "", "coverage"],
   ["/reports/collections_report.php", "", "", "collections"],

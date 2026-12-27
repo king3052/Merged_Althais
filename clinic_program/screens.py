@@ -59,8 +59,8 @@ OPENEMR: List[Tuple[str, str, str, str]] = [
     ("/billing/billing_report.php", "", "", "claims"),
     ("/billing/billing_tracker.php", "", "", "claim status"),
     ("/billing/new_payment.php", "", "", "payment posting"),
-    ("/billing/sl_eob_search.php", "", "", "payment posting"),
-    ("/billing/sl_eob_invoice.php", "", "", "payment posting"),
+    ("/billing/sl_eob_search.php", "", "", "invoice"),
+    ("/billing/sl_eob_invoice.php", "", "", "invoice"),
     ("/billing/edi_270.php", "", "", "eligibility"),
     ("/billing/edi_271.php", "", "", "coverage"),
     ("/reports/collections_report.php", "", "", "collections"),
@@ -106,7 +106,7 @@ TASKS: List[Tuple[Tuple[str, ...], str, str]] = [
     (("intake", "new patient"), "Register a new patient", "before"),
     (("recalls",), "Call patients back to book", "booking"),
     (("clearinghouse",), "Send claims", "billing"),
-    (("collections", "payment posting"), "Work a denied claim", "paid"),
+    (("collections", "| invoice"), "Work a denied claim", "paid"),
     (("collections",), "Follow up on a balance", "paid"),
     (("payment posting",), "Post a payment", "paid"),
     (("denials",), "Work a denied claim", "paid"),
@@ -140,7 +140,7 @@ BY_SCREEN = {"schedule": "booking", "scheduling": "booking", "appointment": "boo
              "new patient": "before", "registration": "before", "waiting room": "arrival", "checkout": "arrival", "payments": "arrival", "visit": "visit", "vitals": "visit",
              "visit note": "visit", "chart": "visit", "orders": "visit", "prescriptions": "visit", "lab results": "after", "referral": "after", "referrals": "after", "faxes": "after",
              "messages": "after", "charges": "billing", "coding": "billing", "claims": "billing", "claim": "billing", "scrub": "billing", "submit": "billing", "encounter": "billing",
-             "payment posting": "paid", "claim status": "paid", "denials": "paid", "collections": "paid", "statements": "paid"}
+             "payment posting": "paid", "invoice": "paid", "claim status": "paid", "denials": "paid", "collections": "paid", "statements": "paid"}
 
 
 def known(task_key: str) -> Tuple[str, str]:

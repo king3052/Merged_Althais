@@ -303,18 +303,22 @@ def demo(request: Request, db=Depends(_db)):
     import monitor
     from sqlalchemy import select as _sel
     dataset = request.query_params.get("dataset", "")
-    if dataset == "office" and db.scalar(_sel(WorkflowEvent.id).where(WorkflowEvent.org_key == org, WorkflowEvent.source == "synthetic").limit(1)):
+    if dataset in ("office", "full") and db.scalar(_sel(WorkflowEvent.id).where(WorkflowEvent.org_key == org, WorkflowEvent.source == "synthetic").limit(1)):
         return _err(ValueError("This clinic already has demo data. Make a new test clinic for a clean demo."), 409)
     if db.scalar(_sel(monitor.PaymentFile.id).where(monitor.PaymentFile.org_key == org).limit(1)):
         # a second load adds a second set of claims with the same claim numbers: the findings and the visits an EHR fix opens stop matching
         return _err(ValueError("This clinic already has claim data. Make a new test clinic for a clean demo."), 409)
     out = synthetic.load_into(db, org, u.email, dataset=dataset)
-    if dataset in ("openemr", "office"):      # the extension watches the local OpenEMR as this clinic's EHR
+    if dataset in ("openemr", "office", "full"):      # the extension watches the local OpenEMR as this clinic's EHR
         from opsintel import observe as oob
         pol = oob.policy(db, org)
         want = [{"match": "localhost:8300", "app": "openemr"}]
+        host = _portal(request).split("://", 1)[1]
         if dataset == "office":              # and Althais's own made-up payer portal, for the insurance check
-            want.append({"match": _portal(request).split("://", 1)[1] + PORTAL_PATH, "app": "payer-portal"})
+            want.append({"match": host + PORTAL_PATH, "app": "payer-portal"})
+        if dataset == "full":                # and the other made-up systems a clinic works in, each a page on Althais's own address
+            from clinic_program import full_clinic
+            want += [{"match": host + path, "app": app} for app, path in full_clinic.SITES.items() if path]
         sites = [s for s in oob.sites_of(pol) if s.get("match") not in {w["match"] for w in want}]
         oob.update_policy(db, org, {"sites": sites + want}, u.email)
         db.commit()

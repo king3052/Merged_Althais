@@ -321,7 +321,7 @@ def load_into(db, org: str, who: str, dataset: str = "") -> dict:
     if dataset == "openemr":                               # the same clinic the OpenEMR seed builds (clinic_program/openemr.py)
         from clinic_program import openemr
         files, _ = claims(end=openemr.END, seed=openemr.SEED, names=True)
-    elif dataset == "office":                              # everyday office work only: no claim or payment files at all
+    elif dataset in ("office", "full"):                    # everyday work only: no claim or payment files at all
         files = []
     else:
         files, _ = claims()
@@ -336,9 +336,13 @@ def load_into(db, org: str, who: str, dataset: str = "") -> dict:
                                    "Synthetic demo (no real consent)")
     if p.status == "pending_consent":
         observation.set_status(db, org, who, "activate")
-    for name, role in (OFFICE_STAFF if dataset == "office" else STAFF):
+    week, staff = (office_workflow, OFFICE_STAFF) if dataset == "office" else (workflow, STAFF)
+    if dataset == "full":                                  # booking to getting paid, every kind of everyday problem
+        from clinic_program import full_clinic
+        week, staff = full_clinic.week, full_clinic.STAFF
+    for name, role in staff:
         observation.set_role(db, org, who, ref(name), role)
-    ev = (office_workflow if dataset == "office" else workflow)(days=5, end=dt.date.today() - dt.timedelta(days=1))   # finished days only: nothing is in the future
+    ev = week(days=5, end=dt.date.today() - dt.timedelta(days=1))   # finished days only: nothing is in the future
     for e in ev:
         e["source_event_id"] = hashlib.sha256(f"{org}|{e['staff_ref']}|{e['ts']}|{e['screen_template']}|{e['action_type']}".encode()).hexdigest()[:16]
     stored = observation.store(db, org, "synthetic", ev)

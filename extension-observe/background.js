@@ -267,7 +267,9 @@ var Bg;
         if (active && fromSite && s.state?.policy.capture.tabs)
             await tabEvent("tab_leave", active.url, { duration_ms: Date.now() - active.at });
         if (url && R.siteFor(sites, url) && s.state?.policy.capture.tabs)
-            await tabEvent("tab_activate", url, { meta: { from_app: fromSite ? fromSite.app : "other" } });
+            // The page says which screen it is, under the same name as always; the address alone is only for a page that can't answer.
+            if (!(await chrome.tabs.sendMessage(tabId, { t: "seen" }).catch(() => null)))
+                await tabEvent("tab_activate", url, { meta: { from_app: fromSite ? fromSite.app : "other" } });
         active = url ? { tabId, url, at: Date.now() } : null;
         badge(tabId, url).catch(() => { });
     }
