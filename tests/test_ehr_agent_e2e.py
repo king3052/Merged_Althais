@@ -92,6 +92,7 @@ def test_the_agent_fixes_visits_in_the_ehr_and_stops_on_a_locked_visit_and_a_pop
         ctx = p.chromium.launch_persistent_context(tempfile.mkdtemp(), channel="chromium", headless=True,
                                                    args=[f"--disable-extensions-except={ext}", f"--load-extension={ext}"])
         sw = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker", timeout=30000)
+        time.sleep(1.5)                                                 # installing opens the options page by itself: let that finish
         ext_id = sw.url.split("/")[2]
         page = ctx.new_page()
         page.goto(f"{base}/interface/login/login.php?auto=1")               # signed in to the EHR in this browser

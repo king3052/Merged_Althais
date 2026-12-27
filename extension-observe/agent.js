@@ -216,7 +216,7 @@
             el = document.createElement("div");
             el.id = "__althais_agent_banner";
             el.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:2147483647;font:500 14px/1.35 system-ui,-apple-system,Segoe UI,sans-serif;" +
-                "color:#fff;padding:10px 16px;box-shadow:0 4px 18px rgba(0,0,0,.25);display:flex;gap:14px;align-items:center";
+                "color:#fff;padding:10px 16px;box-shadow:0 4px 18px rgba(0,0,0,.25);display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center";
             document.documentElement.appendChild(el);
             document.body && (document.body.style.marginTop = "48px");
         }
@@ -224,7 +224,7 @@
         el.style.background = colour;
         const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
         el.innerHTML = `<b style="letter-spacing:.06em">ALTHAIS AGENT</b><span style="opacity:.9">${esc(b.title)}</span>` +
-            `<span style="flex:1"><b>${esc(b.text)}</b></span><span style="opacity:.85;font-size:12px">${esc(b.note)}</span>`;
+            `<span style="flex:1 1 420px"><b>${esc(b.text)}</b></span><span style="opacity:.85;font-size:12px">${esc(b.note)}</span>`;
     }
     chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
         if (!top || !msg)
