@@ -296,17 +296,10 @@ def underpayments(a) -> List[dict]:
 
 # ── workflow (variance) ─────────────────────────────────────────────────────────────────────────────────────────
 
-# Everyday tasks named by the screens only they use (first match wins); anything else is named by its path.
-TASK_NAMES = [(("eligibility",), "Check insurance before a visit"), (("intake", "registration"), "Register a new patient"),
-              (("orders", "refills"), "Answer a refill request"), (("phone:", "refills"), "Take a refill message"),
-              (("schedule/search", "schedule/new"), "Book a follow-up"), (("documents", "visits/:id"), "Check a patient in")]
-
-
 def task_name(task_key: str) -> str:
-    for words, name in TASK_NAMES:
-        if all(w in task_key for w in words):
-            return name
-    return _short(task_key)
+    """An everyday name from the screens only that task uses (screens.TASKS), else its path."""
+    from clinic_program import screens
+    return screens.known(task_key)[0] or _short(task_key)
 
 
 def _short(task_key: str, n: int = 4) -> str:
@@ -357,7 +350,11 @@ def workflow_findings(events: List[dict], hourly: float = DEFAULT_HOURLY) -> Lis
                             counts={"staff": v["staff"], "runs": v["runs"], "benchmark_min": v["benchmark_min"],
                                     "by_role": [{k: r[k] for k in ("role_name", "named", "median_min", "excess_hours_month")} for r in roles]},
                             fix="Have someone in the fastest quarter walk the role through their path, and check for a missing shortcut or permission"))
+    sent_back = mining.rejected_submit(ts, days)
+    again = {r["task_key"] for r in sent_back}
     for r in mining.rework(ts, days):
+        if r["task_key"] in again:
+            continue                                      # the same loops, better explained: the system sent the work back
         out.append(_finding("rework_loop", r["task_key"], f"{r['rate']:.0%} of runs loop back on: {task_name(r['task_key'])}", "variance",
                             dollars=r["hours_month"] * hourly, hours=r["hours_month"], confidence="medium",
                             text=[f"{r['looped']} of {r['runs']} runs went back to a screen they had left; looping runs take {r['extra_min_per_loop']} min longer than the clinic's clean runs of the same task.",
@@ -371,14 +368,19 @@ def workflow_findings(events: List[dict], hourly: float = DEFAULT_HOURLY) -> Lis
                             text=[f"{h['handoffs']} handoffs on {h['screen'].split(' | ')[-1]}: median wait {h['median_wait_hours']} h; the fastest quarter of the same handoff waits {h['fastest_quarter_hours']} h or less.",
                                   "This is waiting time, not extra staff hours."],
                             counts=dict(h), fix="Set a same-day pickup for this queue, or notify the next person when work lands"))
-    for d in mining.double_entry(ts, days):
+    twice = mining.double_entry(ts, days)
+    for d in twice:
         out.append(_finding("double_entry", d["task_key"], f"The same task types into {len(d['apps'])} systems: {', '.join('EHR' if a == 'ehr' else a.replace('-', ' ') for a in d['apps'])}" + ("" if "→" in task_name(d["task_key"]) else f" ({task_name(d['task_key']).lower()})"), "variance",
                             dollars=d["hours_month"] * hourly, hours=d["hours_month"], confidence="low",
                             text=[f"{d['runs']} runs edit fields in {', '.join(d['apps'])}; median {d['median_min']} min a run.",
                                   "Half of each run is counted as the second entry (values aren't observed, so this is an estimate)."],
                             counts={k: d[k] for k in ("runs", "median_min", "hours_month")} | {"apps": d["apps"]},
                             fix="Capture once and fill the second system (Autofill), after a person checks each fill"))
+    out += _everyday(ts, events, days, hourly, sent_back, {d["task_key"] for d in twice})
+    skipped = {x["evidence"]["counts"].get("short_key") for x in out}
     for c in mining.automation(ts, days):
+        if c["task_key"] in skipped:
+            continue                                      # the same task with a step missing, already reported as that
         out.append(_finding("automation_candidate", c["task_key"], f"Worth handing to an agent: {task_name(c['task_key'])} ({c['runs_month']} times a month)",
                             "volume", dollars=c["agent_hours_month"] * hourly, hours=c["agent_hours_month"], confidence="medium",
                             text=[f"Done about {c['runs_month']} times a month by {c['people']} people, typically {c['median_min']} min each: {c['hours_month']} hours a month.",
@@ -389,6 +391,85 @@ def workflow_findings(events: List[dict], hourly: float = DEFAULT_HOURLY) -> Lis
                                    | {"path": c["path"]},
                             fix="Confirm, then let the insurance check agent do the routine ones and hand the rest to a person" if has_agent(c) else
                                 "Confirm, then send a recording request: the extension asks the people in this role to record the task the next time they do it"))
+    return out
+
+
+def _scr(tpl: str) -> str:
+    """A screen in words: its name, or the last part of its address."""
+    nm = tpl.split(" | ")[-1] if " | " in tpl else tpl.rsplit("/", 1)[-1]
+    return nm.replace(":id", "record").replace(":x", "screen") or "screen"
+
+
+def _app_words(app: str) -> str:
+    return "the EHR" if app in ("ehr", "openemr") else "the " + app.replace("-", " ")
+
+
+def _lower(name: str) -> str:
+    return name[:1].lower() + name[1:]
+
+
+def _role(r: str) -> str:
+    return "the front desk" if r == "front_desk" else r.replace("_", " ") + "s"
+
+
+def _everyday(ts: List[dict], events: List[dict], days: int, hourly: float, sent_back: List[dict], typed_twice: set) -> List[dict]:
+    """The rest of what goes wrong in an office. Same rule as above: counts and times from observed steps, by role, never by person."""
+    out = []
+
+    def add(ftype, key, title, text, counts, fix, hours=0.0, confidence="medium"):
+        out.append(_finding(ftype, key, title, "variance", dollars=hours * hourly, hours=hours, confidence=confidence, text=text, counts=counts, fix=fix))
+        if not isinstance(key, str) and counts.get("task_key"):
+            out[-1]["evidence"]["task_key"] = counts["task_key"]
+    for r in sent_back:
+        n = task_name(r["task_key"])
+        add("rejected_submit", r["task_key"], f"{r['rate']:.0%} get sent back and submitted again: {n}",
+            [f"{r['sent_back']} of {r['runs']} submissions were changed and submitted a second time; those take {r['extra_min']} min longer."], dict(r),
+            "Check for the usual reasons before the first submit, so it goes through once", r["hours_month"], "high" if r["runs"] >= 40 else "medium")
+    for r in mining.status_chasing(ts, days):
+        add("status_chasing", r["task_key"], f"Looked up {r['looks_month']} times a month with nothing to do yet: {task_name(r['task_key'])}",
+            [f"{r['runs']} visits that only looked: nothing typed, nothing sent. About {r['per_person_day']:g} times a day for each person who does it, {r['median_min']} min each."], dict(r),
+            "Have it checked automatically and tell someone only when the answer changes", r["hours_month"])
+    for r in mining.abandoned(ts, days):
+        add("abandoned", r["task_key"], f"{r['rate']:.0%} are started and not finished: {task_name(r['task_key'])}",
+            [f"{r['stopped']} of {r['runs']} runs typed something in and then stopped, most often on the {_scr(r['stops_at'])} screen. Each had taken about {r['median_min']} min.",
+             "Althais can't see whether someone finished it later by phone or on paper."], dict(r),
+            f"Find out what's missing at the {_scr(r['stops_at'])} step and collect it before starting", r["hours_month"], "low")
+    for r in mining.after_hours(ts, events, days):
+        few = "" if r["people"] >= ROLE_MIN else " Too few people to name the role."
+        add("after_hours", r["task_key"], f"{r['share']:.0%} is done after hours: {task_name(r['task_key'])}",
+            [f"{r['late']} of {r['runs']} runs started well outside the hours the clinic is otherwise busy: about {r['hours_month']} hours a month." + few], dict(r, role=r["role"] if r["people"] >= ROLE_MIN else ""),
+            "Find what keeps it from being done during the day (time between patients, typing) and shorten or move that", r["hours_month"])
+    for r in mining.one_person(ts, days):
+        add("one_person", r["task_key"], f"Only one person does this: {task_name(r['task_key'])}",
+            [f"All {r['runs']} runs over {r['days_seen']} days were by the same one of {r['role_size']} people in that role. If they're out, it waits.", "Shown so it can be covered, not to judge anyone: Althais doesn't say who."],
+            {k: v for k, v in r.items()}, "Show a second person how it's done (recording it once with the extension works)", 0.0)
+    for r in mining.skipped_step(ts, days):
+        short = " > ".join(s for s in r["task_key"].split(" > ") if s != r["screen"])
+        add("skipped_step", r["task_key"], f"{r['rate']:.0%} skip the {_scr(r['screen'])} step: {task_name(r['task_key'])}",
+            [f"{r['skipped']} of {r['runs']} runs went past the {_scr(r['screen'])} screen that the rest stop at: about {r['skipped_month']} a month.", "Some may be right to skip it. Althais sees the screens, not the reason."],
+            dict(r, short_key=short), f"Add a reminder at the {_scr(r['screen'])} step, or agree when it can be skipped", 0.0)
+    for r in mining.copy_paste(ts, days):
+        if r["task_key"] in typed_twice:
+            continue
+        add("copy_paste", r["task_key"], f"Copied by hand from {_app_words(r['from'])} to {_app_words(r['to'])}: {task_name(r['task_key'])}",
+            [f"{r['copied']} of {r['runs']} runs copy in one system and paste into another; {r['median_min']} min a run.", "Half of each run is counted as the copying (what was copied is never read, so this is an estimate)."], dict(r),
+            "Capture it once and fill the second system (Autofill), after a person checks it", r["hours_month"], "low")
+    for r in mining.searching(ts, days):
+        add("searching", r["task_key"], f"{r['share']:.0%} of the time goes to finding the record: {task_name(r['task_key'])}",
+            [f"The typical run searches {r['searches']:g} times and spends {r['median_min']} min searching."], dict(r),
+            "Open the record straight from the list the work comes from, instead of searching for it", r["hours_month"])
+    for r in mining.backlog(ts, days):
+        add("backlog", ("queue", r["screen"]), f"{_scr(r['screen']).capitalize()} pile up: {r['in_day']:g} a day come in, {r['done_day']:g} get picked up",
+            [f"Work landed on this screen from {_role(r['from_role'])} faster than {_role(r['to_role'])} picked it up, on most days: about {r['grows_month']} more waiting each month.", "Counted from screens opened, so work picked up another way isn't seen."], dict(r),
+            "Give the queue a daily owner and time, or have the routine ones answered from a template")
+    for r in mining.interrupted(ts, days):
+        add("interrupted", r["task_key"], f"{r['rate']:.0%} are interrupted part way: {task_name(r['task_key'])}",
+            [f"{r['interrupted']} of {r['runs']} runs had another whole task in the middle, usually: {_lower(task_name(r['by']))}." + (f" Those runs take {r['extra_min']} min longer, not counting the interruption itself." if r["extra_min"] >= .2 else "")], dict(r),
+            "Give one person at a time the interruptions (phones, walk-ins) so the others can finish", r["hours_month"])
+    for r in mining.waiting_on(ts, days):
+        add("waiting_on", (r["task_key"], r["app"]), f"Staff wait {r['median_min']} min each time on {_app_words(r['app'])}: {task_name(r['task_key'])}",
+            [f"In {r['waited']} of {r['runs']} runs nobody touched the keyboard for a minute or more with {_app_words(r['app'])} open: {r['hours_month']} hours a month."], dict(r),
+            "Let the request run in the background and hand back the answer", r["hours_month"], "low")
     return out
 
 
@@ -405,10 +486,14 @@ def run(a=None, events: Optional[List[dict]] = None, hourly: float = DEFAULT_HOU
     return rank(out)
 
 
+# priced from their own hours already: the hours aren't counted a second time
+TIMED = ("slow_task", "rework_loop", "double_entry", "automation_candidate", "rejected_submit", "status_chasing", "abandoned", "after_hours", "copy_paste", "searching", "interrupted", "waiting_on")
+
+
 def score(f: dict, hourly: float = DEFAULT_HOURLY) -> float:
-    value = f["estimated_dollars"] + (f["estimated_hours_per_month"] * hourly if f["finding_type"] not in ("slow_task", "rework_loop", "double_entry", "automation_candidate") else 0)
+    value = f["estimated_dollars"] + (f["estimated_hours_per_month"] * hourly if f["finding_type"] not in TIMED else 0)
     conf = {"high": 1.0, "medium": 0.8, "low": 0.5}.get(f["confidence"], 0.5)
-    return round(value * REF_WEIGHT.get(f["reference_point_used"], 0.5) * conf + (5 if f["finding_type"] in ("payer_shift", "slow_handoff") else 0), 2)
+    return round(value * REF_WEIGHT.get(f["reference_point_used"], 0.5) * conf + (5 if f["finding_type"] in ("payer_shift", "slow_handoff", "one_person", "skipped_step", "backlog") else 0), 2)
 
 
 def rank(fs: List[dict]) -> List[dict]:
