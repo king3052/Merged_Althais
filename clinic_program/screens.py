@@ -74,6 +74,8 @@ def openemr_screen(url: str) -> str:
     """The name of an OpenEMR screen from its address, or ''."""
     u = urlsplit(url)
     path, q = u.path, parse_qs(u.query, keep_blank_values=True)
+    if "/interface/" not in path and not path.endswith("/controller.php"):
+        return ""
     for end, key, val, name in OPENEMR:
         if path.endswith(end) and (not key or key in q and (not val or q[key][0] == val)):
             return name
@@ -94,16 +96,19 @@ STAGES: List[Tuple[str, str]] = [("booking", "Booking"), ("before", "Before the 
 
 # Everyday tasks, named by screens only they use (every word must be in the task; first match wins): (words, name, stage).
 TASKS: List[Tuple[Tuple[str, ...], str, str]] = [
+    (("| authorization",), "Check on a prior authorization", "before"),
     (("prior-auth", "status"), "Check on a prior authorization", "before"),
     (("prior authorization",), "Ask for a prior authorization", "before"),
+    (("payer-portal", "| claim status"), "Ask a payer about a claim", "paid"),
     (("claim-status",), "Ask a payer about a claim", "paid"),
     (("eligibility",), "Check insurance before a visit", "before"),
     (("intake", "registration"), "Register a new patient", "before"),
     (("intake", "new patient"), "Register a new patient", "before"),
     (("recalls",), "Call patients back to book", "booking"),
     (("clearinghouse",), "Send claims", "billing"),
-    (("payment posting",), "Post a payment", "paid"),
+    (("collections", "payment posting"), "Work a denied claim", "paid"),
     (("collections",), "Follow up on a balance", "paid"),
+    (("payment posting",), "Post a payment", "paid"),
     (("denials",), "Work a denied claim", "paid"),
     (("charges",), "Enter charges for a visit", "billing"),
     (("charge review",), "Enter charges for a visit", "billing"),
@@ -111,6 +116,9 @@ TASKS: List[Tuple[Tuple[str, ...], str, str]] = [
     (("referral",), "Send a referral", "after"),
     (("lab results",), "Review lab results", "after"),
     (("orders", "refills"), "Answer a refill request", "visit"),
+    (("faxes", "documents"), "File a faxed record", "after"),
+    (("documents", "problem list"), "Review an outside record", "after"),
+    (("patient search", "messages"), "Take a phone message", "booking"),
     (("messages", "prescriptions"), "Answer a refill request", "visit"),
     (("phone:", "refills"), "Take a refill message", "visit"),
     (("phone-log",), "Take a phone message", "booking"),

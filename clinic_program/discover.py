@@ -327,6 +327,10 @@ def _role_view(v: dict) -> List[dict]:
     return sorted(out, key=lambda x: (not x["named"], -x["excess_hours_month"]))
 
 
+# Work that ends in a clinician's judgement is never offered to an agent, however regular its screens look.
+CLINICAL = {"visit note", "progress note", "progress notes", "vitals", "lab results", "results", "prescriptions", "medications", "problem list", "allergies", "immunizations", "lab orders"}
+
+
 def workflow_findings(events: List[dict], hourly: float = DEFAULT_HOURLY) -> List[dict]:
     if not events:
         return []
@@ -368,9 +372,9 @@ def workflow_findings(events: List[dict], hourly: float = DEFAULT_HOURLY) -> Lis
                             text=[f"{h['handoffs']} handoffs on {h['screen'].split(' | ')[-1]}: median wait {h['median_wait_hours']} h; the fastest quarter of the same handoff waits {h['fastest_quarter_hours']} h or less.",
                                   "This is waiting time, not extra staff hours."],
                             counts=dict(h), fix="Set a same-day pickup for this queue, or notify the next person when work lands"))
-    twice = mining.double_entry(ts, days)
+    twice = [d for d in mining.double_entry(ts, days) if not ("payer-portal" in d["apps"] and has_agent({"path": d["task_key"].split(" > ")}))]      # looking someone up isn't entering them twice
     for d in twice:
-        out.append(_finding("double_entry", d["task_key"], f"The same task types into {len(d['apps'])} systems: {', '.join('EHR' if a == 'ehr' else a.replace('-', ' ') for a in d['apps'])}" + ("" if "→" in task_name(d["task_key"]) else f" ({task_name(d['task_key']).lower()})"), "variance",
+        out.append(_finding("double_entry", d["task_key"], f"The same task types into {len(d['apps'])} systems: {', '.join('EHR' if a in ('ehr', 'openemr') else a.replace('-', ' ') for a in d['apps'])}" + ("" if "→" in task_name(d["task_key"]) else f" ({task_name(d['task_key']).lower()})"), "variance",
                             dollars=d["hours_month"] * hourly, hours=d["hours_month"], confidence="low",
                             text=[f"{d['runs']} runs edit fields in {', '.join(d['apps'])}; median {d['median_min']} min a run.",
                                   "Half of each run is counted as the second entry (values aren't observed, so this is an estimate)."],
@@ -379,8 +383,8 @@ def workflow_findings(events: List[dict], hourly: float = DEFAULT_HOURLY) -> Lis
     out += _everyday(ts, events, days, hourly, sent_back, {d["task_key"] for d in twice})
     skipped = {x["evidence"]["counts"].get("short_key") for x in out}
     for c in mining.automation(ts, days):
-        if c["task_key"] in skipped:
-            continue                                      # the same task with a step missing, already reported as that
+        if c["task_key"] in skipped or _scr(c["path"][-1]) in CLINICAL:
+            continue                                      # the same task with a step missing, already reported as that; or a clinician's decision
         out.append(_finding("automation_candidate", c["task_key"], f"Worth handing to an agent: {task_name(c['task_key'])} ({c['runs_month']} times a month)",
                             "volume", dollars=c["agent_hours_month"] * hourly, hours=c["agent_hours_month"], confidence="medium",
                             text=[f"Done about {c['runs_month']} times a month by {c['people']} people, typically {c['median_min']} min each: {c['hours_month']} hours a month.",

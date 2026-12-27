@@ -56,6 +56,9 @@ def quantile(xs: List[float], q: float) -> float:
     return ys[lo] + (ys[hi] - ys[lo]) * (pos - lo)
 
 
+SHELLS = ("/main/tabs/main.php", "/encounter/encounter_top.php")      # OpenEMR's page around its tabs: not a screen of its own
+
+
 def tasks(events: List[dict]) -> List[dict]:
     """Events (any order) -> tasks: {staff_ref, role, start, end, ms, steps, path, task_key, apps, edit_apps, loops, ...}.
 
@@ -64,7 +67,8 @@ def tasks(events: List[dict]) -> List[dict]:
     quick looks and the work given up, since nothing is submitted at the end of those."""
     by_session: Dict[Tuple[str, str], List[dict]] = defaultdict(list)
     for e in events:
-        by_session[(e["staff_ref"], e["session_id"])].append(e)
+        if not e["screen_template"].split(" | ")[0].endswith(SHELLS):
+            by_session[(e["staff_ref"], e["session_id"])].append(e)
     for evs in by_session.values():
         evs.sort(key=lambda e: e["ts"])
     inside = _inside_steps(by_session.values())
@@ -154,6 +158,41 @@ def _starts(ts: List[dict]) -> frozenset:
     return frozenset(s for s, n in first.items() if begins(s, n))
 
 
+def _cut(t: dict, parts: List[Tuple[str, ...]]) -> List[dict]:
+    """One run as several, back to back, when they share no screens. Time and typing go to the part whose screen they were on."""
+    out, at = [], t["start"]
+    for k, part in enumerate(parts):
+        last = k == len(parts) - 1
+        ms = max(t["end"] - at, 0) if last else min(sum(t["spent"].get(s, 0) for s in set(part)), max(t["end"] - at, 0))
+        apps = {s.split(":", 1)[0] for s in part}
+        typed = [s for s in t["typed_on"] if s in part]
+        out.append(dict(t, path=list(part), task_key=" > ".join(dict.fromkeys(part)), first=part[0], last=part[-1], loops=len(part) - len(set(part)), start=at, end=at + ms, ms=ms,
+                        typed_on=typed, edits=len(typed), edit_apps=sorted({s.split(":", 1)[0] for s in typed}), apps=sorted(apps), spent={s: v for s, v in t["spent"].items() if s in part},
+                        waiting={w: v for w, v in t["waiting"].items() if w in apps}, submits=t["submits"] if last else 0, resubmits=t["resubmits"] if last else 0,
+                        copy_apps=[x for x in t["copy_apps"] if x in apps], paste_apps=[x for x in t["paste_apps"] if x in apps]))
+        at += ms
+    return out
+
+
+def _unglue(run: List[dict], own: set, whole: dict) -> List[dict]:
+    """The first half of a cut task glued to what cut it: "recalls, schedule, patient, payment" then "schedule, appointment". Only when
+    the second half of the glued run is a task here, and the first half plus the next run is one too."""
+    out = []
+    for i, t in enumerate(run):
+        p, nxt = tuple(t["path"]), run[i + 1] if i + 1 < len(run) else None
+        parts = [t]
+        if nxt and t["submits"] and nxt["submits"] and len(p) >= 3 and nxt["start"] - t["end"] <= IDLE_MS:
+            c = tuple(nxt["path"])
+            for k in range(1, len(p) - 1):
+                a, b = p[:k], p[k:]
+                full = a + (c[1:] if c[0] == a[-1] else c)
+                if b in own and full in own and full != c and not set(b) & set(full) and min(whole[b], whole[full]) >= COMMON_RUNS:
+                    parts = _cut(t, [a, b])
+                    break
+        out += parts
+    return out
+
+
 def rejoin(sessions: List[List[dict]]) -> List[dict]:
     """A task cut in two by something else (they took a call, then carried on): the first half was never submitted, and what follows
     the call picks up at the same screen and completes a path this clinic is seen doing whole."""
@@ -162,8 +201,10 @@ def rejoin(sessions: List[List[dict]]) -> List[dict]:
         for t in run:
             if t["submits"]:
                 whole[tuple(t["path"])] += 1
+    own = {p for p, n in whole.items() if n >= COMMON_RUNS and len(p) >= 2}
     out = []
     for run in sessions:
+        run = _unglue(run, own, whole)
         i = 0
         while i < len(run):
             a = run[i]
@@ -186,26 +227,29 @@ def rejoin(sessions: List[List[dict]]) -> List[dict]:
     return out
 
 
-STEP_MIN, STEP_SHARE = 6, 0.6
+STEP_MIN, STEP_SHARE, NEXT_SHARE = 6, 0.6, 0.85
 
 
 def _inside_steps(sessions) -> set:
     """Pairs (submit on X, then Y) that are a step inside a task here, not the end of one (search, then the record): Y is what
-    follows a submit on X most of the time, and Y hardly ever comes up any other way. A screen people also open first thing, after a
+    follows a submit on X most of the time, and Y hardly ever comes up any other way (or X is hardly ever left for anything but Y, not even a break). A screen people also open first thing, after a
     break or after something else is the start of new work, however often it happens to follow X."""
     after: Dict[str, Dict[str, int]] = defaultdict(lambda: defaultdict(int))
     came: Dict[str, int] = defaultdict(int)
+    sent: Dict[str, int] = defaultdict(int)               # every time a stretch of submitting on X was left, for anything or for a break
     for evs in sessions:
         prev = None
         for e in evs:
             if e["action_type"] in ("idle_start", "idle_end"):
                 continue
+            if prev is not None and prev["action_type"] == "submit" and (e["screen_template"] != prev["screen_template"] or e["ts"] - prev["ts"] > IDLE_MS):
+                sent[prev["screen_template"]] += 1
             if prev is None or e["screen_template"] != prev["screen_template"]:
                 came[e["screen_template"]] += 1
                 if prev is not None and prev["action_type"] == "submit" and e["ts"] - prev["ts"] <= IDLE_MS:
                     after[prev["screen_template"]][e["screen_template"]] += 1
             prev = e
-    return {(x, y) for x, ys in after.items() for y, n in ys.items() if n >= STEP_MIN and n / sum(ys.values()) >= STEP_SHARE and n / came[y] >= STEP_SHARE}
+    return {(x, y) for x, ys in after.items() for y, n in ys.items() if n >= STEP_MIN and n / sum(ys.values()) >= STEP_SHARE and (n / came[y] >= STEP_SHARE or n / max(sent[x], 1) >= NEXT_SHARE)}
 
 
 def _new_task(cur: List[dict], e: dict, inside: set, starts: frozenset) -> bool:
@@ -306,8 +350,8 @@ def untangle(ts: List[dict]) -> List[dict]:
                     if k >= len(path) or path[i:k] != inner:
                         continue
                     rest = path[:i] + (path[k + 1:] if path[k] == path[i - 1] else path[k:])
-                    # both parts must be things done on their own more often than this mix of the two is seen
-                    if rest in common and not set(rest) & set(inner) and by_path[rest] > by_path[path] and by_path[inner] > by_path[path]:
+                    # both parts must be things done here on their own, and the interrupted one more often than this mix of the two
+                    if rest in common and not set(rest) & set(inner) and by_path[rest] > by_path[path]:
                         hit = (rest, inner, i, k)
                         break
                 if hit:
@@ -581,17 +625,7 @@ def _two_in_a_row(t: dict, path: Tuple[str, ...], common: set, by_path: dict) ->
     for i in range(2, len(path) - 1):
         a, b = path[:i], path[i:]
         if a in common and b in common and not set(a) & set(b) and min(by_path[a], by_path[b]) > by_path[path]:
-            took = sum(t["spent"].get(s, 0) for s in a)
-            out = []
-            for part, start, ms in ((a, t["start"], took), (b, t["start"] + took, max(t["ms"] - took, 0))):
-                typed = [s for s in t["typed_on"] if s in part]
-                apps = {s.split(":", 1)[0] for s in part}
-                out.append(dict(t, path=list(part), task_key=" > ".join(dict.fromkeys(part)), first=part[0], last=part[-1], loops=len(part) - len(set(part)), start=start,
-                                end=start + ms, ms=ms, typed_on=typed, edits=len(typed), edit_apps=sorted({s.split(":", 1)[0] for s in typed}), apps=sorted(apps),
-                                spent={s: v for s, v in t["spent"].items() if s in part}, waiting={k: v for k, v in t["waiting"].items() if k in apps},
-                                submits=t["submits"] if part is b else 0, resubmits=t["resubmits"] if part is b else 0,
-                                copy_apps=[x for x in t["copy_apps"] if x in apps], paste_apps=[x for x in t["paste_apps"] if x in apps]))
-            return out
+            return _cut(t, [a, b])
     return []
 
 
@@ -645,9 +679,10 @@ def abandoned(ts: List[dict], days: int) -> List[dict]:
     stops: Dict[Tuple[str, ...], List[dict]] = defaultdict(list)
     for t in ts:
         p = tuple(t["path"])
-        if t["submits"] or not t["edits"] or p in done and len(done[p]) >= GIVEUP_MIN:
+        if t["submits"] or not t["edits"] or t["resubmits"]:
             continue
-        fits = [w for w in whole if len(p) < len(w) and w[:len(p)] == p and len(p) >= 2]
+        # left on the last screen without sending it, or part way down (not where that shorter path is a task of its own)
+        fits = [p] if p in whole else [w for w in whole if len(p) < len(w) and w[:len(p)] == p and len(p) >= 2]
         if len(fits) == 1:                                # only when it can be just one task
             stops[fits[0]].append(t)
     out = []

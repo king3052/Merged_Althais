@@ -16,7 +16,7 @@
     let on = false;
     let screen = ""; // the name of the screen in front of the person, from a fixed list
     const send = (action, extra = {}) => {
-        if (!on || !pol)
+        if (!on || !pol || SHELL.test(location.pathname) || hidden())
             return;
         const ev = { event_id: crypto.randomUUID(), ts: new Date().toISOString(), action, url: R.cleanUrl(location.href, hc(), pol && R.siteFor(pol.sites, location.href)), source: "browser", ...extra };
         if (inFrame)
@@ -176,8 +176,16 @@
         }
         return R.screen(document.title);
     }
+    // OpenEMR keeps every open tab in its own frame, loaded but hidden. A hidden frame isn't in front of anyone: nothing is sent from
+    // it, and coming back to a tab counts as opening that screen again. The page around the tabs is not a screen at all.
+    const SHELL = /\/interface\/(main\/tabs\/main\.php|patient_file\/encounter\/encounter_top\.php)$/;
+    const hidden = () => inFrame && (innerWidth < 2 || innerHeight < 2);
     function nav() {
-        screen = screenName();
+        if (hidden()) {
+            href = "";
+            return;
+        }
+        screen = R.known(location.href) || screenName();
         const now = R.cleanUrl(location.href, hc(), pol && R.siteFor(pol.sites, location.href)) + "|" + screen;
         if (now === href)
             return;
