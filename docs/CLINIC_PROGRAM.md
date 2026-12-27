@@ -268,3 +268,12 @@ for each appointment's result, or hide it (the popup shows it again). It shows a
 dates of birth. `extension-observe/althais-orb.js` is a copy of `static/ops/althais-orb.js`; a test keeps them the same.
 
 Fixed with it: work the agent did in its own tab could be recorded as staff clicks after a settings refresh or between two appointments.
+
+## 12. One app: how the console's pages fit together
+
+- `opsintel/page.py` holds the frame: the menu, `header()`, the path bar and, at the end of its styles, the block "One look for every page". Change type,
+  spacing and form fields there, not on a page. Tools that are their own pages take the same values through `static/ops/embed.css`.
+- The menu follows the work: Watch your clinic, Findings, Approvals, Agents. The same four are the path bar on those pages and on Home, with live
+  numbers from `GET /api/program/home`. Agent work waiting for a yes shows on Findings and on Approvals; results also show on Agents.
+- A page's title is the name of the link that opens it. `tests/test_one_app_ui.py` walks every page and link and fails if one drifts or is dead.
+- Your account and People and roles are pages here (`static/ops/people.js`). Drafted claims still open the billing app at `/agent-review`.

@@ -51,6 +51,14 @@ def handed_back(db: Session, org: str) -> List[dict]:
     return [{"at": j.visit, "why": agent_status._safe(j.escalation) or "No reason was recorded."} for j in sorted(batch, key=lambda j: j.visit) if j.status == "stopped"]
 
 
+def latest_jobs(db: Session, org: str) -> dict:
+    """The newest batch of approved agent work: how much is still going, finished, or handed to a person."""
+    J = openemr.EhrJob
+    rows = list(db.execute(select(J.status, J.created_at).where(J.org_key == org).order_by(J.id.desc()).limit(60)))
+    batch = [s for s, at in rows if (rows[0].created_at - at).total_seconds() < 5]
+    return {"going": sum(s in ("approved", "running") for s in batch), "done": batch.count("done"), "stopped": batch.count("stopped")}
+
+
 def view(db: Session, org: str, role: str) -> dict:
     from auth import ROLE_LEVELS
     from opsintel import discovery_agent as da
@@ -71,10 +79,11 @@ def view(db: Session, org: str, role: str) -> dict:
     if n:
         w.append({"key": "findings", "n": n, "title": f"{n} finding{'s' if n != 1 else ''} to look at", "sub": "Say which are real problems. Nothing changes until you do.", "href": "#findings"})
     out["findings_new"] = n
+    out["findings"] = db.scalar(select(func.count(ProgramFinding.id)).where(ProgramFinding.org_key == org, ProgramFinding.status != "superseded")) or 0
     J = openemr.EhrJob
     jobs = db.scalar(select(func.count(J.id)).where(J.org_key == org, J.status == "waiting")) or 0
     if jobs:
-        w.append({"key": "jobs", "n": jobs, "title": f"{jobs} {'piece' if jobs == 1 else 'pieces'} of agent work to approve", "sub": "The agent starts once you say yes.", "href": "#findings"})
+        w.append({"key": "jobs", "n": jobs, "title": f"{jobs} {'piece' if jobs == 1 else 'pieces'} of agent work to approve", "sub": "The agent starts once you say yes.", "href": "#approvals"})
     if out["handed_back"]:
         k = len(out["handed_back"])
         w.append({"key": "handed", "n": k, "title": f"{k} appointment{'s' if k != 1 else ''} the insurance check handed back", "sub": "Someone should look before the visit.", "href": "#findings"})
@@ -89,7 +98,8 @@ def view(db: Session, org: str, role: str) -> dict:
     q = db.scalar(select(func.count(m.OpsQuestion.id)).where(m.OpsQuestion.org_key == org, m.OpsQuestion.status == "open")) or 0
     if q and (ap["count"] or n or not admin or not g["next"]):
         w.append({"key": "questions", "n": q, "title": f"{q} question{'s' if q != 1 else ''} from the Discovery Agent", "sub": "Things the records can't answer.", "href": "#agent"})
-    out["approvals"] = ap["count"]
+    out["approvals"] = ap["count"] + jobs
+    out["jobs"] = dict(latest_jobs(db, org), waiting=jobs)
     if g["next"] and ((p is None and not n) or (p is not None and p.status == "pending_consent")):
         k = g["next"] or "watching"
         out["setup"] = {"next": k, "title": STEP[k], "step": ORDER.index(k) + 1, "of": len(ORDER), "can": admin, "waiting_on_us": k == "baa"}

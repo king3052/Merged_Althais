@@ -505,6 +505,43 @@ svg.focus .pf-mn:not(.on){opacity:.28}svg.focus .pf-me:not(.on){opacity:.08}svg.
 .tm-cs{display:flex;flex-wrap:wrap;gap:6px 16px}.tm-c{font-size:13.5px;display:inline-flex;gap:6px;align-items:center;margin:2px 0}
 @media (max-width:1100px){.tm-g2,.tm-g3,.tm-brief,.tm-graph{grid-template-columns:minmax(0,1fr)}.tm-insp{border-left:0;border-top:1px solid var(--line2)}.tm-tr,.tm-tr.tm-opp{grid-template-columns:1fr 1fr}}
 
+/* ══ One look for every page. This comes after the parts above and wins over them: change type, spacing and form fields here. ══ */
+.view,.view.wide{padding:34px 36px 60px;max-width:1240px}.view.wide{max-width:none;padding-bottom:24px}.view.full{padding:0;max-width:none}
+.view.tool{display:flex;flex-direction:column;max-width:none;height:100%;padding:34px 36px 0}.view.tool .head{margin-bottom:16px}.toolframe{flex:1;min-height:0;width:calc(100% + 72px);height:auto;margin:0 -36px;border-radius:0 0 14px 14px}
+.crumb{margin:0 0 12px}.head,.view.wide .head{margin-bottom:22px;flex:none}h1{font-size:28px;font-weight:500;line-height:1.2;margin:0 0 6px}.lead{font-size:15px;line-height:1.5;max-width:760px}h1 .orb-t{margin-top:2px}
+.view h2,.pf-sec h2,.tm-sh h2,.hm-h h2,.tm-step h2{font-size:16px;font-weight:500;letter-spacing:0;line-height:1.35;margin:0 0 10px}.tm-sh{margin-bottom:10px}.tm-sh h2,.hm-h h2{margin:0}.hm-h{margin-bottom:10px}.view>h2,.view .panel~h2{margin-top:26px}
+.panel,.hm-list,.pf-strip,.pf-nums,.wf-strip,.stat,.tm-emp,.tm-qa,.tm-graph,.hm-start,.sg,.empty,.find,.tm-banner{border-radius:12px}.panel,.hm-list,.stat,.tm-emp,.find,.hm-start{background:var(--panel)}
+.hm-sec,.pf-sec,.tm-sec{margin-bottom:28px}.sg-page,.tm-onb{max-width:none}.sg-page .panel{padding:18px 20px}
+.empty,.tm-none{border:1px solid var(--line);border-radius:12px;padding:18px 20px;text-align:left;color:var(--muted);font-size:14px;margin:0 0 14px;background:var(--panel)}.panel .tm-none,.panel .empty{border:0;padding:4px 0;margin:0;background:none}
+.btn{height:36px;padding:0 14px;font-size:14px}.btn.sm{height:32px;padding:0 12px;font-size:13px}
+.view input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),.view select,.view textarea{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);min-height:36px;padding:0 10px;height:auto}
+.view textarea{padding:8px 10px}.view .cb-comp textarea{border:0;min-height:0;padding:5px 2px;background:none;font-size:15px}.view .iw-search input{width:270px}
+.view input::placeholder,.view textarea::placeholder{color:var(--muted)}.view input[type=checkbox],.view input[type=radio]{accent-color:var(--ink)}
+.view input[type=file]{font:inherit;font-size:13px;color:var(--muted)}.view input[type=file]::file-selector-button{font:inherit;font-size:13px;font-weight:500;height:32px;padding:0 12px;margin-right:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);cursor:pointer}
+.view :focus-visible{outline:2px solid var(--blue);outline-offset:2px}.view .cb-comp textarea:focus-visible{outline:0}
+.tbl td,.tbl th,.pg-t td,.pg-t th{padding:10px 12px}.btn+.syn{margin-left:4px}
+.head>div:first-child{flex:1 1 auto;min-width:0}.nav .ng+.ng{margin-top:14px}.nav .ng .sec{margin-top:0}
+.panel.dm,.panel:has(>.pf-ph){padding:0}.panel>.pf-ph{padding:14px 20px}.panel>.pf-ph>b{flex:none;font-size:15px}.panel>.tm-pb{padding:12px 20px 16px}.panel.dm .dm-w p{max-width:760px}
+.pf-nums,.pf-strip,.wf-strip,.lanes{margin-bottom:22px}.pf-strip.ag-card{box-shadow:none}.tm-emps>.tm-none{grid-column:1/-1}.wf-strip{background:var(--panel)}
+.pf-num .v,.pf-num.purple .v,.stat .v,.lanes .v,.dm-stats b{font-size:22px;font-weight:500}.pf-num.purple .v{color:var(--ink)}
+/* the path: Watch, Findings, Approvals, Agents */
+.path{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;background:var(--card);margin:0 0 26px;overflow:hidden;flex:none}
+.path>*{display:flex;align-items:center;gap:11px;padding:11px 16px;color:var(--ink);position:relative;min-width:0}.path>*+*{border-left:1px solid var(--line)}
+.path>*+*:before{content:"";position:absolute;left:-5px;top:50%;width:8px;height:8px;background:var(--card);border:solid var(--line);border-width:1px 1px 0 0;transform:translateY(-50%) rotate(45deg)}
+.path a:hover{background:var(--hover)}.path .on{background:var(--panel)}.path .on b{font-weight:600}
+.path i{flex:none;font-style:normal;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12.5px;font-weight:500;background:var(--gray-bg);color:var(--ink2)}.path .on i{background:var(--ink);color:var(--bg)}
+.path span{min-width:0}.path b{display:block;font-weight:500;font-size:14px;line-height:1.3}.path small{display:block;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.path small.todo{color:var(--orange)}.path small.live{color:var(--purple)}.path small.ok{color:var(--green)}
+/* Your account, People and roles (people.js) */
+.pp-f{display:grid;gap:14px;padding:18px 20px;max-width:none}.pp-f label{display:grid;gap:5px;font-size:13px;color:var(--ink2);max-width:360px}.pp-b{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:16px 20px}.pp-b p{margin:3px 0 0}
+.pp-add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 150px auto;gap:10px;align-items:center;padding:16px 20px}.pp-add p{grid-column:1/-1;margin:0}.pp-add .btn{height:36px}
+.pp-r{display:grid;grid-template-columns:minmax(0,1fr) 150px 170px 90px;gap:16px;align-items:center;padding:12px 20px;border-top:1px solid var(--line2)}.pp-r:first-child{border-top:0}.pp-r .pill{justify-self:start}.pp-n b{font-weight:500}.pp-n small{display:block;font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.view:has(.pp-r) .hm-list{overflow:visible}.pp-d{position:relative;justify-self:end}.pp-d>summary{list-style:none}.pp-d>summary::-webkit-details-marker{display:none}.pp-d>div,.pp-d>form{position:absolute;right:0;top:calc(100% + 6px);z-index:6;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px -12px rgba(0,0,0,.28);padding:6px;width:max-content}.pp-d>form{padding:16px;width:280px}
+.pp-d>div button{display:block;width:100%;text-align:left;border:0;background:none;border-radius:8px;padding:8px 12px;color:var(--ink);font-size:13.5px}.pp-d>div button:hover{background:var(--hover)}.pp-d>div button.err{color:var(--red)}
+.pp-m{padding:16px 20px;border-color:var(--purple);margin-bottom:24px}.pp-m p{margin:4px 0 10px}.pp-m code{font:15px ui-monospace,Menlo,monospace;background:var(--gray-bg);border-radius:8px;padding:6px 12px;user-select:all}
+@media(max-width:700px){.pp-add{grid-template-columns:1fr}.pp-r{grid-template-columns:minmax(0,1fr) auto}.pp-b{flex-wrap:wrap}}
+@media(max-width:980px){.path small{white-space:normal}.path{grid-template-columns:1fr 1fr}.path>*:nth-child(3){border-left:0}.path>*:nth-child(n+3){border-top:1px solid var(--line)}.path>*:before{display:none}}
+
 /* ── installable app + phone layout (pwa.js) ── */
 .mtop,.mtabs,.mshade{display:none}
 .pwa-ib{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 6px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
@@ -525,7 +562,7 @@ svg.focus .pf-mn:not(.on){opacity:.28}svg.focus .pf-me:not(.on){opacity:.08}svg.
  .mtabs{display:flex;position:fixed;z-index:50;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
  .mtabs a,.mtabs button{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;color:var(--muted);font:inherit;font-size:11px;text-decoration:none;border:0;background:none}
  .mtabs a.on{color:var(--ink)}.mtabs .badge{position:absolute;top:6px;left:calc(50% + 6px);font-style:normal;background:var(--orange);color:#fff;border-radius:9px;padding:0 5px;font-size:10px;line-height:16px}
- .view{padding:20px 14px 40px}.head{flex-direction:column;align-items:flex-start;gap:10px}
+ .view,.view.wide{padding:20px 14px 40px}.view.full{padding:0}.view.tool{padding:20px 14px 0}.toolframe{width:calc(100% + 28px);margin:0 -14px;border-radius:0}.head{flex-direction:column;align-items:flex-start;gap:10px}
  .btn,.btn.sm{min-height:44px;height:auto;white-space:normal;max-width:100%}.oa-ff .btn.sm{min-width:44px;justify-content:center}.tm-btns{flex-wrap:wrap}.tm-btns .btn{flex:1}.tm-btns input{flex:1 1 100%!important}
  .view input:not([type=checkbox]):not([type=radio]),.view select,.view textarea{min-height:44px}
  .view input[type=checkbox],.view input[type=radio]{width:22px;height:22px;margin:11px}
@@ -542,7 +579,7 @@ svg.focus .pf-mn:not(.on){opacity:.28}svg.focus .pf-me:not(.on){opacity:.08}svg.
  .oa-ff{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.oa-ff .btn.sm{flex:none;min-width:44px}
  #oa-feed{max-height:none}
 }
-</style><script src="/static/ops/graph.js" defer></script><script src="/static/ops/intelligence.js" defer></script><script src="/static/ops/chat.js" defer></script><script src="/static/ops/workforce.js" defer></script><script src="/static/ops/platform.js" defer></script><script src="/static/ops/observe.js" defer></script><script src="/static/ops/agents.js" defer></script><script src="/static/ops/althais-orb.js" defer></script><script src="/static/ops/orbs.js" defer></script><script src="/static/ops/program.js" defer></script><script src="/static/ops/team.js" defer></script><script src="/static/ops/pwa.js" defer></script></head><body>
+</style><script src="/static/ops/graph.js" defer></script><script src="/static/ops/intelligence.js" defer></script><script src="/static/ops/chat.js" defer></script><script src="/static/ops/workforce.js" defer></script><script src="/static/ops/platform.js" defer></script><script src="/static/ops/observe.js" defer></script><script src="/static/ops/agents.js" defer></script><script src="/static/ops/althais-orb.js" defer></script><script src="/static/ops/orbs.js" defer></script><script src="/static/ops/people.js" defer></script><script src="/static/ops/program.js" defer></script><script src="/static/ops/team.js" defer></script><script src="/static/ops/pwa.js" defer></script></head><body>
 <div class=app id=app>
 <aside class=side>
   <div class=brand><a class=logo href="#command" aria-label="Althais"><i aria-hidden=true></i><span>ALTHAIS</span></a><button class=icon-btn id=collapse title="Collapse sidebar" aria-label="Collapse sidebar">
@@ -577,20 +614,23 @@ const I={vbc:'<path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-
  sun:'<circle cx=12 cy=12 r=4 /><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',monitor:'<rect x=3.5 y=4.5 width=17 height=11.5 rx=2 /><path d="M8.5 20h7M12 16v4"/>',
  sliders:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx=16 cy=7 r=2 /><circle cx=10 cy=17 r=2 />',x:'<path d="M6 6l12 12M18 6 6 18"/>'};
 const ico=(k,s=18)=>`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round>${I[k]}</svg>`;
+const ROLE_NAME={admin:'Manager',biller:'Billing',provider:'Provider',front_desk:'Front desk',viewer:'View only'}[ME.role]||ME.role;
 const STAFF=!['biller','admin'].includes(ME.role);          // front desk, providers, viewers: Home, the agents and the tools they may use
 const NAV=(STAFF?[['',[['command','Home'],['employees','Agents']]],
- ['Tools',[...(ME.role==='provider'?[['trials','Trial matching']]:[]),...(ME.role!=='viewer'?[['autofill','Autofill']]:[])]],['You',[['settings','Settings']]]]
-:[['',[...(ME.test_site?[['start','Start here']]:[]),['command','Home'],['findings','Findings'],['employees','Agents'],['approvals','Approvals'],['ask','Ask Althais']]],
- ['Tools',[['trials','Trial matching'],['autofill','Autofill'],['vbc','Value-based care']]],
- ['Clinic',[...(ADMIN?[['program','Watch your clinic']]:[]),['settings','Settings']]]]).filter(g=>g[1].length);
+ ['Tools',[...(ME.role==='provider'?[['trials','Trial matching']]:[]),...(ME.role!=='viewer'?[['autofill','Autofill']]:[])]],['',[['settings','Settings']]]]
+:[['',[['command','Home'],['ask','Ask Althais']]],
+ // the order the work happens in: what was watched, what it found, what a person approved, what the agents did
+ ['Your office',[...(ADMIN?[['program','Watch your clinic']]:[]),['findings','Findings'],['approvals','Approvals'],['employees','Agents']]],
+ ['Tools',[['trials','Trial matching'],['autofill','Autofill'],['vbc','Value-based care'],...(ME.test_site?[['start','Try the tools']]:[])]],
+ ['',[['settings','Settings']]]]).filter(g=>g[1].length);
 // Pages reached from another page: their title, and the page they belong to (which stays lit in the menu, and gets a way back)
-const HIDDEN={agent:['Discovery Agent','employees'],roles:['AI Employees','settings'],program:['Watch your clinic','command'],integrations:['Integrations','settings'],governance:['Permissions and safety','settings'],
+const HIDDEN={account:['Your account','settings'],people:['People and roles','settings'],agent:['Discovery Agent','employees'],roles:['AI Employees','settings'],program:['Watch your clinic','command'],integrations:['Integrations','settings'],governance:['Permissions and safety','settings'],
  app:['App and notifications','settings'],impact:['Impact','settings'],organization:['Organization','settings'],workflows:['Workflows','settings'],advanced:['Advanced Engineering','settings'],
- taskmining:['Task mining','advanced'],console:['Engineering console','advanced'],discovery:['Discovery pipeline','advanced'],engineering:['Engineering','advanced'],models:['Models','advanced'],
- workforce:['Developed agents','advanced'],observation:['Observation','advanced'],intelligence:['Graph explorer','advanced'],onboarding:['Connect your systems','settings'],opportunity:['Opportunity','agent']};
+ taskmining:['Task mining','advanced'],console:['Engineering console','advanced'],discovery:['Discovery pipeline','advanced'],engineering:['Engineering sessions','advanced'],models:['Models','advanced'],
+ workforce:['Developed agents','advanced'],observation:['Observation','advanced'],intelligence:['Graph explorer','advanced'],onboarding:['Set up Althais','settings'],start:['Try the tools','settings'],opportunity:['Opportunity','agent']};
 NAV.forEach(g=>g[1].forEach(([k])=>delete HIDDEN[k]));
 const lit=k=>{while(HIDDEN[k])k=HIDDEN[k][1];return k};          // the menu item a page belongs to
-const STAFF_OK=['command','employees','trials','autofill','settings','app'];
+const STAFF_OK=['command','employees','trials','autofill','settings','app','account'];
 Object.assign(I,{command:'<rect x=3.5 y=3.5 width=7 height=7 rx=1.5 /><rect x=13.5 y=3.5 width=7 height=4.5 rx=1.5 /><rect x=13.5 y=11 width=7 height=9.5 rx=1.5 /><rect x=3.5 y=13.5 width=7 height=7 rx=1.5 />',
  settings:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx=16 cy=7 r=2 /><circle cx=10 cy=17 r=2 />',ask:I.chat,engineering:'<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',models:'<path d="M12 3.5 20 8v8l-8 4.5L4 16V8z"/><path d="M4 8l8 4.5L20 8M12 12.5v8"/>',
  workforce:I.agents,agent:I.discovery,employees:'<circle cx=9 cy=8 r=3 /><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx=17 cy=9 r=2.3 /><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/>',
@@ -604,9 +644,12 @@ Object.assign(I,{start:'<path d="M8 5.5v13l10-6.5z"/>',trials:'<path d="M9.5 3.5
 const TOOLS={start:'/try',trials:'/trials',autofill:'/autofill',taskmining:'/observe'};
 function darkNow(){const t=document.documentElement.getAttribute('data-theme');return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches}
 function skin(f){try{const d=f.contentDocument;if(!d||!d.documentElement)return;const h=d.documentElement;
- if(!d.getElementById('ops-embed')){const l=d.createElement('link');l.id='ops-embed';l.rel='stylesheet';l.href='/static/ops/embed.css?v=1';(d.head||h).appendChild(l)}
+ if(!d.getElementById('ops-embed')){const l=d.createElement('link');l.id='ops-embed';l.rel='stylesheet';l.href='/static/ops/embed.css?v=2';(d.head||h).appendChild(l)}
  h.classList.add('in-ops');h.classList.toggle('dark',darkNow())}catch(x){}}
-function toolView(k){return (k==='autofill'||k==='trials'?`<div class=orb-bar>${ORB.who(k,'<b>'+e(TITLES[k])+'</b>')}</div>`:'')+`<iframe class=toolframe id=toolframe title="${e(TITLES[k]||k)}" src="${TOOLS[k]}"></iframe>`}
+// what the framed tools say at the top: the same header as every other page (embed.css hides the page's own)
+const TOOL_LEAD={trials:'Which patients may qualify for a trial or a medicine program. A person confirms every match.',autofill:'Type a patient\'s details once. Althais fills them into your EHR, payer portals and spreadsheets.',
+ taskmining:'The billing team\'s own recorder, from before Watch your clinic.',start:'A made-up clinic to click through. Everything here is invented, and nothing leaves this test site.'};
+function toolView(k){return header(k==='autofill'||k==='trials'?ORB.who(k,'<span>'+e(TITLES[k])+'</span>'):e(TITLES[k]),TOOL_LEAD[k],'')+`<iframe class=toolframe id=toolframe title="${e(TITLES[k]||k)}" src="${TOOLS[k]}"></iframe>`}
 setInterval(()=>{const f=document.getElementById('toolframe');if(f)skin(f)},600);
 window.WS='';window.WSLIST=[];
 try{window.WS=localStorage.getItem('althais-ws')||''}catch(x){}
@@ -624,13 +667,13 @@ function setTheme(t){try{localStorage.setItem('althais-ops-theme',t)}catch(x){}
  if(t==='system')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t);drawTheme();if($('mini'))drawMini()}
 function drawTheme(){const cur=theme();$('theme').innerHTML=THEMES.map(([k,i,l])=>`<button class="${k===cur?'on':''}" onclick="setTheme('${k}')" title="${l} mode" aria-pressed="${k===cur}">${ico(i,14)}${l}</button>`).join('')}
 $('foot').insertAdjacentHTML('beforebegin','<div class=theme id=theme role=group aria-label="Color theme"></div>');drawTheme();
-$('foot').innerHTML=`<b>${e(ME.org||'')}</b>${e(ME.name)} · ${e(ME.role)}<br><a href="/logout">Sign out</a>`;
+$('foot').innerHTML=`<b>${e(ME.org||'')}</b>${e(ME.name)} · ${e(ROLE_NAME)}<br><a href="/logout">Sign out</a>`;
 function setCollapsed(on){$('app').classList.toggle('collapsed',on);if(on&&window.drawMini)drawMini();const b=$('collapse');b.title=b.ariaLabel=on?'Expand sidebar':'Collapse sidebar';try{localStorage.setItem('althais-ops-side',on?'1':'')}catch(x){}}
 $('collapse').onclick=()=>setCollapsed(!$('app').classList.contains('collapsed'));
 try{if(localStorage.getItem('althais-ops-side'))setCollapsed(true)}catch(x){}
 function nextTheme(){const o=['light','dark','system'];setTheme(o[(o.indexOf(theme())+1)%3])}
 function drawMini(){const t=theme(),ic=t==='dark'?'moon':t==='light'?'sun':'monitor';
- $('mini').innerHTML=`<button onclick="nextTheme()" title="Theme: ${t} (click to change)">${ico(ic,17)}</button><a href="/logout" title="Sign out">${ico('signout',17)}</a><span class=av title="${e(ME.name)} · ${e(ME.role)}">${e((ME.name||'?').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase())}</span>`}
+ $('mini').innerHTML=`<button onclick="nextTheme()" title="Theme: ${t} (click to change)">${ico(ic,17)}</button><a href="/logout" title="Sign out">${ico('signout',17)}</a><span class=av title="${e(ME.name)} · ${e(ROLE_NAME)}">${e((ME.name||'?').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase())}</span>`}
 drawMini();
 window.BADGE=window.BADGE||{};
 async function refreshChrome(active){active=lit(active);navHTML(active);try{const h=await (window.HOMEP=j('/api/program/home'));BADGE={findings:(h.findings_new||0)||'',approvals:h.approvals||''};navHTML(lit((location.hash.slice(1)||'command').split('/')[0]))}catch(x){}}
@@ -652,10 +695,21 @@ async function oracle(b){const has=b.dataset.has==='1';let group='';if(!has){gro
  if(r.run&&r.run.status==='failed')throw new Error(r.run.error||'The sync failed.');await post('/api/ops/discover');route()}catch(x){alert(x.message);b.disabled=false;b.textContent=t}}
 async function althais(b){b.disabled=true;try{const r=await post('/api/ops/connectors',{kind:'althais',industry:'healthcare',name:'Claims and payments in Althais'});
  await post(`/api/ops/connectors/${r.connector.id}/sync`);await post('/api/ops/discover');route()}catch(x){alert(x.message);b.disabled=false}}
-function header(title,lead,btn){return `<div class=head><div><h1>${title}</h1><p class=lead>${lead}</p></div>${btn||''}</div>`}
-async function vIntelligence(){return header('Intelligence','How Althais understands, engineers, executes and keeps improving this organization&#39;s operations: its intelligence architecture, knowledge graph, business process, where value is lost, and which agents and models act where.','')+'<div class=iw id=intel></div>'}
+function header(title,lead,btn){return `<div class=head><div><h1>${title}</h1>${lead?`<p class=lead>${lead}</p>`:''}</div>${btn||''}</div>`}
+// The path every fix takes, on each page of it, with where things stand right now (GET /api/program/home)
+const PATH=['program','findings','approvals','employees'],ON_PATH={command:'',program:'program',findings:'findings',approvals:'approvals',employees:'employees',agent:'employees'};
+function pathHTML(H,here){const w=H.watching,p=w.progress,n=H.findings_new||0,a=H.approvals||0,J=H.jobs||{going:0,done:0,stopped:0,waiting:0},all=J.going+J.done+J.stopped,su=H.setup;
+ const st={program:w.on&&p?[`Day ${p.day} of ${p.of}`,'live']:w.status==='paused'?['Paused','']:su?[su.step===1?'Not started':`Setup: step ${su.step} of ${su.of}`,'todo']:w.status==='complete'?['Finished','ok']:[w.status==='active'?'Starts soon':'Not started',''],
+  findings:n?[`${n} to look at`,'todo']:H.findings?['All answered','ok']:['Nothing yet',''],
+  approvals:a?[`${a} waiting for a yes`,'todo']:['Nothing waiting',''],
+  employees:J.going?[`Working: ${J.done+J.stopped} of ${all} finished`,'live']:all-J.waiting>0&&J.done+J.stopped?[`${J.done} done${J.stopped?`, ${J.stopped} need${J.stopped===1?'s':''} a person`:''}`,J.stopped?'todo':'ok']:['Nothing run yet','']};
+ const nm={program:'Watch',findings:'Findings',approvals:'Approvals',employees:'Agents'};
+ return `<nav class=path aria-label="How a fix happens">${PATH.map((k,i)=>{const t=`<i>${i+1}</i><span><b>${nm[k]}</b><small class="${st[k][1]}">${st[k][0]}</small></span>`,c=k===here?' class=on aria-current=step':'';
+  return k==='program'&&!ADMIN?`<span${c}>${t}</span>`:`<a href="#${k}"${c}>${t}</a>`}).join('')}</nav>`}
+async function drawPath(){const x=document.querySelector('nav.path');if(!x)return;try{const H=await (window.HOMEP=j('/api/program/home'));BADGE={findings:H.findings_new||'',approvals:H.approvals||''};const k=(location.hash.slice(1)||'command').split('/')[0];navHTML(lit(ALIAS[k]||k));const y=document.querySelector('nav.path');if(y)y.outerHTML=pathHTML(H,ON_PATH[k])}catch(z){}}
+async function vIntelligence(){return header('Graph explorer','How Althais understands, engineers, executes and keeps improving this organization&#39;s operations: its intelligence architecture, knowledge graph, business process, where value is lost, and which agents and models act where.','')+'<div class=iw id=intel></div>'}
 async function vAsk(){return '<div class=cb id=chat></div>'}
-const VIEWS={start:()=>toolView('start'),trials:()=>toolView('trials'),autofill:()=>toolView('autofill'),taskmining:()=>toolView('taskmining'),
+const VIEWS={account:()=>OpsPeople.account(),people:()=>OpsPeople.people(),start:()=>toolView('start'),trials:()=>toolView('trials'),autofill:()=>toolView('autofill'),taskmining:()=>toolView('taskmining'),
  command:()=>OpsTeam.home(),agent:a=>OpsTeam.agent(a),employees:a=>OpsTeam.employees(a),approvals:a=>OpsTeam.approvals(a),onboarding:a=>OpsTeam.onboarding(a),
  organization:()=>OpsTeam.organization(),opportunity:a=>OpsTeam.opportunity(a),advanced:()=>OpsTeam.advanced(),settings:()=>OpsTeam.settings(),roles:()=>OpsTeam.roles(),console:()=>PF.command(),
  discovery:a=>PF.discovery(a),ask:vAsk,engineering:a=>PF.engineering(a),models:a=>PF.models(a),workforce:()=>OpsWF.agents(),
@@ -667,8 +721,9 @@ let ROUTE_N=0;
 window.alert=t=>{const d=document.createElement('div');d.className='toast';d.setAttribute('role','alert');d.textContent=String(t);document.body.appendChild(d);setTimeout(()=>d.remove(),Math.max(4000,String(t).length*70))};
 async function route(){let [k,arg]=(location.hash.slice(1)||'command').split('/');if(ALIAS[k]){location.replace('#'+ALIAS[k]+(arg?'/'+arg:''));return}
  const key=VIEWS[k]&&(!STAFF||STAFF_OK.includes(k))?k:'command',n=++ROUTE_N;refreshChrome(key);document.title=(TITLES[key]||'Althais')+' · Althais';
- $('view').classList.toggle('wide',['intelligence','command','engineering','console','organization','agent'].includes(key));$('view').classList.toggle('full',key==='ask');$('view').classList.toggle('tool',!!TOOLS[key]);
- try{const html=await VIEWS[key](arg);if(n!==ROUTE_N)return;const up=HIDDEN[key]&&!TOOLS[key]?HIDDEN[key][1]:'';$('view').innerHTML=(up?`<a class=crumb href="#${up}">← ${e(TITLES[up]||'Back')}</a>`:'')+html;if(window.ORB)ORB.refresh();
+ $('view').classList.toggle('wide',['intelligence','engineering','console'].includes(key));$('view').classList.toggle('full',key==='ask');$('view').classList.toggle('tool',!!TOOLS[key]);
+ try{const html=await VIEWS[key](arg);if(n!==ROUTE_N)return;let bar='';if(!STAFF&&key in ON_PATH){try{bar=pathHTML(await window.HOMEP,ON_PATH[key])}catch(x){}if(n!==ROUTE_N)return}
+  const up=HIDDEN[key]?HIDDEN[key][1]:'';$('view').innerHTML=(up?`<a class=crumb href="#${up}">← ${e(TITLES[up]||'Back')}</a>`:'')+html;if(bar){const hd=$('view').querySelector('.head');if(hd)hd.insertAdjacentHTML('afterend',bar)}if($('pg-ehr'))OpsProgram.ehr();if(window.ORB)ORB.refresh();
   if(key==='intelligence'&&window.OpsIntel)OpsIntel.mount($('intel'),window.WS);if(key==='ask'&&window.OpsChat)OpsChat.mount($('chat'),arg);
   if(TOOLS[key]){const f=$('toolframe');f.addEventListener('load',()=>skin(f));skin(f)}}
  catch(x){if(n===ROUTE_N)$('view').innerHTML=header(TITLES[key]||'','','')+'<div class="empty err">'+e(x.message)+'</div>'}}

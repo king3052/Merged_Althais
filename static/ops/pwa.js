@@ -90,7 +90,7 @@
         (st.permission === 'denied' ? '<div class="small err">Blocked in this browser’s settings. Allow notifications for this site, then try again.</div>' : '') +
         '<div class=row style="margin-top:12px"><button class="btn ghost sm" onclick="AlthaisApp.testPush(this)"' + (st.on ? '' : ' disabled') + '>Send a test</button><span class="small muted" id=pwa-msg>' +
         (cfg.devices ? cfg.devices + ' device' + (cfg.devices > 1 ? 's' : '') + ' on for you' : '') + '</span></div>';
-    return header('App & notifications', 'Use Althais as an app on your phone or computer, and get told when something needs your approval.', '') +
+    return header('App and notifications', 'Use Althais as an app on your phone or computer, and get told when something needs your approval.', '') +
       '<section class=pf-sec><h2>Install</h2><div class=panel style="padding:16px"><p class=small>Installed, Althais opens in its own window from your home screen, dock or Start menu. It keeps no clinic data on the device.</p><div id=pwa-install-set></div></div></section>' +
       '<section class=pf-sec><h2>Notifications</h2><div class=panel style="padding:16px">' + push +
       '<p class="small muted" style="margin-top:12px">You’ll be told when a high- or medium-risk action needs approval, and when an Ops Agents sensor goes offline. ' +
@@ -99,7 +99,7 @@
   };
 
   // ── phone layout: top bar, drawer, bottom tabs ──
-  var TABS = STAFF ? NAV.reduce(function (a, g) { return a.concat(g[1]); }, []).slice(0, 4) : [['command', 'Home'], ['findings', 'Findings'], ['employees', 'Agents'], ['approvals', 'Approvals']];
+  var TABS = STAFF ? NAV.reduce(function (a, g) { return a.concat(g[1]); }, []).slice(0, 4) : [['command', 'Home'], ['findings', 'Findings'], ['approvals', 'Approvals'], ['employees', 'Agents']];
   function drawer(on) { $('app').classList.toggle('drawer', on); }
   function tabs(active, badge) {
     var t = $('mtabs'); if (!t) return;

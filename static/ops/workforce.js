@@ -114,7 +114,7 @@
     }).join('');
     var empty = r.mode === 'observe' ? 'No agents yet: the organization is in Observe mode, so Althais investigates problems but doesn’t develop agents. An admin can change this in Configure Permissions.'
       : 'No agents yet. Althais develops one when it finds a problem an agent can fix.';
-    return header('AI Workforce', 'Agents Althais developed for your organization, what they do, and how they’re performing.', '<a class=btn href="#governance">' + ico('sliders', 17) + 'Governance</a>') +
+    return header('Developed agents', 'Agents Althais developed for your organization, what they do, and how they’re performing.', '<a class=btn href="#governance">' + ico('sliders', 17) + 'Permissions and safety</a>') +
       engineStrip(r.engine) + '<div class=lanes>' + lanes + '</div>' + (cards || '<div class=empty>' + empty + '</div>');
   }
 
