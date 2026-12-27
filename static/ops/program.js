@@ -176,11 +176,21 @@
   function peopleForm() {
     return '<div id=sg-new>' + personRow() + '</div><div class=row style="margin-top:10px"><button class="btn sm ghost" onclick="OpsProgram.moreRow()">Add another</button><button class="btn sm" onclick="OpsProgram.people(this)">Make their links</button></div>';
   }
-  function personRow() { return '<div class=sg-p><input placeholder="Name" aria-label=Name>' + roleSel('front_desk', 'aria-label=Role') + '</div>'; }
+  // pick someone who has an Althais sign-in (their role fills in), or "Someone not listed" to type a name
+  function personRow() {
+    var typed = '<input placeholder="Name" aria-label=Name>';
+    if (!G.staff.length) return '<div class=sg-p>' + typed + roleSel('front_desk', 'aria-label=Role') + '</div>';
+    return '<div class=sg-p><select class=sg-who aria-label=Person onchange="OpsProgram.who(this)"><option value="">Choose a person</option>' + G.staff.map(function (p, i) {
+      return '<option value="' + i + '">' + e(p.name) + '</option>'; }).join('') + '<option value=new>Someone not listed\u2026</option></select>' + typed.replace('<input', '<input hidden') + roleSel('front_desk', 'aria-label=Role') + '</div>';
+  }
+  function rowName(r) {
+    var s = r.querySelector('.sg-who');
+    return !s || s.value === 'new' ? r.querySelector('input').value.trim() : s.value === '' ? '' : G.staff[+s.value].name;
+  }
   function linksHTML() {
     if (!LINKS.length) return '';
-    return '<div class=sg-links><b>Send each person their own link</b><p class="small muted">Shown once. Email or text it to them; it works for 7 days and for one browser.</p>' + LINKS.map(function (l, i) {
-      return '<div class=tm-row><span>' + e(l.name) + ' <span class="small muted">' + e(ROLE[l.role]) + '</span></span><span class=row style="gap:6px"><button class="btn sm" onclick="OpsProgram.copy(' + i + ',\'message\',this)">Copy message</button><button class="btn sm ghost" onclick="OpsProgram.copy(' + i + ',\'link\',this)">Copy link only</button></span></div>';
+    return '<div class=sg-links><b>Send each person their own link</b><p class="small muted">Shown once. Email or text it to them, or open it here if this is the computer they work on. It works for 7 days and for one browser.</p>' + LINKS.map(function (l, i) {
+      return '<div class=tm-row><span>' + e(l.name) + ' <span class="small muted">' + e(ROLE[l.role]) + '</span></span><span class=row style="gap:6px"><button class="btn sm" onclick="OpsProgram.copy(' + i + ',\'message\',this)">Copy message</button><button class="btn sm ghost" onclick="OpsProgram.copy(' + i + ',\'link\',this)">Copy link only</button><button class="btn sm ghost" onclick="OpsProgram.openLink(' + i + ')">Open on this computer</button></span></div>';
     }).join('') + '</div>';
   }
   function peopleHTML() {
@@ -338,9 +348,18 @@
     caseTo: act(function (id, status) { return post('/api/program/engineering/' + id, { status: status, note: prompt('Note (optional)') || '' }); }),
     start: act(function () { return post('/api/program/period', { days: +$('pgdays').value || 14, start_date: $('pgfrom').value || null }); }),
     endPeriod: act(function () { if (!confirm('End this observation period? Watching stops for everyone. What was found stays.')) throw new Error('Cancelled.'); LINKS = []; return post('/api/program/period/complete'); }),
-    moreRow: function () { $('sg-new').insertAdjacentHTML('beforeend', personRow()); $('sg-new').lastChild.querySelector('input').focus(); },
+    moreRow: function () { $('sg-new').insertAdjacentHTML('beforeend', personRow()); $('sg-new').lastChild.querySelector('.sg-who,input').focus(); },
+    who: function (s) {
+      var r = s.parentNode, inp = r.querySelector('input'), typed = s.value === 'new';
+      inp.hidden = !typed;
+      r.querySelector('select[aria-label=Role]').value = typed || s.value === '' ? 'front_desk' : G.staff[+s.value].role;
+      if (typed) inp.focus();
+    },
+    openLink: function (i) { window.open(LINKS[i].link, '_blank', 'noopener'); },
     people: act(async function () {
-      var ps = Array.prototype.map.call(document.querySelectorAll('#sg-new .sg-p'), function (r) { return { name: r.querySelector('input').value.trim(), role: r.querySelector('select').value }; }).filter(function (x) { return x.name; });
+      var ps = Array.prototype.map.call(document.querySelectorAll('#sg-new .sg-p'), function (r) { return { name: rowName(r), role: r.querySelector('select[aria-label=Role]').value }; }).filter(function (x) { return x.name; });
+      if (!ps.length) throw new Error('Choose at least one person.');
+      if (ps.some(function (x, i) { return ps.some(function (y, k) { return k < i && y.name.toLowerCase() === x.name.toLowerCase(); }); })) throw new Error('The same person is on the list twice.');
       LINKS = (await post('/api/program/setup/people', { people: ps })).people.concat(LINKS.filter(function (l) { return !ps.some(function (x) { return x.name === l.name; }); }));
     }),
     relink: act(async function (b) { LINKS = (await post('/api/program/setup/people', { people: [{ name: b.dataset.n, role: b.dataset.r || 'other' }] })).people.concat(LINKS.filter(function (l) { return l.name !== b.dataset.n; })); }),

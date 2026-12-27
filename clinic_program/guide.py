@@ -79,6 +79,42 @@ def recognised(template: str) -> bool:
     return bool(name) or any(s and not s.startswith(":") for s in path.split("/"))
 
 
+FROM_ACCOUNT = {"front_desk": "front_desk", "provider": "clinician", "biller": "biller", "admin": "manager"}      # a sign-in role -> the job role
+
+
+def staff(db: Session, org: str, already: List[str]) -> List[dict]:
+    """Who can be picked: everyone at the clinic with an Althais sign-in or on its Staff page, who hasn't got a link and isn't taking
+    part. Anyone else is typed in."""
+    import auth
+    import staff_onboarding
+    had = {n.strip().lower() for n in already}
+    out, seen = [], {}
+    rows = [u for u in db.scalars(select(auth.User).where(func.trim(auth.User.organization) == org, auth.User.active == 1).order_by(func.lower(auth.User.full_name)))]
+    for u in rows:
+        n = re.sub(r"\s+", " ", u.full_name or "").strip()[:80] or u.email
+        seen[n.lower()] = seen.get(n.lower(), 0) + 1
+        out.append((n, u))
+    names = [(n if seen[n.lower()] == 1 else f"{n} ({u.email})"[:80], u) for n, u in out]                    # two people with one name
+    got = [{"name": n, "role": FROM_ACCOUNT.get(u.role or "admin", "other")} for n, u in names]
+    emails = {(u.email or "").lower() for _, u in out}
+    for p in staff_onboarding.load_staff(db, org)[1]["people"]:
+        n = re.sub(r"\s+", " ", str(p.get("name") or "")).strip()[:80]
+        if n and n.lower() not in seen and str(p.get("email") or "").lower() not in emails and not p.get("archived"):
+            seen[n.lower()] = 1
+            got.append({"name": n, "role": _job(str(p.get("role") or ""))})
+    return sorted((x for x in got if x["name"].lower() not in had), key=lambda x: x["name"].lower())
+
+
+def _job(title: str) -> str:
+    """The job role for a title on the Staff page."""
+    t = title.lower()
+    for words, role in ((("front", "reception", "scheduler"), "front_desk"), (("biller", "billing"), "biller"), (("coder", "coding"), "coder"),
+                        (("manager", "administrator"), "manager"), (("physician", "nurse", "np", "pa", "medical assistant", "provider", "doctor"), "clinician")):
+        if any(re.search(rf"\b{w}", t) if len(w) > 2 else re.search(rf"\b{w}\b", t) for w in words):
+            return role
+    return "other"
+
+
 def state(db: Session, org: str) -> dict:
     p = observation.current(db, org) or observation.latest(db, org)
     pol = ob.policy(db, org)
@@ -117,7 +153,8 @@ def state(db: Session, org: str) -> dict:
         prog = {"day": max(0, min(day, total)), "of": total}
     order = ("start", "consent", "baa", "sites", "people", "watching")
     return {"done": done, "next": next((k for k in order if not done[k]), ""), "sites": sites, "people": people, "invited": invited, "progress": prog,
-            "steps": sum(counts.values()), "roles": [r for r in ROLES], "store_url": store_url()}
+            "steps": sum(counts.values()), "roles": [r for r in ROLES], "store_url": store_url(),
+            "staff": staff(db, org, [p["name"] for p in people + invited])}
 
 
 def _older(version: str) -> bool:
