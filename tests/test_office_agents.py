@@ -119,7 +119,9 @@ def test_what_the_agent_reads_never_reaches_the_banner_the_address_or_althais():
         for k in ("say", "brief", "path"):
             assert "{$" not in str(s.get(k, "")) and "{note}" not in str(s.get(k, "")), s
     src = (synthetic.__file__.rsplit("/", 2)[0]) + "/extension-observe/src/background.ts"
-    assert 'report(r, { step: st.n, outcome: res.outcome })' in open(src).read()                                         # outcomes only
+    # outcomes only, and the counts of a records look (records.clean() keeps whole numbers and nothing else)
+    assert 'report(r, { step: st.n, outcome: res.outcome, ...(res.results ? { results: res.results } : {}) })' in open(src).read()
+    assert "keep" not in "".join(ln for ln in open(src).read().splitlines() if "report(r," in ln)
 
 
 def test_the_schedule_sql_can_run_again_and_touches_only_its_own_rows():
