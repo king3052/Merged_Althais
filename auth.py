@@ -587,7 +587,7 @@ require_admin_role = require_role("admin")   # org admins only (not the super-ad
 # ──────────────────────────────────────────────────────────────────────────
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
 APP_URL = os.environ.get("APP_URL", "https://app.althais.com")
-FROM_EMAIL = os.environ.get("EMAIL_FROM", "noreply@app.althais.com")   # its domain has to be verified in Resend
+FROM_EMAIL = os.environ.get("EMAIL_FROM", "noreply@althais.com")       # its domain has to be verified in Resend
 LAST_EMAIL = {"ok": None, "status": None, "error": "", "at": ""}        # the last send's outcome, for /api/admin/email
 
 
