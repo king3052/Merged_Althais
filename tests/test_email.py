@@ -61,3 +61,12 @@ def test_email_admin_routes_are_admin_only():
     c = TestClient(main.app)
     assert c.get("/api/admin/email").status_code in (401, 403)
     assert c.post("/api/admin/email/test", json={"to": "x@example.com"}).status_code in (401, 403)
+
+
+def test_the_built_in_sender_is_at_the_domain_verified_in_resend():
+    import os
+    import subprocess
+    import sys
+    env = {k: v for k, v in os.environ.items() if k != "EMAIL_FROM"}
+    r = subprocess.run([sys.executable, "-c", "import auth; print(auth.FROM_EMAIL)"], env=env, capture_output=True, text=True, check=True)
+    assert r.stdout.strip().splitlines()[-1] == "noreply@althais.com"
