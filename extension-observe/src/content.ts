@@ -17,7 +17,7 @@
   let screen = "";                                // the name of the screen in front of the person, from a fixed list
 
   const send = (action: string, extra: Record<string, unknown> = {}) => {
-    if (!on || !pol) return;
+    if (!on || !pol || SHELL.test(location.pathname) || hidden()) return;
     const ev: any = { event_id: crypto.randomUUID(), ts: new Date().toISOString(), action, url: R.cleanUrl(location.href, hc(), pol && R.siteFor(pol.sites, location.href)), source: "browser", ...extra };
     if (inFrame) ev.meta = { ...(ev.meta || {}), frame: 1 };
     if (screen) ev.meta = { ...(ev.meta || {}), screen };
@@ -59,6 +59,28 @@
     t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable);
   const fieldKind = (el: HTMLElement) => el instanceof HTMLInputElement ? el.type : el instanceof HTMLSelectElement ? "select" : el instanceof HTMLTextAreaElement ? "textarea" : "rich";
 
+  // Many EHR Save buttons submit the page from a script, and browsers fire no submit event for that. A click on a button that says
+  // Save, Send, Post or Sign counts as submitted, once: the real event right after it, if there is one, isn't counted again.
+  const SAVES = /^(save|submit|post|send|sign(?!\s*(in|out|up|on)\b)|finali[sz]e|complete|approve|accept)\b/;
+  const FINISHES = /^(create|add|update|confirm|book|schedule|check ?in|check ?out|finish|generate|done|ok|record|apply)\b/;       // only after typing something
+  let sentAt = 0, typed = false;
+  function submitted(f: HTMLFormElement | null) {
+    leaveField();
+    if (!pol || !pol.capture.forms || Date.now() - sentAt < 1500) return;
+    sentAt = Date.now();
+    typed = false;
+    const n = f ? Array.from(f.elements).filter((x) => isField(x) && !sensitiveField(x as HTMLElement, fieldLabel(x as HTMLElement))).length : 0;
+    send("form_submit", { label: label(f ? formLabel(f) : "page"), field_kind: "form", meta: { fields: n } });
+    if (task) send("task_end", { label: label(f ? formLabel(f) : "page"), field_kind: "form", duration_ms: Date.now() - task.at, meta: { fields: task.fields.size, ok: true } });
+    task = null;
+  }
+  document.addEventListener("click", (e) => {
+    const b = (e.target as Element | null)?.closest?.('button,a,[role="button"],input[type="submit"],input[type="button"]') as HTMLElement | null;
+    if (!b || (b as HTMLButtonElement).disabled) return;
+    const says = controlLabel(b).trim().toLowerCase();
+    leaveField();                                         // the last field is still open when the button is pressed
+    if (SAVES.test(says) || typed && FINISHES.test(says)) submitted(b.closest("form"));
+  }, true);
   // ── clicks ──────────────────────────────────────────────────────────────────────────────────────────────────────
   document.addEventListener("click", (e) => {
     if (!pol || !pol.capture.clicks) return;
@@ -77,6 +99,7 @@
   function leaveField() {
     if (!cur) return;
     const c = cur; cur = null;
+    if (valueOf(c.el) !== c.start) typed = true;
     if (valueOf(c.el) !== c.start && pol && pol.capture.fields)
       send("field_change", { label: label(c.name), field_kind: fieldKind(c.el), duration_ms: Date.now() - c.at, meta: { keys: c.keys, pasted: c.pasted } });
   }
@@ -106,15 +129,7 @@
   }, true);
 
   // ── forms ───────────────────────────────────────────────────────────────────────────────────────────────────────
-  document.addEventListener("submit", (e) => {
-    leaveField();
-    const f = e.target as HTMLFormElement;
-    if (!pol || !pol.capture.forms) return;
-    const n = Array.from(f.elements).filter((x) => isField(x) && !sensitiveField(x as HTMLElement, fieldLabel(x as HTMLElement))).length;
-    send("form_submit", { label: label(formLabel(f)), field_kind: "form", meta: { fields: n } });
-    if (task) send("task_end", { label: label(formLabel(f)), field_kind: "form", duration_ms: Date.now() - task.at, meta: { fields: task.fields.size, ok: true } });
-    task = null;
-  }, true);
+  document.addEventListener("submit", (e) => submitted(e.target as HTMLFormElement), true);
 
   // ── clipboard: that it happened and how long the selection was; never the text ─────────────────────────────────
   document.addEventListener("copy", (e) => {
@@ -148,8 +163,22 @@
     }
     return R.screen(document.title);
   }
+  // OpenEMR keeps every open tab in its own frame, loaded but hidden. A hidden frame isn't in front of anyone: nothing is sent from
+  // it, and coming back to a tab counts as opening that screen again. The page around the tabs is not a screen at all.
+  const SHELL = /\/interface\/(main\/tabs\/main\.php|patient_file\/encounter\/encounter_top\.php)$/;
+  function hidden(): boolean {                              // Chrome gives an undrawn frame its usual size, so ask whether it's drawn
+    try {
+      for (let x: Window = window; x !== x.top; x = x.parent) {
+        const f = x.frameElement;
+        if (!f) return false;                             // the page around it is another site's: it can't be asked
+        if (!f.getClientRects().length || (f as HTMLElement).offsetWidth < 2) return true;
+      }
+    } catch (e) {}
+    return false;
+  }
   function nav() {
-    screen = screenName();
+    if (hidden()) { href = ""; return; }
+    screen = R.known(location.href) || screenName();
     const now = R.cleanUrl(location.href, hc(), pol && R.siteFor(pol.sites, location.href)) + "|" + screen;
     if (now === href) return;
     const prev = href;
@@ -204,8 +233,13 @@
     if (on) nav();
   }
   chrome.runtime.sendMessage({ t: "hello" }).then(apply).catch(() => {});
-  chrome.runtime.onMessage.addListener((msg) => {
+  chrome.runtime.onMessage.addListener((msg, _from, reply) => {
     if (msg && msg.t === "state") apply(msg.state);
+    if (msg && msg.t === "seen" && on) {                    // the person came back to this browser tab
+      href = "";
+      nav();
+      reply(true);
+    }
     if (msg && msg.t === "rec") { rec = !!msg.on; if (rec && on) recStep({ action: "navigate", screen: screenTpl() }); }
   });
   chrome.runtime.sendMessage({ t: "rec_state" }).then((r) => { rec = !!(r && r.on); }).catch(() => {});

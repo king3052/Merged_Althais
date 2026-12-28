@@ -1,0 +1,18 @@
+<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Intake form · Made-up test site (synthetic)</title>
+<style>*{box-sizing:border-box}body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;background:#f4f6f4;color:#1b2a24}
+header{background:#1f5c4a;color:#fff;padding:16px 28px;display:flex;align-items:center;gap:14px;font-weight:600;font-size:18px}.tag{font-size:13px;font-weight:500;background:#fde7c7;color:#6b4100;border-radius:4px;padding:3px 9px}
+main{max-width:1080px;margin:32px auto;padding:0 24px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:24px;align-items:start}@media(max-width:760px){main{grid-template-columns:1fr}}
+section{background:#fff;border:1px solid #d5ddd8;border-radius:10px;padding:24px}h2{font-size:18px;margin:0 0 16px}
+label{display:block;font-size:14px;font-weight:500;margin:0 0 16px}input{display:block;width:100%;height:44px;margin-top:6px;border:1px solid #b9c6bf;border-radius:6px;padding:0 12px;font:inherit}
+button{height:44px;padding:0 20px;border:0;border-radius:6px;background:#1f5c4a;color:#fff;font:inherit;font-weight:600;cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #8fc7b3;outline-offset:1px}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:12px 24px}dt{color:#55665e}dd{margin:0;text-align:right;font-weight:600}.muted{color:#55665e;font-size:14px;margin:0}
+select,textarea{display:block;width:100%;margin-top:6px;border:1px solid #b9c6bf;border-radius:6px;padding:10px 12px;font:inherit;background:#fff}textarea{min-height:96px}h1{font-size:22px;margin:0;grid-column:1/-1}.bad{border-color:#a3281a}.ok{color:#0b6b47}.no{color:#a3281a}</style></head><body data-page=intake>
+<header>Intake forms <span class=tag>made-up test site: no real plans, patients or claims</span></header>
+<main><h1>Intake form</h1><section><h2>Filled in by the patient</h2><form id=f autocomplete=off>
+<label>First name<input id=fname aria-label="First name"></label>
+<label>Last name<input id=lname aria-label="Last name"></label>
+<label>Phone<input id=phone aria-label="Phone"></label>
+<label>Reason for visit<textarea id=why aria-label="Reason for visit"></textarea></label>
+<button type=submit>Accept form</button></form></section>
+<section aria-live=polite><h2>Next</h2><div id=out><p class=muted>Nothing sent yet.</p></div></section></main>
+<script src=/static/mock-emr/portals.js></script></body></html>

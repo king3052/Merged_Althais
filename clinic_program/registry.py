@@ -72,7 +72,7 @@ CATALOGUE: List[dict] = [
      "problem_types": ["provider_denial_rate"], "case_kinds": [], "tools": ["denied claims by provider", "coding notes"], "steps": [],
      "eval_set": "", "min_eval": 0.95, "default": "shadow"},
     {"agent_id": "autofill", "name": "Autofill (capture once, fill the second system)", "runs_on": "the extension; a person runs each fill",
-     "problem_types": ["double_entry"], "case_kinds": [], "tools": ["capture", "fill (no submit)"], "steps": ["fill_form"],
+     "problem_types": ["double_entry", "copy_paste"], "case_kinds": [], "tools": ["capture", "fill (no submit)"], "steps": ["fill_form"],
      "eval_set": "tests/test_autofill*.py", "min_eval": 0.95, "default": "shadow"},
 ]
 BY_ID = {a["agent_id"]: a for a in CATALOGUE}

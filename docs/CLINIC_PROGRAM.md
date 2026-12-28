@@ -215,7 +215,7 @@ reachable from the build workspace); the runbook's first step on the demo laptop
 
 ## 11. Office work: the discovery map and the insurance check agent (extension 0.7.0)
 
-**Demo clinic with no claims.** "Load demo clinic" (Findings, test-mode clinics; `POST /api/program/demo?dataset=office`)
+**Demo clinic with no claims.** "Front desk only", under "Other demos" (Findings, test-mode clinics; `POST /api/program/demo?dataset=office`)
 loads five days of made-up office work for seven people (`synthetic.office_workflow`) and no 837/835 files. Discovery finds
 the injected problems from watched steps alone: a routine task, uneven times, a rework loop, double entry and a slow
 handoff. Until a clinic has claim files (`has_claims`), billing agents and the day-1 revenue assessment are hidden.
@@ -277,3 +277,26 @@ Fixed with it: work the agent did in its own tab could be recorded as staff clic
   numbers from `GET /api/program/home`. Agent work waiting for a yes shows on Findings and on Approvals; results also show on Agents.
 - A page's title is the name of the link that opens it. `tests/test_one_app_ui.py` walks every page and link and fails if one drifts or is dead.
 - Your account and People and roles are pages here (`static/ops/people.js`). Drafted claims still open the billing app at `/agent-review`.
+
+## 13. Finding every everyday problem, booking to getting paid (extension 0.8.0)
+
+**What the discovery agent looks for now**, besides slow tasks, loops, waits between roles, double entry and routine work: work sent back and
+resubmitted, checking with nothing to do yet, started and not finished, done after hours, only one person does it, a skipped step, copying between
+systems by hand, time lost searching, a queue that grows, interruptions, waiting on a slow system. Each compares the clinic with itself, counts
+from observed steps, and is reported by role, never by person. Work that ends in a clinician's judgement (visit notes, results, prescriptions,
+vitals, problem lists) is never offered to an agent.
+
+**How well**: `python -m clinic_program.practice --clinics 400 --from 9000` makes random clinics with hidden problems, half of them with no pauses
+between tasks, most sent the way the real extension sends them, and scores the agent. These are made-up clinics: the score says the arithmetic
+holds up on messy data, not how accurate it is in a real clinic. Nobody knows that until a real one is watched and its staff say what was right.
+
+**What the real feed taught it**: the extension marks a "task" at every form on every page, and saves often move the page on by themselves.
+Neither is a step of the job; `mining.py` leaves them out.
+
+**OpenEMR**: its screens are recognised by the file its code gives each (`screens.py`, the same table in `redact.ts`); nothing else in the address is
+used. Hidden tabs send nothing. A Save that a script submits is counted. `python -m tests.robot_clinic <url> <user> <password>` does all 22 demo
+tasks in a real OpenEMR with the real extension and checks each arrives as the task the seeded week has.
+
+**Demo**: "Load demo clinic" is the whole line (`full_clinic.py`, `EXPECT` is the answer key); the small front-desk one is under "Other demos".
+`python -m clinic_program.openemr_seed --today` writes the waiting work for OpenEMR's own boards. The outside systems are made-up pages in
+`static/mock-emr`.

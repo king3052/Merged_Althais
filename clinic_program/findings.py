@@ -151,8 +151,10 @@ def decide(db: Session, org: str, fid: int, who: str, decision: str, note: str =
 
 
 def view(f: ProgramFinding, history: Optional[List[FindingEvent]] = None) -> dict:
+    from clinic_program import screens
     ev = json.loads(f.evidence or "{}")
-    return {"id": f.id, "finding_type": f.finding_type, "title": f.title, "status": f.status,
+    c = ev.get("counts") or {}
+    return {"id": f.id, "stage": screens.stage_of(f.finding_type, ev.get("task_key") or c.get("task_key") or "", str(c.get("screen") or "")), "finding_type": f.finding_type, "title": f.title, "status": f.status,
             "estimated_dollars": f.estimated_dollars, "estimated_hours_per_month": f.estimated_hours_per_month,
             "confidence": f.confidence, "reference_point_used": f.reference_point_used, "suggested_fix": f.suggested_fix,
             "matched_agent_id": f.matched_agent_id, "hypothesis": f.hypothesis, "task_key": ev.get("task_key") or "",

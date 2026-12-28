@@ -95,9 +95,78 @@ function althaisOrigins(match) {
 }
 // Names a screen may have (opsintel/observe.py HC_SCREENS). The phrase itself is returned, never the text it was found in,
 // so "Insurance: Doe, Jane" becomes "insurance".
-const ALTHAIS_HC_SCREENS = ["prior authorization", "check eligibility", "eligibility check", "claim status", "new patient", "patient registration", "refill request", "refill requests", "refills", "lab orders", "lab results", "visit note", "progress note", "progress notes", "work queue", "work list", "worklist", "check-in", "check in", "check-out", "check out", "checkout", "patient search", "search results", "problem list", "office visit", "appointment details", "edit appointment", "new appointment", "eligibility", "coverage", "benefits", "insurance", "schedule", "scheduling", "appointments", "appointment", "calendar", "registration", "demographics", "documents", "messages", "prescriptions", "medications", "orders", "results", "referrals", "referral", "authorizations", "authorization", "intake", "forms", "encounters", "encounter", "visits", "visit", "chart", "allergies", "immunizations", "vitals", "billing", "charges", "claims", "denials", "payments", "statements", "tasks", "inbox", "recalls", "recall", "reminders", "reports", "fax", "faxes", "waiting room", "waitlist", "patients", "patient", "dashboard", "home"];
+const ALTHAIS_HC_SCREENS = ["prior authorization", "code search", "duplicate patients", "payment posting", "check eligibility", "eligibility check", "claim status", "new patient", "patient registration", "refill request", "refill requests", "refills", "lab orders", "lab results", "visit note", "progress note", "progress notes", "work queue", "work list", "worklist", "check-in", "check in", "check-out", "check out", "checkout", "patient search", "search results", "problem list", "office visit", "appointment details", "edit appointment", "new appointment", "eligibility", "coverage", "benefits", "insurance", "schedule", "scheduling", "appointments", "appointment", "calendar", "registration", "demographics", "documents", "messages", "prescriptions", "medications", "orders", "results", "referrals", "referral", "authorizations", "authorization", "intake", "forms", "encounters", "encounter", "visits", "visit", "chart", "allergies", "immunizations", "vitals", "billing", "charges", "claims", "denials", "payments", "invoice", "statements", "tasks", "inbox", "recalls", "recall", "reminders", "reports", "fax", "faxes", "waiting room", "waitlist", "patients", "patient", "dashboard", "home", "collections", "clearinghouse"];
 function althaisHcScreen(text) {
     const n = " " + String(text == null ? "" : text).toLowerCase().replace(/[^a-z\-]+/g, " ") + " ";
     return ALTHAIS_HC_SCREENS.find((s) => n.includes(" " + s + " ")) || "";
 }
-globalThis.AlthaisRedact = { screen: althaisHcScreen, scrub: althaisScrub, sensitive: althaisSensitive, cleanUrl: althaisCleanUrl, hcLabel: althaisHcLabel, siteFor: althaisSiteFor, pattern: althaisPattern, origins: althaisOrigins };
+// OpenEMR's own screens, known by the file its code gives each one: [end of the path, query key, query value, screen name].
+// Kept the same as clinic_program/screens.py OPENEMR (tests/test_find_everything.py compares them). The query string is
+// only compared with the fixed words here; nothing from it is kept or sent.
+const ALTHAIS_OPENEMR = [["/patient_file/encounter/load_form.php", "formname", "fee_sheet", "charges"],
+    ["/patient_file/encounter/load_form.php", "formname", "vitals", "vitals"],
+    ["/patient_file/encounter/load_form.php", "formname", "soap", "visit note"],
+    ["/patient_file/encounter/load_form.php", "formname", "clinical_notes", "visit note"],
+    ["/patient_file/encounter/load_form.php", "formname", "procedure_order", "lab orders"],
+    ["/patient_file/encounter/load_form.php", "formname", "prior_auth", "prior authorization"],
+    ["/patient_file/encounter/view_form.php", "formname", "fee_sheet", "charges"],
+    ["/patient_file/encounter/view_form.php", "formname", "vitals", "vitals"],
+    ["/patient_file/encounter/view_form.php", "formname", "soap", "visit note"],
+    ["/patient_file/encounter/view_form.php", "formname", "clinical_notes", "visit note"],
+    ["/patient_file/encounter/view_form.php", "formname", "procedure_order", "lab orders"],
+    ["/patient_file/encounter/view_form.php", "formname", "prior_auth", "prior authorization"],
+    ["/main/messages/messages.php", "go", "Recalls", "recalls"],
+    ["/main/messages/messages.php", "", "", "messages"],
+    ["/controller.php", "document", "", "documents"],
+    ["/controller.php", "prescription", "", "prescriptions"],
+    ["/main/calendar/add_edit_event.php", "", "", "appointment"],
+    ["/main/calendar/find_patient_popup.php", "", "", "patient search"],
+    ["/main/calendar/index.php", "", "", "schedule"],
+    ["/main/main_info.php", "", "", "schedule"],
+    ["/main/finder/dynamic_finder.php", "", "", "patient search"],
+    ["/main/finder/patient_select.php", "", "", "patient search"],
+    ["/patient_tracker/patient_tracker.php", "", "", "waiting room"],
+    ["/new/new.php", "", "", "new patient"],
+    ["/new/new_comprehensive.php", "", "", "new patient"],
+    ["/patient_file/summary/insurance_edit.php", "", "", "insurance"],
+    ["/patient_file/summary/demographics.php", "", "", "patient"],
+    ["/patient_file/summary/demographics_full.php", "", "", "demographics"],
+    ["/patient_file/summary/pnotes_full.php", "", "", "messages"],
+    ["/patient_file/summary/labdata.php", "", "", "lab results"],
+    ["/patient_file/summary/stats_full.php", "", "", "problem list"],
+    ["/patient_file/history/encounters.php", "", "", "visits"],
+    ["/patient_file/encounter/forms.php", "", "", "visit"],
+    ["/patient_file/encounter/find_code_popup.php", "", "", "code search"],
+    ["/patient_file/transaction/transactions.php", "", "", "referrals"],
+    ["/patient_file/transaction/add_transaction.php", "", "", "referral"],
+    ["/patient_file/front_payment.php", "", "", "payments"],
+    ["/patient_file/pos_checkout.php", "", "", "checkout"],
+    ["/patient_file/manage_dup_patients.php", "", "", "duplicate patients"],
+    ["/forms/newpatient/new.php", "", "", "visit"],
+    ["/orders/orders_results.php", "", "", "lab results"],
+    ["/orders/pending_orders.php", "", "", "lab orders"],
+    ["/orders/pending_followup.php", "", "", "lab results"],
+    ["/billing/billing_report.php", "", "", "claims"],
+    ["/billing/billing_tracker.php", "", "", "claim status"],
+    ["/billing/new_payment.php", "", "", "payment posting"],
+    ["/billing/sl_eob_search.php", "", "", "invoice"],
+    ["/billing/sl_eob_invoice.php", "", "", "invoice"],
+    ["/billing/edi_270.php", "", "", "eligibility"],
+    ["/billing/edi_271.php", "", "", "coverage"],
+    ["/reports/collections_report.php", "", "", "collections"],
+    ["/reports/referrals_report.php", "", "", "referrals"],
+    ["/reports/appointments_report.php", "", "", "appointments"],
+    ["/fax/faxq.php", "", "", "faxes"]];
+function althaisKnown(href) {
+    try {
+        const u = new URL(href);
+        if (!u.pathname.includes("/interface/") && !u.pathname.endsWith("/controller.php"))
+            return "";
+        const hit = ALTHAIS_OPENEMR.find(([end, key, val]) => u.pathname.endsWith(end) && (!key || (u.searchParams.has(key) && (!val || u.searchParams.get(key) === val))));
+        return hit ? hit[3] : "";
+    }
+    catch (e) {
+        return "";
+    }
+}
+globalThis.AlthaisRedact = { known: althaisKnown, screen: althaisHcScreen, scrub: althaisScrub, sensitive: althaisSensitive, cleanUrl: althaisCleanUrl, hcLabel: althaisHcLabel, siteFor: althaisSiteFor, pattern: althaisPattern, origins: althaisOrigins };
