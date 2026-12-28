@@ -268,7 +268,7 @@
       results[ch.id] = { rows: rows.length, hits: n, oldest: ages.length ? Math.max(...ages) : 0 };
       marks.push(...hit.map((r) => r.el));
     }
-    for (const el of marks) { el.style.outline = "2px solid #7c6cf6"; el.style.outlineOffset = "-2px"; el.style.background = "rgba(124,108,246,.12)"; }
+    for (const el of marks) { if (!el.offsetParent) el.style.display = "table-row"; el.style.outline = "2px solid #7c6cf6"; el.style.outlineOffset = "-2px"; el.style.background = "rgba(124,108,246,.12)"; }
     if (marks[0]) marks[0].scrollIntoView({ block: "center", behavior: "smooth" });
     const keep = step.keep ? { [step.keep.name]: rows.filter((r) => step.keep.where.every((w: any) => test(r.c, w))).map((r) => key(r.c, step.keep.key)) } : undefined;
     return { ok: true, outcome: "read", results, keep };

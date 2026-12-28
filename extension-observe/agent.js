@@ -331,6 +331,8 @@
             marks.push(...hit.map((r) => r.el));
         }
         for (const el of marks) {
+            if (!el.offsetParent)
+                el.style.display = "table-row";
             el.style.outline = "2px solid #7c6cf6";
             el.style.outlineOffset = "-2px";
             el.style.background = "rgba(124,108,246,.12)";
