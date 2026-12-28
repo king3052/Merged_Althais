@@ -156,6 +156,9 @@ def known(task_key: str) -> Tuple[str, str]:
 
 def stage_of(finding_type: str, task_key: str, screen: str = "") -> str:
     """task_key: the finding's task. screen: for a queue between two roles, the screen the work waits on."""
+    if finding_type.startswith("record_"):
+        from clinic_program import records
+        return (records.ABOUT.get(finding_type[len(records.PREFIX):]) or ("", "", "", ""))[2]
     if task_key or screen:
         return known(task_key or screen)[1]
     return {"denial_pattern": "paid", "provider_denial_rate": "billing", "payer_shift": "paid", "missed_charges": "billing", "coding_risk": "billing", "no_response": "paid",

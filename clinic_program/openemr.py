@@ -214,6 +214,8 @@ INSURANCE = {
     "stop_on": ["coverage that isn't active", "a member the payer can't find", "a popup", "an unexpected screen", "a note that doesn't read back"],
 }
 WORKFLOWS = {w["id"]: w for w in (WORKFLOW, INSURANCE)}
+from clinic_program import records as _records  # noqa: E402
+WORKFLOWS[_records.WORKFLOW["id"]] = _records.WORKFLOW          # discovery's look through the records: reads lists, changes nothing
 
 # The next working day's appointments at the demo clinic: (event id, time, patient id). Two need a person: one patient's
 # coverage has ended, one isn't found (static/mock-emr/eligibility.html answers for the made-up payers).
@@ -507,13 +509,36 @@ def next_job(db: Session, org: str, staff_ref: str) -> Optional[dict]:
             "approved_by": j.approved_by, "visit": j.visit}
 
 
-def progress(db: Session, org: str, jid: int, staff_ref: str, step: int, outcome: str) -> None:
+def start_look(db: Session, org: str, who: str, base: str) -> EhrJob:
+    """Discovery's look through the EHR's lists. The person asking for it is the approval: it only reads. One at a time."""
+    _test_only(org, base)
+    j = db.scalar(select(EhrJob).where(EhrJob.org_key == org, EhrJob.workflow == _records.WORKFLOW["id"], EhrJob.status.in_(("approved", "running"))).order_by(EhrJob.id.desc()))
+    if j is not None and (_now() - j.updated_at).total_seconds() < 180:
+        return j                                           # already under way
+    if j is not None:
+        j.status, j.escalation = "stopped", "The browser went away before it finished."
+    j = EhrJob(org_key=org, finding_id=0, claim_id="records", workflow=_records.WORKFLOW["id"], visit="", status="approved", approved_by=who[:200], params=seal({"base": base.rstrip("/"), "results": {}}))
+    db.add(j)
+    db.flush()
+    al.audit(db, org, who, "program_records_look", detail=f"job {j.id}: read-only look through the EHR's lists")
+    db.commit()
+    return j
+
+
+def look_results(j: EhrJob) -> Dict[str, dict]:
+    return (unseal(j.params, {}) or {}).get("results") or {}
+
+
+def progress(db: Session, org: str, jid: int, staff_ref: str, step: int, outcome: str, results=None) -> None:
     j = db.scalar(select(EhrJob).where(EhrJob.org_key == org, EhrJob.id == jid, EhrJob.ran_on == staff_ref[:32], EhrJob.status == "running"))
     if j is None:
         raise EhrError("No such running job for this browser.")
     log = json.loads(j.log or "[]")
     log.append({"n": int(step), "outcome": str(outcome)[:40], "at": _now().isoformat() + "Z"})
     j.log, j.step, j.updated_at = json.dumps(log[-40:]), int(step), _now()
+    if results and j.workflow == _records.WORKFLOW["id"]:     # counts only: records.clean() drops anything else
+        p = unseal(j.params, {}) or {}
+        j.params = seal({**p, "results": {**(p.get("results") or {}), **_records.clean(results)}})
     db.commit()
 
 
@@ -527,5 +552,9 @@ def finish(db: Session, org: str, jid: int, staff_ref: str, status: str, escalat
     al.audit(db, org, f"staff:{staff_ref[:8]}", "program_ehr_job_" + status,
              detail=f"job {j.id}, visit {j.visit}, path: screen (OpenEMR, {j.workflow}), approved by {j.approved_by}" + (f": {escalation[:200]}" if escalation else ""))
     db.commit()
+    if j.workflow == _records.WORKFLOW["id"]:                 # what it read becomes findings, even if it stopped part way
+        from clinic_program import findings
+        got = look_results(j)
+        findings.save_run(db, org, _records.found(got), "Althais (records)", scope={_records.PREFIX + k for k in got})
     return j
 

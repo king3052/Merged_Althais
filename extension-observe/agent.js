@@ -205,7 +205,140 @@
                 await new Promise((r) => setTimeout(r, 500)); // the answer appears on this page
             return { ok: true, outcome: "clicked", navigates: !step.stays };
         }
+        if (step.action === "filter")
+            return filter(step);
+        if (step.action === "scan")
+            return scan(step);
         return { ok: false, outcome: "stopped_unknown", why: `Unknown step "${step.action}".` };
+    }
+    // ── looking through the records (clinic_program/records.py): lists are read, never changed ──────────────────────
+    const LISTS = /\/interface\/(reports\/[a-z_]+|orders\/(pending_orders|list_reports)|main\/messages\/messages)\.php$/;
+    // Ask a report for its dates, the way its own Submit button does. Only on a report, only the fields named, and only a form that
+    // comes back to the same page.
+    function filter(step) {
+        if (!LISTS.test(location.pathname))
+            return { ok: false, outcome: "stopped_screen", why: "This isn't one of the lists the agent reads." };
+        const first = Object.keys(step.set).map((k) => document.querySelector(`[name="${k}"]`)).find(Boolean);
+        const form = first && first.form;
+        if (!form || new URL(form.getAttribute("action") || location.href, location.href).pathname !== location.pathname)
+            return { ok: false, outcome: "stopped_missing", why: "This list has no dates to ask for." };
+        for (const [k, v] of Object.entries(step.set)) {
+            const el = form.querySelector(`[name="${k}"]`);
+            if (!el)
+                continue;
+            if (el.type === "checkbox")
+                el.checked = !!v;
+            else
+                el.value = String(v);
+        }
+        let go = form.querySelector('input[type=hidden][name="form_refresh"]');
+        if (!go) {
+            go = document.createElement("input");
+            go.type = "hidden";
+            go.name = "form_refresh";
+            form.appendChild(go);
+        }
+        go.value = "true";
+        setTimeout(() => HTMLFormElement.prototype.submit.call(form), 250); // answer first: the page goes away
+        return { ok: true, outcome: "asked", navigates: true };
+    }
+    const DAY = 86400000;
+    const dayOf = (s) => {
+        const m = /(\d{4})-(\d\d)-(\d\d)/.exec(s), u = m ? null : /(\d\d?)\/(\d\d?)\/(\d{4})/.exec(s);
+        return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / DAY : u ? Date.UTC(+u[3], +u[1] - 1, +u[2]) / DAY : NaN;
+    };
+    const today = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY; };
+    // The table whose heading row has every column asked for: {column -> place}, and its rows with joined cells spread out.
+    function table(want) {
+        const spread = (tr) => { const v = []; for (const c of Array.from(tr.cells)) {
+            v.push(norm(c.innerText));
+            for (let i = 1; i < (c.colSpan || 1); i++)
+                v.push("");
+        } return v; };
+        for (const t of [...document.querySelectorAll("table")]) {
+            const trs = [...t.rows].filter((r) => r.closest("table") === t);
+            for (let h = 0; h < Math.min(trs.length, 6); h++) {
+                const head = spread(trs[h]), at = {};
+                for (const w of want) {
+                    const [name, nth] = w.split("#");
+                    let left = +(nth || 1), i = -1;
+                    while (left-- > 0)
+                        i = head.indexOf(name, i + 1);
+                    if (i < 0)
+                        break;
+                    at[w] = i;
+                }
+                if (Object.keys(at).length === want.length)
+                    return { at, rows: trs.slice(h + 1).map((el) => ({ el, v: spread(el) })) };
+            }
+        }
+        return null;
+    }
+    // Counts only. The keys of a "keep" go to the extension's own background script for the next list, and nowhere else.
+    async function scan(step) {
+        if (!LISTS.test(location.pathname))
+            return { ok: false, outcome: "stopped_screen", why: "This isn't one of the lists the agent reads." };
+        const t = await until(() => table(step.table), (x) => !!x, 6000);
+        if (!t)
+            return { ok: false, outcome: "no_list", why: "The list on this page isn't laid out the way the agent expects." };
+        const sets = {};
+        for (const [k, v] of Object.entries(step.sets || {}))
+            sets[k] = new Set(v);
+        const last = {}, T = today();
+        const rows = t.rows.map((r) => {
+            const c = {};
+            for (const w of step.table)
+                c[w] = r.v[t.at[w]] || "";
+            for (const w of step.carry || [])
+                if (c[w])
+                    last[w] = c[w];
+                else
+                    c[w] = last[w] || ""; // "the same as the line above"
+            return { el: r.el, c };
+        }).filter((r) => step.table.filter((w) => r.c[w] && !(step.carry || []).includes(w)).length >= Math.min(2, step.table.length - (step.carry || []).length - 1));
+        const key = (c, cols) => cols.map((k) => { const d = /Date/.test(k) ? dayOf(c[k]) : NaN; return isNaN(d) ? c[k] : "d" + d; }).join("|");
+        const num = (s) => parseFloat(s.replace(/[^0-9.\-]/g, "")) || 0;
+        const test = (c, [col, op, val]) => op === "in" ? !!sets[val] && sets[val].has(key(c, col)) : op === "not_in" ? !!sets[val] && !sets[val].has(key(c, col)) : op === "empty" ? !c[col] : op === "filled" ? !!c[col] : op === "is" ? c[col] === val :
+            op === "has" ? c[col].includes(val) : op === "older" ? T - dayOf(c[col]) >= val : op === "future" ? dayOf(c[col]) > T : op === "above" ? num(c[col]) > val : false;
+        const results = {}, marks = [];
+        for (const ch of step.checks) {
+            let hit = rows.filter((r) => ch.where.every((w) => test(r.c, w))), n = hit.length;
+            if (ch.later) {
+                const latest = {};
+                for (const r of rows) {
+                    const d = dayOf(r.c[ch.later.date]);
+                    if (d > (latest[r.c[ch.later.key]] ?? -1))
+                        latest[r.c[ch.later.key]] = d;
+                }
+                hit = hit.filter((r) => latest[r.c[ch.later.key]] <= dayOf(r.c[ch.later.date]));
+                n = hit.length;
+            }
+            if (ch.unless) {
+                const has = new Set(rows.filter((r) => ch.unless.where.every((w) => test(r.c, w))).map((r) => key(r.c, ch.unless.key)));
+                hit = hit.filter((r) => !has.has(key(r.c, ch.unless.key)));
+                n = hit.length;
+            }
+            if (ch.group) {
+                const by = {};
+                for (const r of hit)
+                    (by[key(r.c, ch.group)] ||= []).push(r);
+                const more = Object.values(by).filter((g) => g.length > 1);
+                n = more.length;
+                hit = more.flat();
+            }
+            const ages = ch.age ? hit.map((r) => T - dayOf(r.c[ch.age])).filter((x) => x >= 0) : [];
+            results[ch.id] = { rows: rows.length, hits: n, oldest: ages.length ? Math.max(...ages) : 0 };
+            marks.push(...hit.map((r) => r.el));
+        }
+        for (const el of marks) {
+            el.style.outline = "2px solid #7c6cf6";
+            el.style.outlineOffset = "-2px";
+            el.style.background = "rgba(124,108,246,.12)";
+        }
+        if (marks[0])
+            marks[0].scrollIntoView({ block: "center", behavior: "smooth" });
+        const keep = step.keep ? { [step.keep.name]: rows.filter((r) => step.keep.where.every((w) => test(r.c, w))).map((r) => key(r.c, step.keep.key)) } : undefined;
+        return { ok: true, outcome: "read", results, keep };
     }
     // ── the banner ──────────────────────────────────────────────────────────────────────────────────────────────────
     function banner(b) {

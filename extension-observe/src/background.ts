@@ -248,7 +248,7 @@ namespace Bg {
   // One run of approved work is a "batch"; its results stay up until the person says "Got it" or more work starts.
   type FloatItem = { at: string; ok: boolean; text: string };
   type Batch = { name: string; tone: string; by: string; items: FloatItem[]; between: boolean; open: boolean };
-  const AGENT: Record<string, [string, string]> = { openemr_insurance_check: ["Insurance check", "frontdesk"], openemr_add_modifier: ["Visit fix", "revenue"] };
+  const AGENT: Record<string, [string, string]> = { openemr_insurance_check: ["Insurance check", "frontdesk"], openemr_add_modifier: ["Visit fix", "revenue"], openemr_records: ["Discovery Agent", "althais"] };
   let batch: Batch | null = null, batchRead = false, offline = false;
   async function batchGet(): Promise<Batch | null> {          // survives Chrome putting this worker to sleep; gone when the browser closes
     if (!batchRead) { batch = ((await chrome.storage.session.get("batch")) as any).batch || null; batchRead = true; }
@@ -256,6 +256,7 @@ namespace Bg {
   }
   const batchSave = () => batch ? chrome.storage.session.set({ batch }) : chrome.storage.session.remove("batch");
   const clock = (v: string): string => {
+    if (!v) return "Records";
     const m = /^(\d{1,2}):(\d{2})$/.exec(String(v));
     return m ? `${(+m[1] + 11) % 12 + 1}:${m[2]} ${+m[1] < 12 ? "AM" : "PM"}` : "Visit " + v;
   };
@@ -299,11 +300,11 @@ namespace Bg {
     if (b) Object.assign(v, { name: b.name, tone: b.tone });
     const last = b && b.items[b.items.length - 1];
     if (run && b && !b.between)
-      return { ...v, state: "working", word: "Working", text: `${clock(run.job.visit)}${/:/.test(run.job.visit) ? " appointment" : ""}: ${run.say || "Opening the chart"}`, step: Math.min(run.i + 1, run.job.workflow.steps.length), steps: run.job.workflow.steps.length };
+      return { ...v, state: "working", word: "Working", text: run.job.workflow.read_only ? run.say || "Opening the first list" : `${clock(run.job.visit)}${/:/.test(run.job.visit) ? " appointment" : ""}: ${run.say || "Opening the chart"}`, step: Math.min(run.i + 1, run.job.workflow.steps.length), steps: run.job.workflow.steps.length };
     if (b && b.open && last) return { ...v, state: last.ok ? "done" : "needs", word: last.ok ? "Done" : "Needs a person", text: `${last.at}: ${last.text}` };
     if (b && !b.open && last) {
       const no = b.items.filter((x) => !x.ok).length, yes = b.items.length - no;
-      return { ...v, state: no ? "needs" : "done", word: no ? "Needs a person" : "Done", text: no ? `${yes} done, ${no} need${no === 1 ? "s" : ""} a person. Click to see why.` : `${yes === 1 ? "The approved job is" : `All ${yes} are`} done, saved and checked.` };
+      return { ...v, state: no ? "needs" : "done", word: no ? "Needs a person" : "Done", text: b.name === "Discovery Agent" ? last.text : no ? `${yes} done, ${no} need${no === 1 ? "s" : ""} a person. Click to see why.` : `${yes === 1 ? "The approved job is" : `All ${yes} are`} done, saved and checked.` };
     }
     return { ...v, text: offline ? "Can't reach Althais. Trying again." : "Waiting for work a person approves in Althais.", word: offline ? "Not connected" : "Ready" };
   }
@@ -315,12 +316,13 @@ namespace Bg {
     }).catch(() => {});
   }
 
-  type Run = { job: any; tabId: number; i: number; waiting: boolean; gotoPending: boolean; expectPath: string; deadline: number; banner: any; vars: Record<string, string>; say: string };
+  type Run = { job: any; tabId: number; i: number; waiting: boolean; gotoPending: boolean; expectPath: string; deadline: number; banner: any; vars: Record<string, string>; say: string; sets: Record<string, string[]>; found: number };
   let run: Run | null = null, agentTabId = 0, polling = false;
   const PACE = 900;                                   // ms between steps: a person watching can follow along
   const fillIn = (t: string, p: Record<string, string>) => String(t || "").replace(/\{(\$?\w+)\}/g, (_m, k) => p[k] ?? "");
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const bannerFor = (r: Run, text: string, state = "running") =>
+    r.job.workflow.read_only ? { state, title: "Discovery Agent · looking through the records", text, note: `Started by ${r.job.approved_by} · reads only, changes nothing · only counts leave this browser` } :
     ({ state, title: `${/:/.test(r.job.visit) ? r.job.visit + " appointment" : "Visit " + r.job.visit} · ${r.job.workflow.name}`, text, note: `Approved by ${r.job.approved_by} · read-back on every field · stops on anything unexpected` });
   async function report(r: Run, body: any) {
     try { await call(`/api/program/ehr-jobs/${r.job.id}/progress`, { method: "POST", body: JSON.stringify(body) }); } catch (e) { /* the job stays running; the server shows it */ }
@@ -341,7 +343,7 @@ namespace Bg {
     if (agentTabId) { try { tab = await chrome.tabs.get(agentTabId); } catch (e) { tab = null; } }
     if (!tab) { tab = await chrome.tabs.create({ url: "about:blank", active: true }); agentTabId = tab.id || 0; }
     else await chrome.tabs.update(agentTabId, { active: true });
-    run = { job, tabId: agentTabId, i: 0, waiting: false, gotoPending: false, expectPath: "", deadline: 0, banner: null, vars: {}, say: "" };
+    run = { job, tabId: agentTabId, i: 0, waiting: false, gotoPending: false, expectPath: "", deadline: 0, banner: null, vars: {}, say: "", sets: {}, found: 0 };
     await floatStart(job);
     await advance();
   }
@@ -356,7 +358,7 @@ namespace Bg {
   async function finishRun(r: Run) {
     const p = r.job.params;
     r.banner = bannerFor(r, "Done: " + (r.job.workflow.done || `modifier ${p.modifier} is on the ${p.em_code} line, saved and checked.`), "done");
-    await floatDone(r, true, r.job.workflow.done || "Corrected, saved and checked.");
+    await floatDone(r, true, r.job.workflow.read_only ? `${r.found} things found. Nothing was changed.` : r.job.workflow.done || "Corrected, saved and checked.");
     chrome.tabs.sendMessage(r.tabId, { t: "agent_banner", banner: r.banner }, { frameId: 0 }).catch(() => {});
     await report(r, { final: true, status: "done" });
     run = null;
@@ -374,7 +376,10 @@ namespace Bg {
         for (const k of Object.keys(r.vars)) mine["$" + k] = r.vars[k];
         st.value = fillIn(st.value === "{note}" ? r.job.workflow.note : st.value, mine);
       }
-      r.banner = bannerFor(r, `Step ${st.n} of ${steps.length}: ${st.say}`);
+      const look = !!r.job.workflow.read_only;
+      if (st.set) st.set = Object.fromEntries(Object.entries(st.set).map(([k, v]) => [k, String(v).replace(/^\{d([+-]?\d+)\}$/, (_m, n) => onDay(+n))]).map(([k, v]) => [k, v === "true" ? true : v]));
+      if (st.action === "scan") st.sets = r.sets;
+      r.banner = bannerFor(r, look ? `${st.say}${r.found ? ` · ${r.found} found so far` : ""}` : `Step ${st.n} of ${steps.length}: ${st.say}`);
       r.say = String(st.say || "");
       floatPush();
       if (st.action === "goto") {
@@ -382,15 +387,26 @@ namespace Bg {
         if (!root || !url.startsWith(root + "/")) return stopRun(r, "A step pointed outside the EHR.");
         Object.assign(r, { waiting: true, gotoPending: true, expectPath: new URL(url).pathname, deadline: Date.now() + 25000 });
         await chrome.tabs.update(r.tabId, { url });
-        setTimeout(() => { if (run === r && r.waiting && Date.now() >= r.deadline) stopRun(r, "The EHR page didn't finish loading."); }, 25500);
+        setTimeout(() => { if (run === r && r.waiting && Date.now() >= r.deadline) stopRun(r, "The EHR page didn't open. Check that OpenEMR is still signed in in this browser, then start it again."); }, 25500);
         return;
       }
-      await sleep(PACE);
+      await sleep(look ? 350 : PACE);
       let res: any;
       try { res = await chrome.tabs.sendMessage(r.tabId, { t: "agent_do", step: st, banner: r.banner }, { frameId: 0 }); }
       catch (e) { res = { ok: false, outcome: "stopped_error", why: "The agent couldn't reach the page (is this site approved in the extension?)." }; }
       res = res || { ok: false, outcome: "stopped_error", why: "No answer from the page." };
-      await report(r, { step: st.n, outcome: res.outcome });
+      if (res.keep) Object.assign(r.sets, res.keep);           // stays here, for comparing with a later list; never reported
+      await report(r, { step: st.n, outcome: res.outcome, ...(res.results ? { results: res.results } : {}) });
+      if (res.results) {
+        const n = Object.values(res.results).reduce((a: number, x: any) => a + (x.hits || 0), 0) as number;
+        r.found += n;
+        r.say = n ? `${st.say}: ${n} found` : `${st.say}: nothing wrong`;
+        r.banner = bannerFor(r, r.say);
+        chrome.tabs.sendMessage(r.tabId, { t: "agent_banner", banner: r.banner }, { frameId: 0 }).catch(() => {});
+        floatPush();
+        await sleep(n ? 1500 : 700);                           // long enough for a person to see what it marked
+      }
+      if (!res.ok && look && /^(no_list|stopped_missing)$/.test(res.outcome)) { r.i++; continue; }      // one odd list doesn't end the look; it's shown as not read
       if (!res.ok) return stopRun(r, res.why || "Something on the page wasn't as expected.");
       if (st.save) r.vars[st.save] = String(res.value || "");
       r.i++;
@@ -401,6 +417,7 @@ namespace Bg {
       }
     }
   }
+  const onDay = (n: number): string => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   async function agentReady(path: string, tabId: number): Promise<any> {
     const r = run;
     if (!r || tabId !== r.tabId || !r.waiting) return r && tabId === r.tabId ? r.banner : null;

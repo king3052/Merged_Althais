@@ -50,9 +50,10 @@ def move(db: Session, f: ProgramFinding, new: str, who: str, note: str = "") -> 
     return f
 
 
-def save_run(db: Session, org: str, found: List[dict], who: str = "Althais (discovery)") -> dict:
+def save_run(db: Session, org: str, found: List[dict], who: str = "Althais (discovery)", scope: Optional[set] = None) -> dict:
     """Store one discovery run's findings. New -> proposed; known -> numbers refreshed, decision kept; gone -> superseded
-    (only if nobody decided it). Returns counts."""
+    (only if nobody decided it). scope: the finding types this run looked for; without it, everything except what's found in the
+    records (records.py), which its own look keeps up to date. Returns counts."""
     run_id = uuid.uuid4().hex[:12]
     have = {f.fingerprint: f for f in db.scalars(select(ProgramFinding).where(ProgramFinding.org_key == org))}
     seen, out = set(), {"new": 0, "updated": 0, "reopened": 0, "superseded": 0}
@@ -67,7 +68,8 @@ def save_run(db: Session, org: str, found: List[dict], who: str = "Althais (disc
             out["new"] += 1
         else:
             out["updated"] += 1
-            grew = (d["estimated_dollars"] >= f.estimated_dollars * REGROW and d["estimated_dollars"] > 0) or \
+            grew = d["evidence"]["counts"].get("record") and d["evidence"]["counts"]["n"] >= (json.loads(f.evidence or "{}").get("counts") or {}).get("n", 0) * REGROW or \
+                   (d["estimated_dollars"] >= f.estimated_dollars * REGROW and d["estimated_dollars"] > 0) or \
                    (d["estimated_hours_per_month"] >= f.estimated_hours_per_month * REGROW and d["estimated_hours_per_month"] > 0)
             if f.status == "superseded" or (f.status == "rejected" and grew):
                 db.flush()
@@ -79,7 +81,7 @@ def save_run(db: Session, org: str, found: List[dict], who: str = "Althais (disc
         f.matched_agent_id, f.run_id = (agent.agent_id if agent else None), run_id
     db.flush()
     for fp, f in have.items():
-        if fp not in seen and f.status == "proposed":
+        if fp not in seen and f.status == "proposed" and (f.finding_type in scope if scope is not None else not f.finding_type.startswith("record_")):
             _event(db, f, "superseded", who, "a later run no longer finds it")
             out["superseded"] += 1
     al.audit(db, org, who, "program_discovery_run", detail=f"run {run_id}: " + ", ".join(f"{k} {v}" for k, v in out.items()))

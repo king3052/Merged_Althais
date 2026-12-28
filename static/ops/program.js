@@ -64,7 +64,7 @@
   function card(f) {
     // time findings lead with hours (the dollars are only those hours at the staff rate); billing findings lead with dollars
     var hrs = f.estimated_hours_per_month, usd = f.estimated_dollars;
-    var nums = hrs ? hrs + ' h/mo' + (usd ? ' <span class="small muted" style="font-weight:400">≈ ' + money(usd) + ' of staff time</span>' : '') : usd ? money(usd) + '/mo' : f.finding_type === 'slow_handoff' ? 'A wait, not staff time' : 'Delay or risk: not priced';
+    var nums = hrs ? hrs + ' h/mo' + (usd ? ' <span class="small muted" style="font-weight:400">≈ ' + money(usd) + ' of staff time</span>' : '') : usd ? money(usd) + '/mo' : f.finding_type === 'slow_handoff' ? 'A wait, not staff time' : f.evidence.counts.record ? 'Found in the records' : 'Delay or risk: not priced';
     var cand = f.finding_type === 'automation_candidate', who = cand ? roleName(f.evidence.counts.role) : '', ready = S.test_mode && f.ehr_workflow === 'openemr_insurance_check';
     var agent = !S.test_mode && !S.has_claims ? (f.status === 'dispatched' ? 'Althais is working on it' : 'Confirm it, then ask Althais to fix it') : ready ? 'Agent ready: insurance check' : cand ? 'Opportunity: record it once, then an agent runs it' : f.matched_agent_id ? (AGENT[f.matched_agent_id] || f.matched_agent_id) + ' can help with this' : 'No agent for this yet';
     var btns = '';
@@ -131,6 +131,32 @@
       (waiting.length ? '<div class=row style="margin-bottom:8px"><button class="btn sm" onclick="OpsProgram.ehrApprove(this)">Approve ' + waiting.length + ' ' + noun + (waiting.length > 1 ? 's' : '') + '</button>' +
         '<span class="small muted">Steps: ' + e(R.steps.join(' → ')) + '</span></div>' : '') + rows + '</div></div>';
   }
+  // Discovery in the records: the agent reads the EHR's own lists in the browser where it's signed in, and changes nothing
+  var recTimer = 0, REC = null;
+  function recHTML(R) {
+    var l = R.look, on = l && (l.status === 'approved' || l.status === 'running');
+    var btn = '<button class="btn sm' + (l ? ' ghost' : '') + '"' + (on ? ' disabled' : '') + ' onclick="OpsProgram.look(this)">' + (on ? 'Looking…' : l ? 'Look again' : 'Look through the records') + '</button>';
+    var say = !l ? 'The other half of discovery: it opens OpenEMR’s own lists and counts what fell through, like visits never billed or results nobody opened. It reads only. Names and numbers never leave the browser; only the counts do.'
+      : l.status === 'approved' ? 'Waiting for the browser where OpenEMR is signed in.'
+      : l.status === 'running' ? (l.now || 'Opening the first list') + '. ' + l.read + ' of ' + R.lists + ' lists read, ' + plural(l.found, 'thing') + ' found so far.'
+      : l.status === 'stopped' ? 'Stopped after ' + l.read + ' of ' + R.lists + ' lists. ' + (l.why || '') + (l.kinds ? ' What it read is below.' : '')
+      : 'Read ' + l.read + ' of ' + R.lists + ' lists, ' + l.rows.toLocaleString() + ' lines, in ' + mins(l.seconds) + '. ' + (l.found ? 'It found ' + plural(l.found, 'thing') + ' of ' + plural(l.kinds, 'kind') + ', shown below by stage.' : 'It found nothing wrong.') + ' Nothing was changed.';
+    return '<div class=panel style="padding:16px 18px"><div class=pg-fh style="align-items:center"><div>' + ORB.who('discovery', '<b>Look through the records</b>') + '<p class="small muted" style="margin-top:8px">' + e(say) + '</p></div>' + btn + '</div>' +
+      (on ? '<div class=pg-bar role=progressbar aria-valuemin=0 aria-valuemax=' + R.lists + ' aria-valuenow=' + l.read + '><i style="width:' + Math.round(l.read / R.lists * 100) + '%"></i></div>' : '') + '</div>';
+  }
+  async function recRefresh() {
+    clearTimeout(recTimer);
+    var box = document.getElementById('pg-rec');
+    if (!box || !S.test_mode) return;
+    try {
+      var R = await j('/api/program/records'), st = R.look ? R.look.status : '';
+      var was = REC;
+      REC = st;
+      if ((was === 'approved' || was === 'running') && (st === 'done' || st === 'stopped')) return route();      // what it found is on the page now
+      box.innerHTML = recHTML(R);
+      if (st === 'approved' || st === 'running') recTimer = setTimeout(recRefresh, 1500);
+    } catch (x) {}
+  }
   async function ehrRefresh() {
     clearTimeout(ehrTimer);
     var box = document.getElementById('pg-ehr');
@@ -171,7 +197,7 @@
       (calm.length ? '<details class=pg-more id=pg-calm><summary>Routine work an agent could take (' + calm.length + ')</summary>' + calm.map(card).join('') + '</details>' : '');
     var fixing = S.engineering_cases.length || S.dispatches.length, tech = S.test_mode || S.has_claims;
     return header('Findings', open ? plural(open, 'finding') + ' to look at. Say which are real problems; nothing changes until you do.' : empty ? 'Where the clinic’s time goes, and what’s worth fixing.' : 'You’ve answered everything here. New findings appear as Althais learns more.', btn) +
-      '<div id=pg-ehr></div>' + mapHTML(M) + (empty ? '' : '<h2 id=pg-fixh>What to fix' + (name ? ': ' + e(name.toLowerCase()) : '') + (name ? ' <button class="btn sm ghost" onclick="OpsProgram.stage(\'\')">Show every stage</button>' : '') + '</h2>') + body +
+      (S.test_mode ? '<div id=pg-rec></div>' : '') + '<div id=pg-ehr></div>' + mapHTML(M) + (empty ? '' : '<h2 id=pg-fixh>What to fix' + (name ? ': ' + e(name.toLowerCase()) : '') + (name ? ' <button class="btn sm ghost" onclick="OpsProgram.stage(\'\')">Show every stage</button>' : '') + '</h2>') + body +
       (tech ? '<details class=pg-more><summary>For Althais: what was handed to whom, and the agent registry</summary>' + dispatchesHTML() + registryHTML() + '</details>' : fixing ? '<div class=pg-more>' + dispatchesHTML() + '</div>' : '');
   }
 
@@ -309,7 +335,7 @@
   }
 
   window.OpsProgram = {
-    vbc: vbc, ehr: ehrRefresh,
+    vbc: vbc, ehr: function () { recRefresh(); return ehrRefresh(); },
     vbcDecide: act(function (id, d) {
       var reason = d === 'rejected' ? prompt('Why is it rejected? (no patient details)') : '';
       if (d === 'rejected' && !reason) throw new Error('Cancelled.');
@@ -344,6 +370,7 @@
     show: function (id, n) { var c = document.getElementById('pg-f' + id); if (!c && (n || 0) < 20) { if (!n) location.hash = 'findings'; setTimeout(function () { OpsProgram.show(id, (n || 0) + 1); }, 200); } if (!c && STAGE) { STAGE = ''; route(); } if (c) { var d = c.closest('details:not([open])'); if (d) d.open = true; c.scrollIntoView({ block: 'center', behavior: 'smooth' }); c.classList.add('hl'); setTimeout(function () { c.classList.remove('hl'); }, 2400); } },
     demoEmr: act(function () { return post('/api/program/demo?dataset=openemr'); }),
     ehrFix: act(function (id) { GO_EHR = true; return post('/api/program/findings/' + id + '/ehr-fix', { base: 'http://localhost:8300', limit: 5 }); }),
+    look: act(function () { return post('/api/program/records/look', { base: 'http://localhost:8300' }); }),
     ehrApprove: async function (btn) {
       btn.disabled = true;
       try {

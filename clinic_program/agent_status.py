@@ -106,6 +106,15 @@ def _discovery(db: Session, org: str) -> dict:
     return _s("watching", "Finished its last look; not watching now" if last is not None else "Not started yet", on=False)
 
 
+def _look(db: Session, org: str) -> Optional[dict]:
+    """The Discovery Agent looking through the EHR's lists right now (records.py)."""
+    J = openemr.EhrJob
+    j = db.scalar(select(J).where(J.org_key == org, J.workflow == "openemr_records").order_by(J.id.desc()).limit(1))
+    if j is None or j.status != "running" or dt.datetime.utcnow() - j.updated_at >= SILENT:
+        return None
+    return _s("working", "Looking through the records")
+
+
 def _ehr(db: Session, org: str, workflow: str, noun: str) -> Optional[dict]:
     """The latest batch of approved work in the EHR (openemr.py). An older batch is history once a newer one exists."""
     J = openemr.EhrJob
@@ -242,7 +251,7 @@ def view(db: Session, org: str) -> dict:
     out = []
     for key, name, tone, where, about, templates, rid in AGENTS:
         if key == "discovery":
-            s = _discovery(db, org)
+            s = _look(db, org) or _discovery(db, org)
         elif key == "insurance_check":
             s = best([_ehr(db, org, openemr.INSURANCE["id"], "appointment"), _ops(db, org, templates)])
         elif key == "visit_fix":

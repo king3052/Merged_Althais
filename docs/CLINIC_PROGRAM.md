@@ -300,3 +300,23 @@ tasks in a real OpenEMR with the real extension and checks each arrives as the t
 **Demo**: "Load demo clinic" is the whole line (`full_clinic.py`, `EXPECT` is the answer key); the small front-desk one is under "Other demos".
 `python -m clinic_program.openemr_seed --today` writes the waiting work for OpenEMR's own boards. The outside systems are made-up pages in
 `static/mock-emr`.
+
+
+## 14. Discovery in the records (extension 0.9.0)
+
+The other half of discovery. Watching (section 13) shows how people work; this shows what the work left behind. A biller or admin presses
+"Look through the records" on Findings, and the Discovery Agent opens eleven of OpenEMR's own lists in the browser where it's signed in,
+reads the tables and counts sixteen kinds of mishap, booking to getting paid: never-closed appointments, no-shows never rebooked, double
+bookings, visits never opened, not signed, not charged or not sent, referrals with no answer, no insurance or phone on file, double
+registrations, tests with no result, results nobody reviewed, old messages, late recalls, old balances. Rules: clinic_program/records.py.
+
+What leaves the browser: per check, lines read, matches, and the age of the oldest in days. No names, numbers or dates of patients.
+It fills in only a report's date fields and presses its own Submit. It never saves. One thing to know: OpenEMR's Recall board removes the
+recalls of patients who are already booked, whoever opens it; that's OpenEMR's housekeeping, and opening the board triggers it.
+
+Limits: OpenEMR only, demo and test clinics only, English column names. A list that's laid out differently is reported as not read,
+never as "nothing wrong". It counts what the lists show; it can't tell why, and it doesn't judge what a result means.
+
+Checking it: `clinic_program/messy.py` makes messy made-up clinics (a seed each) and holds an answer key asked of the database itself;
+`tests/robot_records.py` runs the real extension in a real OpenEMR and compares. Made-up clinics only: this says the rules are applied
+correctly, not how often a real clinic's lists look like these.
