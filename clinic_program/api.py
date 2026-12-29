@@ -586,6 +586,9 @@ def records_state(request: Request, db=Depends(_db)):
     lists = len(records.PAGES)
     if j is None:
         return {"look": None, "lists": lists, "checks": len(records.ABOUT)}
+    if openemr.look_lost(j):                              # otherwise the page waits on it for good, with the button greyed out
+        j.status, j.escalation = "stopped", openemr.LOOK_LOST
+        db.commit()
     got = openemr.look_results(j)
     v = openemr.view(j)
     at = next((s for s in records.WORKFLOW["steps"] if s["n"] == j.step), None)

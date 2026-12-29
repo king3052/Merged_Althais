@@ -144,7 +144,9 @@ def _engineering(db: Session, org: str, f: ProgramFinding, who: str) -> Dispatch
     if not al.is_sandbox(org):
         try:
             import ops_alerts
-            ops_alerts.notify("A clinic asked Althais to fix something it found", org, detail=f"case {case.id}: {f.finding_type}, about {f.estimated_hours_per_month} hours a month")
+            ops_alerts.notify("A clinic asked Althais to fix something it found", org, every_time=True,
+                              detail=f"Request {case.id}: {f.title}" + (f" (about {f.estimated_hours_per_month} hours a month)" if f.estimated_hours_per_month else ""),
+                              then="It's on the admin page at /admin/watching, under Requests. The clinic sees each status you set there.")
         except Exception:                                    # noqa: BLE001
             pass
     al.audit(db, org, who, "program_engineering_case", detail=f"case {case.id} for finding {f.id} ({f.finding_type})")

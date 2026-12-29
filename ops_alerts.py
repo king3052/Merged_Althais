@@ -47,9 +47,11 @@ def scrub(text: str) -> str:
     return re.sub(r"\s+", " ", t)[:300]
 
 
-def notify(kind: str, org: str = "", error: Optional[BaseException] = None, detail: str = "", now: Optional[dt.datetime] = None) -> bool:
+def notify(kind: str, org: str = "", error: Optional[BaseException] = None, detail: str = "", now: Optional[dt.datetime] = None,
+           every_time: bool = False, then: str = "") -> bool:
     """Log the problem, and email the team unless the same kind for the same clinic was sent recently. Never raises.
-    Returns True when an email was sent."""
+    Returns True when an email was sent. every_time: a clinic asking for something, not a fault that repeats, so nothing is held
+    back. then: what to do about it, in place of "check the logs"."""
     try:
         now = now or dt.datetime.utcnow()
         what = scrub(detail or (str(error) if error else ""))
@@ -61,7 +63,7 @@ def notify(kind: str, org: str = "", error: Optional[BaseException] = None, deta
         key = (kind, org or "")
         with _lock:
             last = _last.get(key)
-            if last and now - last < _every():
+            if last and now - last < _every() and not every_time:
                 return False
             _last[key] = now
         to = recipients()
@@ -70,8 +72,9 @@ def notify(kind: str, org: str = "", error: Optional[BaseException] = None, deta
         from auth import send_email
         body = (f"<p><b>{kind}</b>{' for <b>' + _h(org) + '</b>' if org else ''} at {entry['at']}.</p>"
                 f"<p>{_h(etype)}{': ' + _h(what) if what else ''}</p>"
-                "<p>Check Cloud Run logs for the service <code>althais</code> around that time. "
-                "This alert won't repeat for the same problem and clinic for a few hours.</p>")
+                + (f"<p>{_h(then)}</p>" if then else
+                   "<p>Check Cloud Run logs for the service <code>althais</code> around that time. "
+                   "This alert won't repeat for the same problem and clinic for a few hours.</p>"))
         ok = False
         for r in to:
             ok = send_email(r, f"[Althais alert] {kind}" + (f" — {org}" if org else ""), body) or ok
