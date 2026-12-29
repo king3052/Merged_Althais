@@ -564,7 +564,7 @@ def ehr_jobs(request: Request, db=Depends(_db)):
     u, org, bad = _who(request, db, "biller")
     if bad:
         return bad
-    rows = db.scalars(select(openemr.EhrJob).where(openemr.EhrJob.org_key == org).order_by(openemr.EhrJob.id.desc()).limit(60))
+    rows = db.scalars(select(openemr.EhrJob).where(openemr.EhrJob.org_key == org, openemr.EhrJob.workflow != "openemr_records").order_by(openemr.EhrJob.id.desc()).limit(60))
     jobs = [openemr.view(j) for j in rows]
     wf = openemr.WORKFLOWS.get(jobs[0]["workflow"] if jobs else "", openemr.WORKFLOW)       # the newest run's workflow
     jobs = [j for j in jobs if j["workflow"] == wf["id"]]
@@ -573,6 +573,61 @@ def ehr_jobs(request: Request, db=Depends(_db)):
         f = db.scalar(select(findings.ProgramFinding).where(findings.ProgramFinding.org_key == org, findings.ProgramFinding.id == jobs[0]["finding_id"]))
         by_hand = float(((findings.view(f)["evidence"]["counts"] if f else {}) or {}).get("median_min") or 0)
     return {"jobs": jobs, "workflow": {k: wf[k] for k in ("id", "name", "stop_on")}, "steps": [s["brief"] for s in wf["steps"]], "by_hand_min": by_hand}
+
+
+# ── discovery in the records (records.py): a person starts a look; the extension reads the EHR's own lists ──────────
+@router.get("/api/program/records")
+def records_state(request: Request, db=Depends(_db)):
+    from clinic_program import openemr, records
+    u, org, bad = _who(request, db, "biller")
+    if bad:
+        return bad
+    j = db.scalar(select(openemr.EhrJob).where(openemr.EhrJob.org_key == org, openemr.EhrJob.workflow == records.WORKFLOW["id"]).order_by(openemr.EhrJob.id.desc()))
+    lists = len(records.PAGES)
+    if j is None:
+        return {"look": None, "lists": lists, "checks": len(records.ABOUT)}
+    got = openemr.look_results(j)
+    v = openemr.view(j)
+    at = next((s for s in records.WORKFLOW["steps"] if s["n"] == j.step), None)
+    return {"lists": lists, "checks": len(records.ABOUT),
+            "look": {"status": j.status, "by": j.approved_by, "seconds": v["seconds"], "at": v["updated_at"], "why": j.escalation, "now": at["say"] if at and j.status == "running" else "",
+                     "read": sum(1 for p in records.PAGES if any(c["id"] in got for c in p["checks"])), "rows": sum(max((got[c["id"]]["rows"] for c in p["checks"] if c["id"] in got), default=0) for p in records.PAGES),
+                     "found": sum(x["hits"] for x in got.values()), "kinds": sum(1 for x in got.values() if x["hits"])}}
+
+
+@router.post("/api/program/records/look")
+async def records_look(request: Request, db=Depends(_db)):
+    from clinic_program import openemr
+    u, org, bad = _who(request, db, "biller")
+    if bad:
+        return bad
+    b = await _body(request)
+    try:
+        j = openemr.start_look(db, org, u.email, str(b.get("base") or "http://localhost:8300"))
+    except openemr.EhrError as x:
+        return _err(x)
+    return {"id": j.id, "status": j.status}
+
+
+# ── discovery through Tebra's API (tebra_look.py): a person starts it; it only reads ────────────────────────────────
+@router.get("/api/program/tebra")
+def tebra_state(request: Request, db=Depends(_db)):
+    from clinic_program import tebra_look
+    u, org, bad = _who(request, db, "biller")
+    return bad or tebra_look.state(db, org)
+
+
+@router.post("/api/program/tebra/look")
+def tebra_run(request: Request, db=Depends(_db)):
+    import tebra
+    from clinic_program import tebra_look
+    u, org, bad = _who(request, db, "biller")
+    if bad:
+        return bad
+    try:
+        return tebra_look.run(db, org, u.email)
+    except tebra.TebraError as e:
+        return _err(e)
 
 
 @router.post("/api/program/ehr-jobs/approve")
@@ -611,7 +666,7 @@ async def ehr_jobs_progress(jid: int, request: Request, db=Depends(_db)):
         if b.get("final"):
             openemr.finish(db, org, jid, ref, str(b.get("status") or ""), str(b.get("escalation") or ""))
         else:
-            openemr.progress(db, org, jid, ref, int(b.get("step") or 0), str(b.get("outcome") or ""))
+            openemr.progress(db, org, jid, ref, int(b.get("step") or 0), str(b.get("outcome") or ""), b.get("results"))
     except openemr.EhrError as x:
         return _err(x)
     return {"ok": True}

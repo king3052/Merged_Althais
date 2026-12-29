@@ -114,3 +114,8 @@ def test_the_console_shows_the_whole_line_and_a_stage_on_its_own(server, monkeyp
         pg.wait_for_selector(f"#pg-f{other['id']}.hl")
         assert not errors, errors
         b.close()
+
+
+def test_the_schedule_is_dated_by_the_clinics_clock_not_the_databases():
+    sql = openemr.appointments_sql()
+    assert re.search(r"SET time_zone = '-0[56]:00';\nSET @d = DATE_ADD\(CURDATE", sql)      # nine at night in Texas is still that day

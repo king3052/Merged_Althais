@@ -75,6 +75,7 @@ def client(monkeypatch):
     user = auth.User(id=1, email="t@example.test", full_name="Test User", organization="Test Clinic Tebra", role="admin",
                      claims_submitted=0, onboarding_complete=1, active=1)
     monkeypatch.setattr(ec, "_gate", lambda u, d: None)
+    monkeypatch.setattr(tb, "baa_needed", lambda db, org: "")
     for d in (auth.require_user, auth.require_biller, auth.current_user):
         main.app.dependency_overrides[d] = lambda: user
     yield TestClient(main.app)
@@ -117,7 +118,7 @@ def test_connect_sync_disconnect(client, monkeypatch):
     assert j["summary"]["total"] == 2 and {c["claim_id"] for c in j["claims"]} == {"TB-900", "TB-901"}
     assert {c["claim_id"]: c["verdict"] for c in j["claims"]}["TB-901"] == "fix"                       # no diagnosis
     frm = [x for x in sent[-1][1].split("<k:FromServiceDate>")[1].split("<")[:1]][0]
-    assert (dt.date.today() - dt.datetime.strptime(frm, "%m/%d/%Y").date()).days <= tb.MAX_DAYS + 1      # range capped
+    assert (dt.date.today() - dt.date.fromisoformat(frm)).days <= tb.MAX_DAYS + 1      # range capped
     assert all(c["id"] != "TB-900" for c in client.get("/api/integrations/worklist").json()["claims"])  # a sync only previews
     assert client.post("/api/integrations/tebra/disconnect").json()["ok"]
     assert {e["key"]: e for e in client.get("/api/integrations/emrs").json()["emrs"]}["tebra"]["live"] is False

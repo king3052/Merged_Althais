@@ -17,20 +17,25 @@ What is verified and what is not (read before relying on this):
     - ChargeData field names used here: EncounterID, EncounterStatus, ServiceStartDate, ProcedureCode, ProcedureModifier1-4,
       EncounterDiagnosisID1-4, TotalCharges, UnitCharge, Units, PrimaryInsuranceCompanyName, PrimaryInsurancePlanName,
       PatientID, PatientFirstName, PatientLastName, PatientDateOfBirth, RenderingProviderName, ServiceLocationPlaceOfServiceCode
+  From Tebra's API Technical Guide (February 2025 edition, read 2026-12-29), and the live WSDL the same day:
+    - dates are sent as YYYY-MM-DD, and a from-date needs its to-date
+    - GetCharges without posting dates only returns the last 7 days of posting, whatever the service dates say: both are sent
+    - each account may call an operation about once a second (GetAllPatients every 5); going faster returns HTTP 429
+    - nothing clinical can be read: no notes, results, referrals or documents (documents can only be added or deleted)
   NOT verified (no Tebra account to test against yet):
-    - the date format the filters expect (MM/DD/YYYY is sent)
     - what EncounterDiagnosisID1-4 hold. If they hold ICD-10 codes they are used; if they hold internal IDs the preview says
       the diagnoses couldn't be read, and the claim shows as missing a diagnosis rather than being guessed.
   So a pull only ever produces a *preview* for a person to review: nothing is saved until they press Save.
 
 The clinic's Tebra login and Customer Key are stored encrypted (AES-256-GCM; key from TEBRA_ENC_KEY, else SECRET_KEY) and are never
-sent back to the browser. Tebra recommends, and Althais asks for, a separate Tebra user for the API with only the permissions it needs.
+sent back to the browser. A real account connects only once the clinic's BAA with Althais is on file. Tebra recommends, and Althais asks for, a separate Tebra user for the API with only the permissions it needs.
 """
 
 import datetime as dt
 import json
 import os
 import re
+import time
 import xml.etree.ElementTree as ET
 from collections import OrderedDict
 from datetime import timezone
@@ -132,8 +137,8 @@ def _text(el, name) -> str:
     return (x.text or "").strip() if x is not None else ""
 
 
-def parse_charges(xml_bytes: bytes):
-    """ChargeData rows as plain dicts. Raises TebraError with Tebra's own reason when the reply is an error."""
+def parse_rows(xml_bytes: bytes, row: str, what: str):
+    """The reply's rows (ChargeData, AppointmentData...) as plain dicts. Raises TebraError with Tebra's own reason when the reply is an error."""
     try:
         root = ET.fromstring(xml_bytes)
     except ET.ParseError:
@@ -149,29 +154,68 @@ def parse_charges(xml_bytes: bytes):
             raise TebraError("Tebra didn't accept the username or password.")
         if _text(sec, "Authorized").lower() == "false" or _text(sec, "SecurityResultSuccess").lower() == "false":
             why = _text(sec, "SecurityResult")
-            raise TebraError("Tebra says this user isn't allowed to read charges. Give the API user permission to view charges." + (f" ({why[:160]})" if why else ""))
+            raise TebraError(f"Tebra says this user isn't allowed to read {what}. Give the API user permission to view {what}." + (f" ({why[:160]})" if why else ""))
     err = _find(root, "ErrorResponse")
     if err is not None and _text(err, "IsError").lower() == "true":
         raise TebraError("Tebra returned an error." + (f" Reason given: {_text(err, 'ErrorMessage')[:200]}" if _text(err, "ErrorMessage") else ""))
     rows = []
     for x in root.iter():
-        if _strip(x.tag) == "ChargeData":
+        if _strip(x.tag) == row and len(x):               # PaymentData is also a field's type name: a row has columns
             rows.append({_strip(c.tag): (c.text or "").strip() for c in x})
     return rows
 
 
-def get_charges(creds: dict, start: dt.date, end: dt.date):
-    filt = OrderedDict([("FromServiceDate", start.strftime("%m/%d/%Y")), ("PracticeName", creds.get("practice", "")), ("ToServiceDate", end.strftime("%m/%d/%Y"))])
-    body = _envelope("GetCharges", creds, FIELDS, filt)
-    try:
-        r = requests.post(ENDPOINT, data=body.encode("utf-8"), headers={"Content-Type": "text/xml; charset=utf-8", "SOAPAction": f'"{ACTION}GetCharges"'}, timeout=60)
-    except requests.RequestException:
-        raise TebraError("Couldn't reach Tebra. Try again in a minute.")
-    if len(r.content) > MAX_BYTES:
+def parse_charges(xml_bytes: bytes):
+    return parse_rows(xml_bytes, "ChargeData", "charges")
+
+
+# operation -> (its rows, what to call them)
+READS = {"GetAppointments": ("AppointmentData", "appointments"), "GetCharges": ("ChargeData", "charges"), "GetPatients": ("PatientData", "patients"),
+         "GetPayments": ("PaymentData", "payments"), "GetPractices": ("PracticeData", "practices")}
+PAUSE = 1.1                          # seconds between calls: Tebra allows about one a second for each account
+_sleep = time.sleep
+
+
+def _post(op: str, body: str):
+    r = requests.post(ENDPOINT, data=body.encode("utf-8"), headers={"Content-Type": "text/xml; charset=utf-8", "SOAPAction": f'"{ACTION}{op}"'}, timeout=60)
+    return r.status_code, r.content
+
+
+def read(creds: dict, op: str, fields, filt: dict, post=None):
+    """One read from Tebra. Only the operations in READS can be called: nothing here creates, changes or deletes. Slows down
+    and tries again when Tebra says it's being called too often."""
+    row, what = READS[op]
+    body = _envelope(op, creds, sorted(fields), OrderedDict(sorted(filt.items())))             # WCF wants the WSDL's alphabetical order
+    for wait in (2, 5, 10, None):
+        try:
+            code, content = (post or _post)(op, body)
+        except requests.RequestException:
+            raise TebraError("Couldn't reach Tebra. Try again in a minute.")
+        if code != 429:
+            break
+        if wait is None:
+            raise TebraError("Tebra is limiting how often it can be asked. Try again in a few minutes.")
+        _sleep(wait)
+    if len(content) > MAX_BYTES:
         raise TebraError("Tebra sent more data than Althais reads in one pull. Try a shorter date range.")
-    if r.status_code >= 500 and b"Fault" not in r.content:
-        raise TebraError(f"Tebra had a problem ({r.status_code}). Try again later.")
-    return parse_charges(r.content)
+    if code >= 500 and b"Fault" not in content:
+        raise TebraError(f"Tebra had a problem ({code}). Try again later.")
+    return parse_rows(content, row, what)
+
+
+def get_charges(creds: dict, start: dt.date, end: dt.date):
+    return read(creds, "GetCharges", FIELDS, {"FromPostingDate": start.isoformat(), "FromServiceDate": start.isoformat(), "PracticeName": creds.get("practice", ""),
+                                              "ToPostingDate": dt.date.today().isoformat(), "ToServiceDate": end.isoformat()})
+
+
+def practice_name(creds: dict, post=None) -> str:
+    """Tebra asks for the practice by name. With one practice on the account, Althais finds the name itself."""
+    if creds.get("practice"):
+        return creds["practice"]
+    names = sorted({r.get("PracticeName", "") for r in read(creds, "GetPractices", ["Active", "ID", "PracticeName"], {}, post)} - {""})
+    if len(names) == 1:
+        return names[0]
+    raise TebraError("Type the practice's name exactly as Tebra shows it." + (f" This login can see {len(names)} practices." if names else ""))
 
 
 # ---- Tebra charge lines -> Althais canonical claims (one claim per encounter) ----
@@ -239,6 +283,12 @@ class Tebra(ec.EmrConnector):
                 "actions": [{"label": "Connect Tebra", "kind": "tebra"}]}
 
 
+def baa_needed(db, org) -> str:
+    """Why this clinic's real Tebra account can't be read yet, or ""."""
+    import agent_rollout
+    return "" if agent_rollout.baa_on_file(db, org) else "A real Tebra account holds real patients. Record the clinic's signed BAA with Althais first."
+
+
 def _mask(user: str) -> str:
     u = user.split("@")[0]
     return (u[:2] + "•" * max(1, len(u) - 2)) + ("@" + user.split("@")[1] if "@" in user else "")
@@ -251,6 +301,9 @@ async def connect(request: Request, user=Depends(require_biller), db: Session = 
         b = await request.json()
     except Exception:
         b = {}
+    why = baa_needed(db, _org_namespace(user))
+    if why:
+        return JSONResponse({"error": why}, status_code=403)
     creds = {k: str(b.get(k) or "").strip() for k in ("user", "password", "customer_key", "practice")}
     if not creds["user"] or not creds["password"] or not creds["customer_key"]:
         return JSONResponse({"error": "Enter the Tebra username, password and Customer Key."}, status_code=400)
@@ -258,6 +311,7 @@ async def connect(request: Request, user=Depends(require_biller), db: Session = 
         return JSONResponse({"error": "One of those values is too long."}, status_code=400)
     today = dt.datetime.now(timezone.utc).date()
     try:
+        creds["practice"] = practice_name(creds)
         get_charges(creds, today - dt.timedelta(days=1), today)          # proves the key, login and permissions work
     except TebraError as e:
         return JSONResponse({"error": str(e)}, status_code=400)
@@ -285,6 +339,9 @@ async def sync(request: Request, user=Depends(require_biller), db: Session = Dep
     creds = _creds(doc) if doc.get("secret") else {}
     if not creds:
         return JSONResponse({"error": "Tebra isn't connected yet."}, status_code=400)
+    why = baa_needed(db, org)
+    if why:
+        return JSONResponse({"error": why}, status_code=403)
     try:
         days = max(1, min(MAX_DAYS, int((await request.json()).get("days", 30))))
     except Exception:
