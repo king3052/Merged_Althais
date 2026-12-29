@@ -715,7 +715,9 @@ function pathHTML(H,here){const w=H.watching,p=w.progress,n=H.findings_new||0,a=
  const nm={program:'Watch',findings:'Findings',approvals:'Approvals',employees:'Agents'};
  return `<nav class=path aria-label="How a fix happens">${PATH.map((k,i)=>{const t=`<i>${i+1}</i><span><b>${nm[k]}</b><small class="${st[k][1]}">${st[k][0]}</small></span>`,c=k===here?' class=on aria-current=step':'';
   return k==='program'&&!ADMIN?`<span${c}>${t}</span>`:`<a href="#${k}"${c}>${t}</a>`}).join('')}</nav>`}
-async function drawPath(){const x=document.querySelector('nav.path');if(!x)return;try{const H=await (window.HOMEP=j('/api/program/home'));BADGE={findings:H.findings_new||'',approvals:H.approvals||''};const k=(location.hash.slice(1)||'command').split('/')[0];navHTML(lit(ALIAS[k]||k));const y=document.querySelector('nav.path');if(y)y.outerHTML=pathHTML(H,ON_PATH[k])}catch(z){}}
+// now: what just changed here, shown before the server's own numbers are in
+async function drawPath(now){if(!document.querySelector('nav.path'))return;try{if(now)paintPath(Object.assign({},await window.HOMEP,now))}catch(z){}try{paintPath(await (window.HOMEP=j('/api/program/home')))}catch(z){}}
+function paintPath(H){BADGE={findings:H.findings_new||'',approvals:H.approvals||''};const k=(location.hash.slice(1)||'command').split('/')[0];navHTML(lit(ALIAS[k]||k));const y=document.querySelector('nav.path');if(y)y.outerHTML=pathHTML(H,ON_PATH[k])}
 async function vIntelligence(){return header('Graph explorer','How Althais understands, engineers, executes and keeps improving this organization&#39;s operations: its intelligence architecture, knowledge graph, business process, where value is lost, and which agents and models act where.','')+'<div class=iw id=intel></div>'}
 async function vAsk(){return '<div class=cb id=chat></div>'}
 const VIEWS={account:()=>OpsPeople.account(),people:()=>OpsPeople.people(),start:()=>toolView('start'),trials:()=>toolView('trials'),autofill:()=>toolView('autofill'),taskmining:()=>toolView('taskmining'),
@@ -729,7 +731,8 @@ let ROUTE_N=0,PAGES={};
 // A click on the menu answers at once: the page as it was last seen (kept in this tab's memory only), or its title and grey bars,
 // until the fresh one is in. It can't be clicked meanwhile (inert), so nobody approves something from an old copy.
 const FRAMED=k=>!!TOOLS[k]||k==='ask'||k==='intelligence';
-function waiting(key){const v=$('view');v.innerHTML=PAGES[location.hash||'#command']||header(e(TITLES[key]||''),'','')+'<div class=wait role=status aria-label="Loading"><i></i><i></i><i></i></div>';v.inert=true}
+const crumb=key=>{const up=HIDDEN[key]?HIDDEN[key][1]:'';return up?`<a class=crumb href="#${up}">← ${e(TITLES[up]||'Back')}</a>`:''};
+function waiting(key){const v=$('view');v.innerHTML=PAGES[location.hash||'#command']||crumb(key)+header(e(TITLES[key]||''),'','')+'<div class=wait role=status aria-label="Loading"><i></i><i></i><i></i></div>';v.inert=true}
 // Messages from the app, instead of the browser's own alert box
 window.alert=t=>{const d=document.createElement('div');d.className='toast';d.setAttribute('role','alert');d.textContent=String(t);document.body.appendChild(d);setTimeout(()=>d.remove(),Math.max(4000,String(t).length*70))};
 async function route(moved){let [k,arg]=(location.hash.slice(1)||'command').split('/');if(ALIAS[k]){location.replace('#'+ALIAS[k]+(arg?'/'+arg:''));return}
@@ -737,7 +740,7 @@ async function route(moved){let [k,arg]=(location.hash.slice(1)||'command').spli
  $('view').classList.toggle('wide',['intelligence','engineering','console'].includes(key));$('view').classList.toggle('full',key==='ask');$('view').classList.toggle('tool',!!TOOLS[key]);
  const at=location.hash||'#command';if(moved&&!FRAMED(key))waiting(key);
  try{const html=await VIEWS[key](arg);if(n!==ROUTE_N)return;let bar='';if(!STAFF&&key in ON_PATH){try{bar=pathHTML(await window.HOMEP,ON_PATH[key])}catch(x){}if(n!==ROUTE_N)return}
-  const up=HIDDEN[key]?HIDDEN[key][1]:'';$('view').innerHTML=(up?`<a class=crumb href="#${up}">← ${e(TITLES[up]||'Back')}</a>`:'')+html;if(bar){const hd=$('view').querySelector('.head');if(hd)hd.insertAdjacentHTML('afterend',bar)}$('view').inert=false;if(!FRAMED(key))PAGES[at]=$('view').innerHTML;if($('pg-ehr'))OpsProgram.ehr();if(window.ORB)ORB.refresh();
+  $('view').innerHTML=crumb(key)+html;if(bar){const hd=$('view').querySelector('.head');if(hd)hd.insertAdjacentHTML('afterend',bar)}$('view').inert=false;if(!FRAMED(key))PAGES[at]=$('view').innerHTML;if($('pg-ehr'))OpsProgram.ehr();if(window.ORB)ORB.refresh();
   if(key==='intelligence'&&window.OpsIntel)OpsIntel.mount($('intel'),window.WS);if(key==='ask'&&window.OpsChat)OpsChat.mount($('chat'),arg);
   if(TOOLS[key]){const f=$('toolframe');f.addEventListener('load',()=>skin(f));skin(f)}}
  catch(x){if(n===ROUTE_N){$('view').inert=false;$('view').innerHTML=header(TITLES[key]||'','','')+'<div class="empty err">'+e(x.message)+'</div>'}}}

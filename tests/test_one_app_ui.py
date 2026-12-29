@@ -53,6 +53,9 @@ def test_every_page_has_the_same_header_and_no_link_is_dead(server, monkeypatch,
                 continue
             pg.evaluate("k => { document.querySelector('#view').innerHTML = ''; location.hash === '#' + k ? route() : location.hash = k }", k)
             pg.wait_for_selector("#view h1, #view .cb", timeout=15000)
+            early = pg.evaluate(HEAD)                                 # the title may be up before the page is
+            pg.wait_for_function("!document.querySelector('#view').inert")
+            assert not early or k == "command" or early[1:3] == pg.evaluate(HEAD)[1:3], (k, early)              # and doesn't move when it comes in
             seen[k] = pg.evaluate(HEAD)
             assert not pg.locator("#view .empty.err").count(), (k, pg.locator("#view .empty.err").first.inner_text())
             for h in pg.evaluate("[...document.querySelectorAll('#view a[href]')].map(a => a.getAttribute('href'))"):

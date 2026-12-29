@@ -458,7 +458,7 @@
         var f = (await post('/api/program/findings/' + id + '/decide', { decision: d, note: note })).finding;
         S.findings = S.findings.filter(function (x) { return x.id !== id || d !== 'rejected'; }).map(function (x) { return x.id === id ? Object.assign({}, x, f, { decision: d }) : x; });
         if (!redraw()) return;                                  // they've moved to another page
-        drawPath();
+        drawPath({ findings_new: S.findings.filter(function (x) { return x.status === 'proposed'; }).length });
         var got = await Promise.all([load(), j('/api/program/map')]);         // the counts per stage follow
         MAP = got[1];
         if (!document.querySelector('#pg-body .pg-no')) redraw();              // unless they're typing a reason by now
