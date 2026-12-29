@@ -28,6 +28,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+import vendor_blocks
 from opsintel import models as m
 
 ACTIONS = ("click", "field_focus", "field_change", "form_submit", "navigate", "tab_activate", "tab_leave", "copy", "paste",
@@ -143,8 +144,9 @@ def policy(db: Session, org: str, create: bool = True) -> Optional[m.OpsObsPolic
 
 
 def sites_of(p: m.OpsObsPolicy) -> List[dict]:
+    """The approved sites. One saved before its vendor said no to browser tools (vendor_blocks) is treated as not there."""
     try:
-        return [s for s in json.loads(p.sites or "[]") if isinstance(s, dict) and s.get("match")]
+        return [s for s in json.loads(p.sites or "[]") if isinstance(s, dict) and s.get("match") and not vendor_blocks.blocked(s["match"])]
     except ValueError:
         return []
 
@@ -179,6 +181,8 @@ def update_policy(db: Session, org: str, body: dict, actor: str) -> m.OpsObsPoli
             match = _norm_match(str((s or {}).get("match", "")))
             if not match:
                 raise PolicyError(f"Not a website address: {str((s or {}).get('match', ''))[:80]}")
+            if vendor_blocks.blocked(match):
+                raise PolicyError(vendor_blocks.why(vendor_blocks.blocked(match)))
             if match in seen:
                 continue
             seen.add(match)
@@ -378,6 +382,8 @@ def clean(ev: dict, p: m.OpsObsPolicy, cap: Dict[str, bool]) -> Tuple[Optional[d
     if source == "browser":
         u = urlsplit(str(ev.get("url") or ""))
         host = (u.hostname or "").lower() + (f":{u.port}" if u.port else "")
+        if vendor_blocks.blocked(host):
+            return None, "vendor_blocked"
         site = site_for(p, host, u.path or "/")
         if site is None:
             return None, "unapproved_site"

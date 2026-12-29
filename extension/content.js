@@ -10,6 +10,7 @@
   const alive = () => { try { return !!chrome.runtime.id; } catch (e) { return false; } };
   window.__althaisContent = alive;
   const S = globalThis.AlthaisShared;
+  if (S.blocked(location.host)) return;          // a vendor that doesn't allow browser tools
   const TOP = window === window.top;
   const send = (m) => { try { chrome.runtime.sendMessage(m).catch(() => {}); } catch (e) {} };   // the extension may have been reloaded
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");

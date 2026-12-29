@@ -35,6 +35,7 @@ from sqlalchemy import DateTime, Integer, String, Text, select, text
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 import agent_loop as al
+import vendor_blocks
 from auth import Base, engine
 from clinic_program import phi
 
@@ -48,10 +49,10 @@ MAX_STEPS = 60
 RESTRICTED = {"epic": ("epic", "mychart", "epiccare", "epichosted"), "athenahealth": ("athenahealth", "athenanet", "athenaone"),
               "oracle_health": ("cerner", "oraclehealth"), "experity": ("experity", "docutap", "practicevelocity")}
 RESTRICTED_NOTE = {"epic": "Epic's terms restrict automated access to its applications: written permission from Epic and the clinic is required.",
-                   "athenahealth": "athenaOne's terms govern automated access: use the API (or written permission) outside the Preview sandbox.",
+                   "athenahealth": vendor_blocks.why("athenahealth"),
                    "oracle_health": "Oracle Health's terms govern automated access: use the API, or get written permission.",
                    "experity": "Experity's terms govern automated access: written permission is required."}
-SANDBOX_HOSTS = ("127.0.0.1", "localhost", "test.althais.com", "app.althais.com", "althais.com", "preview.athenahealth.com")
+SANDBOX_HOSTS = ("127.0.0.1", "localhost", "test.althais.com", "app.althais.com", "althais.com")
 
 
 class RecorderError(ValueError):
@@ -172,8 +173,8 @@ def vendor_allowed(db: Session, org: str, host: str) -> Tuple[bool, str]:
     v = vendor_of(host)
     if v is None:
         return True, ""
-    if v == "athenahealth" and "preview" in (host or "").lower():
-        return True, "athenahealth Preview sandbox"
+    if vendor_blocks.blocked(host):                               # the vendor said no: a clinic can't permit it, Preview included
+        return False, RESTRICTED_NOTE[v]
     if db.scalar(select(VendorPermission.id).where(VendorPermission.org_key == org, VendorPermission.vendor == v)):
         return True, f"written permission recorded for {v}"
     return False, RESTRICTED_NOTE[v]
@@ -182,6 +183,8 @@ def vendor_allowed(db: Session, org: str, host: str) -> Tuple[bool, str]:
 def record_permission(db: Session, org: str, vendor: str, document: str, who: str) -> None:
     if vendor not in RESTRICTED:
         raise RecorderError("Unknown vendor.")
+    if vendor in vendor_blocks.BLOCKED:
+        raise RecorderError(vendor_blocks.why(vendor))
     document = re.sub(r"\s+", " ", str(document or "")).strip()
     if not document or len(document) > 200:
         raise RecorderError("Say where the written permission is kept.")
@@ -225,6 +228,8 @@ def save(db: Session, org: str, name: str, host: str, staff_ref: str, steps: lis
     p = observation.latest(db, org)
     if p is None or not p.consent_recorded_at:
         raise RecorderError("The clinic's consent must be recorded (Observation period) before tasks can be recorded.")
+    if vendor_blocks.blocked(host):
+        raise RecorderError(vendor_blocks.why(vendor_blocks.blocked(host)))
     name = re.sub(r"\s+", " ", str(name or "")).strip()[:120]
     if not name or phi.looks_like_phi(name):
         raise RecorderError("Name the task (no patient details).")
@@ -305,7 +310,7 @@ def _screen_matches(expected: str, driver: Driver) -> bool:
 
 def is_test_host(host: str) -> bool:
     h = (host or "").lower()
-    return h in SANDBOX_HOSTS or h.endswith(".localhost") or "preview.athenahealth" in h
+    return h in SANDBOX_HOSTS or h.endswith(".localhost")
 
 
 def execute(definition: dict, driver: Driver, params: Dict[str, str], mode: str = "dry_run", approved: bool = False) -> dict:

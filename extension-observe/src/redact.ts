@@ -58,12 +58,21 @@ function althaisHcLabel(text: unknown): string {
 
 interface AlthaisSite { match: string; app: string }
 
+// EHR vendors that don't allow browser tools on their screens: never watched and never worked in, whatever the clinic's
+// settings say. The same words as vendor_blocks.py on the server (tests/test_vendor_blocks.py compares them).
+const ALTHAIS_BLOCKED: string[] = ["athenahealth", "athenanet", "athenaone"];
+function althaisBlocked(host: string): boolean {
+  const h = String(host || "").toLowerCase().split("/")[0];
+  return ALTHAIS_BLOCKED.some((w) => h.includes(w));
+}
+
 // The approved site an address falls under (longest match wins). Same rule as observe.site_for on the server.
 function althaisSiteFor(sites: AlthaisSite[], href: string): AlthaisSite | null {
   let u: URL;
   try { u = new URL(href); } catch (e) { return null; }
   if (u.protocol !== "https:" && u.protocol !== "http:") return null;
   const host = u.host.toLowerCase();
+  if (althaisBlocked(host)) return null;
   let best: AlthaisSite | null = null;
   for (const s of sites || []) {
     const i = s.match.indexOf("/");
@@ -169,4 +178,4 @@ function althaisKnown(href: string): string {
   }
 }
 
-(globalThis as any).AlthaisRedact = { known: althaisKnown, screen: althaisHcScreen, scrub: althaisScrub, sensitive: althaisSensitive, cleanUrl: althaisCleanUrl, hcLabel: althaisHcLabel, siteFor: althaisSiteFor, pattern: althaisPattern, origins: althaisOrigins };
+(globalThis as any).AlthaisRedact = { known: althaisKnown, screen: althaisHcScreen, scrub: althaisScrub, sensitive: althaisSensitive, cleanUrl: althaisCleanUrl, hcLabel: althaisHcLabel, siteFor: althaisSiteFor, blocked: althaisBlocked, pattern: althaisPattern, origins: althaisOrigins };

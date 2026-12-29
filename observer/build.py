@@ -27,6 +27,10 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+if str(HERE.parent) not in sys.path:                # run as a script: the shared rule is one folder up
+    sys.path.insert(0, str(HERE.parent))
+import vendor_blocks  # noqa: E402
+
 SRC = HERE / "src"
 APPS = ("ehr", "clearinghouse", "payer_portal", "other")
 HOST = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
@@ -61,6 +65,8 @@ def check(policy: dict, dev: bool = False) -> dict:
         app = str((d or {}).get("app") or "")
         if not HOST.fullmatch(host) or "*" in host:
             raise PolicyError(f"domains: '{host}' isn't a single host name (no wildcards)")
+        if vendor_blocks.blocked(host):
+            raise PolicyError(f"domains: '{host}': " + vendor_blocks.why(vendor_blocks.blocked(host)))
         if _dev_host(host) and not dev:
             raise PolicyError(f"domains: '{host}' is a test host; build with --dev")
         if app not in APPS:
