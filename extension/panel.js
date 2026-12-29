@@ -63,6 +63,7 @@ async function scan(diag, quiet) {
   if (!tab || !/^https?:/.test(tab.url || "")) throw new Error("Open your EMR claim page in this tab first.");
   let frames = [];
   try { frames = await chrome.webNavigation.getAllFrames({ tabId: tab.id }) || []; } catch (e) {}
+  if ([tab.url, ...frames.map((f) => f.url)].some((u) => AlthaisShared.blocked(u))) { const e = new Error(AlthaisShared.BLOCKED_NOTE); e.blocked = true; throw e; }
   const origins = [...new Set([tab.url, ...frames.map((f) => f.url)].filter((u) => /^(https:|http:\/\/localhost)/.test(u || "")).map((u) => new URL(u).origin + "/*"))];
   if (!origins.length) throw new Error("This page isn't on a secure (https) address, so it can't be read.");
   const has = await chrome.permissions.contains({ origins });
@@ -139,7 +140,8 @@ async function autoScan() {
     readMessage(out, true);
     if (cfg.token) await runCheck(); else reset();
   } catch (e) {
-    if (e.quiet && Date.now() - auto.lastTry > 1500) say("readmsg", "Press Read this page once to allow Althais on this site. After that it reads automatically.");
+    if (e.blocked) say("readmsg", e.message, true);
+    else if (e.quiet && Date.now() - auto.lastTry > 1500) say("readmsg", "Press Read this page once to allow Althais on this site. After that it reads automatically.");
     auto.lastTry = Date.now();
   } finally { auto.busy = false; }
 }

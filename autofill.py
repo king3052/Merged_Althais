@@ -31,6 +31,7 @@ from sqlalchemy import DateTime, Integer, String, Text, select, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 import crypto_box
+import vendor_blocks
 from auth import Base, _org_namespace, current_user, engine, get_db
 
 router = APIRouter()
@@ -273,6 +274,8 @@ def clean_profile(raw: dict) -> dict:
     host = str(raw.get("host") or "").strip().lower()
     if not re.fullmatch(r"[a-z0-9.\-]+(:\d+)?", host):
         raise ValueError("A setup needs the site's host name.")
+    if vendor_blocks.blocked(host):
+        raise ValueError(vendor_blocks.why(vendor_blocks.blocked(host)))
     path = str(raw.get("path") or "/")[:200]
     fields = {}
     for k, d in (raw.get("fields") or {}).items():
@@ -497,6 +500,8 @@ def api_record(request: Request, set: str, index: int, host: str = "", authoriza
         recs = records_of(db, org, set)
     except HTTPException as e:
         return _err(e)
+    if vendor_blocks.blocked(host):
+        return _err(HTTPException(status_code=403, detail=vendor_blocks.why(vendor_blocks.blocked(host))))
     if not 0 <= index < len(recs):
         return _err(HTTPException(status_code=404, detail="No such record."))
     _audit(db, org, who, "autofill.record_used", f"set {set}, {len(recs[index])} fields, {host[:100]}")
@@ -515,6 +520,8 @@ async def api_capture(request: Request, authorization: Optional[str] = Header(No
         if not ok:
             raise HTTPException(status_code=403, detail=why)
         body = await request.json()
+        if vendor_blocks.blocked(body.get("host")):
+            raise HTTPException(status_code=403, detail=vendor_blocks.why(vendor_blocks.blocked(body.get("host"))))
         vals = {k: _norm_value(k, v) for k, v in (body.get("values") or {}).items() if k in FIELD_KEYS and str(v or "").strip()}
         if not vals:
             raise HTTPException(status_code=400, detail="Nothing to capture: no filled fields matched on this page.")

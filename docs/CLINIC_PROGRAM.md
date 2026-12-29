@@ -103,10 +103,12 @@ The path a step used goes into the audit log (`program_path` on dispatch; agent_
 - **Compiling** (admin, Observation period page → Recorded tasks): preconditions per step (right screen, no dialog
   open, exactly one matching control), read-back after every fill, and the stop list.
 - **Running**: `dry_run` first (finds every control, writes nothing); `live` only after a clean dry run, only with a
-  named approver, only on a test host (127.0.0.1 / the mock EMR / athena Preview). Stops and escalates on: a dialog,
+  named approver, only on a test host (127.0.0.1 / the mock EMR). Stops and escalates on: a dialog,
   an unexpected screen, a missing or ambiguous control, a read-back mismatch. The run log holds variable names, never
   values. Each run is audited with mode, outcome, path and approver.
-- **Vendor terms**: hosts for Epic (incl. MyChart), athenaOne (outside Preview), Oracle Health and Experity are blocked
+- **athenahealth is refused outright** (`vendor_blocks.py`), Preview included: it doesn't allow browser add-ons, so no
+  permission can be recorded for it. Use its API.
+- **Vendor terms**: hosts for Epic (incl. MyChart), Oracle Health and Experity are blocked
   unless an admin records the vendor's written permission (`/api/program/vendor-permissions`). Epic's terms are the
   strictest; do not automate an Epic screen without it.
 - **Not built yet**: a per-clinic service account and secret for a live sandbox login (the runner takes an already

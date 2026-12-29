@@ -78,5 +78,14 @@
     (f.lines || []).filter((l) => "tooth" in l).map((l) => [l.code, l.tooth, l.surface, l.quad])]);
   const sev = (s) => (s === "error" || s === "warn" ? s : "info");
 
-  g.AlthaisShared = { DEFAULT_SERVER, KIND_OF, FIX, KIND_LABEL, merge, fingerprint, sev };
+  // EHR vendors that don't allow browser tools on their screens: Althais never reads or fills in there, even if this browser
+  // was allowed to before. The same words as vendor_blocks.py on the server (tests/test_vendor_blocks.py compares them).
+  const BLOCKED = ["athenahealth", "athenanet", "athenaone"];
+  const BLOCKED_NOTE = "athenahealth doesn't allow browser add-ons on its screens, so Althais can't read or fill in this page. Connect athenahealth under Revenue \u203a Connect EMR instead.";
+  const blocked = (address) => {
+    const h = String(address || "").toLowerCase().replace(/^[^/]*\/\//, "").split(/[/?#]/)[0].split("@").pop();
+    return BLOCKED.some((w) => h.includes(w));
+  };
+
+  g.AlthaisShared = { blocked, BLOCKED_NOTE, DEFAULT_SERVER, KIND_OF, FIX, KIND_LABEL, merge, fingerprint, sev };
 })(typeof self !== "undefined" ? self : globalThis);
