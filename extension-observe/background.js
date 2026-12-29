@@ -81,16 +81,24 @@ var Bg;
     Bg.control = control;
     // ── what to observe: content scripts only on approved sites this browser has been granted ──────────────────────
     async function granted(st) {
-        const sites = (st || (await get()).state)?.policy.sites || [];
+        const sites = ((st || (await get()).state)?.policy.sites || []).filter((x) => !R.blocked(x.match)); // some EHR vendors don't allow this at all
         return Promise.all(sites.map(async (x) => ({ ...x, granted: await chrome.permissions.contains({ origins: R.origins(x.match) }) })));
     }
     Bg.granted = granted;
+    // A site allowed before its vendor said no: this browser's permission for it is given back.
+    async function dropBlocked() {
+        const { origins = [] } = await chrome.permissions.getAll();
+        const gone = origins.filter((o) => R.blocked(o.replace(/^[^/]*\/\//, "")));
+        if (gone.length)
+            await chrome.permissions.remove({ origins: gone }).catch(() => false);
+    }
     async function sync() {
+        await dropBlocked();
         const s = await get();
         const st = s.token ? s.state : undefined;
         const want = st && st.observing ? (await granted(st)).filter((x) => x.granted).map((x) => R.pattern(x.match)) : [];
         const have = await chrome.scripting.getRegisteredContentScripts({ ids: ["observer"] });
-        // Frames too: EHRs such as athenaOne draw their screens in frames. Chrome injects only into frames whose own address
+        // Frames too: EHRs such as OpenEMR draw their screens in frames. Chrome injects only into frames whose own address
         // matches an approved site, so a third-party frame inside an approved page is never observed.
         const same = have.length && have[0].allFrames && JSON.stringify([...(have[0].matches || [])].sort()) === JSON.stringify([...want].sort());
         if (!same) {

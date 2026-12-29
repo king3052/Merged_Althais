@@ -87,7 +87,7 @@ def test_epic_is_blocked_without_written_permission(org):
         assert recorder.vendor_of("hosp.epic.com") == "epic" and recorder.vendor_of("mychart.example.org") == "epic"
         ok, why = recorder.vendor_allowed(db, org, "hosp.epic.com")
         assert not ok and "Epic" in why
-        assert recorder.vendor_allowed(db, org, "preview.athenahealth.com")[0]          # the sandbox
+        assert not recorder.vendor_allowed(db, org, "preview.athenahealth.com")[0]      # the test site too (vendor_blocks)
         assert not recorder.vendor_allowed(db, org, "athenanet.athenahealth.com")[0]
         recorder.record_permission(db, org, "epic", "Epic letter 2026-12, signed by the clinic's CIO", "a@x.test")
         assert recorder.vendor_allowed(db, org, "hosp.epic.com")[0]

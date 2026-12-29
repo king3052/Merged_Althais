@@ -1,4 +1,4 @@
-"""A Playwright driver for recorder.execute: drives a real browser page (the mock EMR, athena's sandbox). Finds controls
+"""A Playwright driver for recorder.execute: drives a real browser page (the mock EMR). Finds controls
 by their identity (label + role) only, never by position, in the page and in every frame inside it (EHRs such as
 athenaOne draw their screens in frames); records an opened dialog (alert/confirm) and dismisses it, so the executor stops.
 Takes no screenshots."""

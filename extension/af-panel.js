@@ -11,6 +11,9 @@
   async function tab() { const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }); tabId = t && t.id; return tabId; }
   async function inject() {
     await tab();
+    let urls = [];
+    try { urls = ((await chrome.webNavigation.getAllFrames({ tabId })) || []).map((f) => f.url); } catch (e) {}
+    if (urls.some((u) => AlthaisShared.blocked(u))) { msg(AlthaisShared.BLOCKED_NOTE, true); return false; }
     try { await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ["autofill.js"] }); return true; }
     catch (e) { msg("Althais can't reach this page yet. Press Read page above once and choose Allow, then try again.", true); return false; }
   }

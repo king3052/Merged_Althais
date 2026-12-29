@@ -20,12 +20,26 @@ const isMock = (path) => /^\/static\/mock-(emr|dental)\//.test(path);
 const BUILT_IN = new Set(chrome.runtime.getManifest().host_permissions || []);
 const SCRIPT_ID = "althais-overlay";
 
+// A site allowed before its vendor said no: this browser's permission for it is given back.
+async function dropBlocked() {
+  const gone = ((await chrome.permissions.getAll()).origins || []).filter((o) => S.blocked(o));
+  if (gone.length) await chrome.permissions.remove({ origins: gone }).catch(() => false);
+}
+// The tab, or any frame in it, belongs to a vendor that doesn't allow browser tools.
+async function tabBlocked(tabId) {
+  let urls = [];
+  try { urls.push((await chrome.tabs.get(tabId)).url); } catch (e) {}
+  try { urls = urls.concat(((await chrome.webNavigation.getAllFrames({ tabId })) || []).map((f) => f.url)); } catch (e) {}
+  return urls.some((u) => S.blocked(u));
+}
+
 async function syncScripts() {
+  await dropBlocked();
   const { overlay = true } = await get(["overlay"]);
   try { await chrome.scripting.unregisterContentScripts({ ids: [SCRIPT_ID] }); } catch (e) {}
   if (!overlay) return;
   const perms = await chrome.permissions.getAll();
-  const allowed = (perms.origins || []).filter((o) => !BUILT_IN.has(o) && /^https:\/\//.test(o));
+  const allowed = (perms.origins || []).filter((o) => !BUILT_IN.has(o) && /^https:\/\//.test(o) && !S.blocked(o));
   try {
     await chrome.scripting.registerContentScripts([{ id: SCRIPT_ID, js: ["shared.js", "parse.js", "content.js"], matches: [...new Set([...allowed, ...MOCK])],
       allFrames: true, runAt: "document_idle", persistAcrossSessions: true }]);
@@ -34,6 +48,7 @@ async function syncScripts() {
 
 // Put the overlay into tabs that are already open on a site the biller just allowed (no reload needed).
 async function injectInto(tabId) {
+  if (await tabBlocked(tabId)) return;
   try { await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ["shared.js", "parse.js", "content.js"] }); } catch (e) {}
 }
 // On install or update, put the overlay into tabs that are already open, so nobody has to reload their EMR.
@@ -129,7 +144,7 @@ async function run(tabId) {
   const force = st.force; st.force = false;
   try {
     const cfg = await get(["server", "token", "overlay", "offHosts"]);
-    if (cfg.overlay === false) return;
+    if (cfg.overlay === false || await tabBlocked(tabId)) return;
     let host = "";
     try { host = new URL((await chrome.tabs.get(tabId)).url).host; } catch (e) {}
     if ((cfg.offHosts || []).includes(host)) {                       // the biller hid Althais on this site
@@ -206,6 +221,7 @@ async function afRun(tabId, func, args) {
   return res.map((r) => r.result).filter((x) => x != null);
 }
 async function afRead(tabId) {
+  if (await tabBlocked(tabId)) throw new Error(S.BLOCKED_NOTE);
   try { await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ["autofill.js"] }); }
   catch (e) { throw new Error("Althais can't reach this page yet: open the side panel, press Read page and choose Allow."); }
   const f = await afFields();

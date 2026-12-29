@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 import agent_loop as al
+import vendor_blocks
 from clinic_program import observation, phi
 from clinic_program.models import WorkflowEvent
 from opsintel import models as om
@@ -190,6 +191,8 @@ def set_sites(db: Session, org: str, who: str, sites: List[dict]) -> List[dict]:
         m = ob._norm_match(raw)
         if not m or "." not in m.split("/")[0].split(":")[0] and not m.startswith("localhost"):
             raise GuideError(f"“{raw[:60]}” doesn't look like a web address. Copy it from the browser's address bar.")
+        if vendor_blocks.blocked(m):
+            raise GuideError(vendor_blocks.why(vendor_blocks.blocked(m)))
         m = m.split("/")[0]                                       # the whole site: a pasted deep link would approve one page
         if m not in have:
             keep.append({"match": m, "app": app or m})
