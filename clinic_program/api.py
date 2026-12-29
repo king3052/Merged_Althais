@@ -609,6 +609,27 @@ async def records_look(request: Request, db=Depends(_db)):
     return {"id": j.id, "status": j.status}
 
 
+# ── discovery through Tebra's API (tebra_look.py): a person starts it; it only reads ────────────────────────────────
+@router.get("/api/program/tebra")
+def tebra_state(request: Request, db=Depends(_db)):
+    from clinic_program import tebra_look
+    u, org, bad = _who(request, db, "biller")
+    return bad or tebra_look.state(db, org)
+
+
+@router.post("/api/program/tebra/look")
+def tebra_run(request: Request, db=Depends(_db)):
+    import tebra
+    from clinic_program import tebra_look
+    u, org, bad = _who(request, db, "biller")
+    if bad:
+        return bad
+    try:
+        return tebra_look.run(db, org, u.email)
+    except tebra.TebraError as e:
+        return _err(e)
+
+
 @router.post("/api/program/ehr-jobs/approve")
 async def ehr_jobs_approve(request: Request, db=Depends(_db)):
     from clinic_program import openemr

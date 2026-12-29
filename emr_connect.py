@@ -109,7 +109,7 @@ EMRS = {
     "tebra": {
         "label": "Tebra", "segment": "Independent practices",
         "live": None,
-        "live_state": "A practice's Tebra admin generates a Customer Key; the clinic connects Althais itself.",
+        "live_state": "A practice's Tebra admin asks Tebra for a Customer Key; the clinic then connects Althais itself, once its BAA with Althais is on file.",
         "access": "Customer Key (self-service)",
     },
     # ── dental practice software ── live connections need each vendor's developer or partner program; until then a

@@ -157,6 +157,34 @@
       if (st === 'approved' || st === 'running') recTimer = setTimeout(recRefresh, 1500);
     } catch (x) {}
   }
+  // The same half of discovery for a clinic on Tebra: through Tebra's API, from Althais's server, so no add-on
+  var tebTimer = 0, LISTNAME = { appointments: 'schedule', charges: 'visits and charges', patients: 'patients', payments: 'payments' };
+  function tebHTML(R) {
+    var l = R.look, on = l && l.status === 'running', no = l ? l.lists.filter(function (x) { return !x.ok; }) : [], rows = l ? l.lists.reduce(function (a, x) { return a + x.rows; }, 0) : 0;
+    var btn = R.blocked ? '' : '<button class="btn sm' + (l ? ' ghost' : '') + '"' + (on ? ' disabled' : '') + ' onclick="OpsProgram.tebraLook(this)">' + (on ? 'Looking…' : l ? 'Look again' : R.connected ? 'Look through Tebra' : 'Try it on a made-up practice') + '</button>';
+    var say = R.blocked ? R.blocked
+      : !l ? (R.connected ? 'Reads the schedule, charges, patients and payments through Tebra’s own API and counts what fell through. It can’t change anything in Tebra, and only the counts are kept.' : 'For a clinic on Tebra: reads the schedule, charges, patients and payments through Tebra’s own API, with no add-on. This clinic isn’t connected to Tebra, so this uses a made-up practice.')
+      : on ? (l.now || 'Starting') + '. ' + l.lists.length + ' of ' + R.lists + ' lists read.'
+      : l.status === 'stopped' ? 'It stopped. ' + l.why
+      : 'Read ' + rows.toLocaleString() + ' lines' + (l.seconds > 1 ? ' in ' + mins(l.seconds) : '') + '. ' + (l.found ? 'It found ' + plural(l.found, 'thing') + ' of ' + plural(l.kinds, 'kind') + ', shown below by stage.' : no.length ? '' : 'It found nothing wrong.') + ' Nothing was changed.';
+    return '<div class=panel style="padding:16px 18px"><div class=pg-fh style="align-items:center"><div>' + ORB.who('discovery', '<b>Look through Tebra</b>' + ((l ? l.made_up : !R.connected) ? ' <span class="tag t-gray">made-up practice</span>' : '')) + '<p class="small muted" style="margin-top:8px">' + e(say) + '</p>' +
+      (on ? '' : no.map(function (x) { return '<p class=small style="margin-top:6px"><b>Not read: ' + e(LISTNAME[x.name] || x.name) + '.</b> ' + e(x.why) + '</p>'; }).join('')) + '</div>' + btn + '</div>' +
+      (on ? '<div class=pg-bar role=progressbar aria-label="Lists read" aria-valuemin=0 aria-valuemax=' + R.lists + ' aria-valuenow=' + l.lists.length + '><i style="width:' + Math.round(l.lists.length / R.lists * 100) + '%"></i></div>' : '') + '</div>';
+  }
+  async function tebRefresh() {
+    clearTimeout(tebTimer);
+    var box = document.getElementById('pg-teb');
+    if (!box) return;
+    try {
+      var R = await j('/api/program/tebra');
+      if (!R.connected && !R.can_demo && !R.look) return;
+      var on = R.look && R.look.status === 'running', was = box.dataset.on;
+      box.dataset.on = on ? '1' : '';
+      if (was && !on) return route();                        // what it found is on the page now
+      box.innerHTML = tebHTML(R);
+      if (on) tebTimer = setTimeout(tebRefresh, 1500);
+    } catch (x) {}
+  }
   async function ehrRefresh() {
     clearTimeout(ehrTimer);
     var box = document.getElementById('pg-ehr');
@@ -197,7 +225,7 @@
       (calm.length ? '<details class=pg-more id=pg-calm><summary>Routine work an agent could take (' + calm.length + ')</summary>' + calm.map(card).join('') + '</details>' : '');
     var fixing = S.engineering_cases.length || S.dispatches.length, tech = S.test_mode || S.has_claims;
     return header('Findings', open ? plural(open, 'finding') + ' to look at. Say which are real problems; nothing changes until you do.' : empty ? 'Where the clinic’s time goes, and what’s worth fixing.' : 'You’ve answered everything here. New findings appear as Althais learns more.', btn) +
-      (S.test_mode ? '<div id=pg-rec></div>' : '') + '<div id=pg-ehr></div>' + mapHTML(M) + (empty ? '' : '<h2 id=pg-fixh>What to fix' + (name ? ': ' + e(name.toLowerCase()) : '') + (name ? ' <button class="btn sm ghost" onclick="OpsProgram.stage(\'\')">Show every stage</button>' : '') + '</h2>') + body +
+      (S.test_mode ? '<div id=pg-rec></div>' : '') + '<div id=pg-teb></div><div id=pg-ehr></div>' + mapHTML(M) + (empty ? '' : '<h2 id=pg-fixh>What to fix' + (name ? ': ' + e(name.toLowerCase()) : '') + (name ? ' <button class="btn sm ghost" onclick="OpsProgram.stage(\'\')">Show every stage</button>' : '') + '</h2>') + body +
       (tech ? '<details class=pg-more><summary>For Althais: what was handed to whom, and the agent registry</summary>' + dispatchesHTML() + registryHTML() + '</details>' : fixing ? '<div class=pg-more>' + dispatchesHTML() + '</div>' : '');
   }
 
@@ -335,7 +363,7 @@
   }
 
   window.OpsProgram = {
-    vbc: vbc, ehr: function () { recRefresh(); return ehrRefresh(); },
+    vbc: vbc, ehr: function () { recRefresh(); tebRefresh(); return ehrRefresh(); },
     vbcDecide: act(function (id, d) {
       var reason = d === 'rejected' ? prompt('Why is it rejected? (no patient details)') : '';
       if (d === 'rejected' && !reason) throw new Error('Cancelled.');
@@ -371,6 +399,12 @@
     demoEmr: act(function () { return post('/api/program/demo?dataset=openemr'); }),
     ehrFix: act(function (id) { GO_EHR = true; return post('/api/program/findings/' + id + '/ehr-fix', { base: 'http://localhost:8300', limit: 5 }); }),
     look: act(function () { return post('/api/program/records/look', { base: 'http://localhost:8300' }); }),
+    tebraLook: async function (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Looking…';
+      setTimeout(tebRefresh, 700);                            // follow it while the request is still open
+      try { await post('/api/program/tebra/look', {}); clearTimeout(tebTimer); route(); } catch (x) { alert(x.message); tebRefresh(); }
+    },
     ehrApprove: async function (btn) {
       btn.disabled = true;
       try {

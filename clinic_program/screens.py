@@ -156,6 +156,9 @@ def known(task_key: str) -> Tuple[str, str]:
 
 def stage_of(finding_type: str, task_key: str, screen: str = "") -> str:
     """task_key: the finding's task. screen: for a queue between two roles, the screen the work waits on."""
+    if finding_type.startswith("record_tebra_"):
+        from clinic_program import tebra_look
+        return (tebra_look.ABOUT.get(finding_type[len(tebra_look.PREFIX):]) or ("", "", "", ""))[2]
     if finding_type.startswith("record_"):
         from clinic_program import records
         return (records.ABOUT.get(finding_type[len(records.PREFIX):]) or ("", "", "", ""))[2]

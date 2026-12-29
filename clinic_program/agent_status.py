@@ -108,6 +108,9 @@ def _discovery(db: Session, org: str) -> dict:
 
 def _look(db: Session, org: str) -> Optional[dict]:
     """The Discovery Agent looking through the EHR's lists right now (records.py)."""
+    from clinic_program import tebra_look
+    if tebra_look.running(tebra_look._row(db, org)[1]):
+        return _s("working", "Looking through Tebra")
     J = openemr.EhrJob
     j = db.scalar(select(J).where(J.org_key == org, J.workflow == "openemr_records").order_by(J.id.desc()).limit(1))
     if j is None or j.status != "running" or dt.datetime.utcnow() - j.updated_at >= SILENT:
