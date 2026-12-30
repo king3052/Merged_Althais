@@ -503,6 +503,8 @@ svg.focus .pf-mn:not(.on){opacity:.28}svg.focus .pf-me:not(.on){opacity:.08}svg.
 .ag-g{flex:none;vertical-align:-2px}.ag-r{display:inline-flex;align-items:center;gap:5px}.ag-n{display:inline-flex;align-items:center;gap:7px}
 .ag-h{display:flex;align-items:center;gap:10px}.ag-h .ag-t{display:flex;flex-direction:column;min-width:0}
 @media (prefers-reduced-motion:reduce){.ag-card.working{animation:none}}
+.wait{opacity:0;animation:waitin .2s .15s forwards}.wait i{display:block;height:92px;border-radius:12px;margin-bottom:14px;background:var(--line);opacity:.45}.wait i:nth-child(2){height:190px}
+@keyframes waitin{to{opacity:1}}
 .tm-emp:hover{background:var(--card)}.tm-emp.off{opacity:.65}.tm-emp-h{display:flex;justify-content:space-between;align-items:center;gap:10px}.tm-emp-s{margin-top:auto;padding-top:6px;color:var(--ink2)}
 .tm-kn{border-bottom:1px solid var(--line2);padding:10px 0;font-size:13.5px}.tm-kn>div{margin-bottom:3px}.tm-hist{margin-top:8px;padding-left:10px;border-left:2px solid var(--line)}.tm-hist>div{margin-bottom:6px}
 .tm-kf{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.tm-kf input{min-width:0}.tm-act{margin-bottom:6px}.tm-kf select{flex:0 0 200px}
@@ -665,7 +667,7 @@ async function loadWS(){if(STAFF){window.WSLIST=[];drawWS(ME.org);return}try{con
 function drawWS(org){if(org)$('wsorg').textContent=org;document.querySelector('.wsw').classList.toggle('one',window.WSLIST.filter(w=>w.connected).length<2);const w=window.WSLIST.find(x=>x.key===window.WS);$('wsname').textContent=w?w.label:'All workspaces';
  $('wsmenu').innerHTML=window.WSLIST.map(x=>`<button class="${x.key===window.WS?'on':''}" ${x.connected?'':'disabled'} onclick="setWS('${e(x.key)}')"><b>${e(x.label)}</b><span>${x.connected?x.open+' open problems':'not connected'}</span></button>`).join('')+`<a href="#integrations" onclick="toggleWS(false)">Connect a system…</a>`}
 function toggleWS(on){const m=$('wsmenu');m.hidden=on===false?true:!m.hidden}
-function setWS(k){window.WS=k;try{localStorage.setItem('althais-ws',k)}catch(x){}toggleWS(false);drawWS();route()}
+function setWS(k){window.WS=k;try{localStorage.setItem('althais-ws',k)}catch(x){}toggleWS(false);PAGES={};drawWS();route()}
 document.addEventListener('click',ev=>{if(!ev.target.closest('.wsw'))toggleWS(false)});
 function navHTML(active){$('nav').innerHTML=NAV.map(([g,items])=>`<div class=ng>${g?`<div class=sec>${g}</div>`:''}${items.map(([k,l])=>`<a href="#${k}" class="${k===active?'on':''}" title="${l}">${ico(k,17)}<span class=lbl>${l}</span>${BADGE[k]?`<span class=badge>${BADGE[k]}</span>`:''}</a>`).join('')}</div>`).join('')}
 const THEMES=[['light','sun','Light'],['dark','moon','Dark'],['system','monitor','System']];
@@ -713,7 +715,9 @@ function pathHTML(H,here){const w=H.watching,p=w.progress,n=H.findings_new||0,a=
  const nm={program:'Watch',findings:'Findings',approvals:'Approvals',employees:'Agents'};
  return `<nav class=path aria-label="How a fix happens">${PATH.map((k,i)=>{const t=`<i>${i+1}</i><span><b>${nm[k]}</b><small class="${st[k][1]}">${st[k][0]}</small></span>`,c=k===here?' class=on aria-current=step':'';
   return k==='program'&&!ADMIN?`<span${c}>${t}</span>`:`<a href="#${k}"${c}>${t}</a>`}).join('')}</nav>`}
-async function drawPath(){const x=document.querySelector('nav.path');if(!x)return;try{const H=await (window.HOMEP=j('/api/program/home'));BADGE={findings:H.findings_new||'',approvals:H.approvals||''};const k=(location.hash.slice(1)||'command').split('/')[0];navHTML(lit(ALIAS[k]||k));const y=document.querySelector('nav.path');if(y)y.outerHTML=pathHTML(H,ON_PATH[k])}catch(z){}}
+// now: what just changed here, shown before the server's own numbers are in
+async function drawPath(now){if(!document.querySelector('nav.path'))return;try{if(now)paintPath(Object.assign({},await window.HOMEP,now))}catch(z){}try{paintPath(await (window.HOMEP=j('/api/program/home')))}catch(z){}}
+function paintPath(H){BADGE={findings:H.findings_new||'',approvals:H.approvals||''};const k=(location.hash.slice(1)||'command').split('/')[0];navHTML(lit(ALIAS[k]||k));const y=document.querySelector('nav.path');if(y)y.outerHTML=pathHTML(H,ON_PATH[k])}
 async function vIntelligence(){return header('Graph explorer','How Althais understands, engineers, executes and keeps improving this organization&#39;s operations: its intelligence architecture, knowledge graph, business process, where value is lost, and which agents and models act where.','')+'<div class=iw id=intel></div>'}
 async function vAsk(){return '<div class=cb id=chat></div>'}
 const VIEWS={account:()=>OpsPeople.account(),people:()=>OpsPeople.people(),start:()=>toolView('start'),trials:()=>toolView('trials'),autofill:()=>toolView('autofill'),taskmining:()=>toolView('taskmining'),
@@ -723,17 +727,23 @@ const VIEWS={account:()=>OpsPeople.account(),people:()=>OpsPeople.people(),start
  intelligence:vIntelligence,workflows:()=>PF.workflows(),impact:()=>PF.impact(),integrations:()=>PF.integrations(),observation:()=>OpsObserve.page(),findings:()=>OpsProgram.findings(),program:()=>OpsProgram.period(),vbc:()=>OpsProgram.vbc(),governance:()=>PF.governance()};
 const ALIAS={overview:'command',chat:'ask',agents:'workforce',permissions:'governance',team:'employees','task-mining':'taskmining',observe:'taskmining'};
 const TITLES=Object.assign(Object.fromEntries(NAV.flatMap(g=>g[1])),Object.fromEntries(Object.entries(HIDDEN).map(([k,v])=>[k,v[0]])));
-let ROUTE_N=0;
+let ROUTE_N=0,PAGES={};
+// A click on the menu answers at once: the page as it was last seen (kept in this tab's memory only), or its title and grey bars,
+// until the fresh one is in. It can't be clicked meanwhile (inert), so nobody approves something from an old copy.
+const FRAMED=k=>!!TOOLS[k]||k==='ask'||k==='intelligence';
+const crumb=key=>{const up=HIDDEN[key]?HIDDEN[key][1]:'';return up?`<a class=crumb href="#${up}">← ${e(TITLES[up]||'Back')}</a>`:''};
+function waiting(key){const v=$('view');v.innerHTML=PAGES[location.hash||'#command']||crumb(key)+header(e(TITLES[key]||''),'','')+'<div class=wait role=status aria-label="Loading"><i></i><i></i><i></i></div>';v.inert=true}
 // Messages from the app, instead of the browser's own alert box
 window.alert=t=>{const d=document.createElement('div');d.className='toast';d.setAttribute('role','alert');d.textContent=String(t);document.body.appendChild(d);setTimeout(()=>d.remove(),Math.max(4000,String(t).length*70))};
-async function route(){let [k,arg]=(location.hash.slice(1)||'command').split('/');if(ALIAS[k]){location.replace('#'+ALIAS[k]+(arg?'/'+arg:''));return}
+async function route(moved){let [k,arg]=(location.hash.slice(1)||'command').split('/');if(ALIAS[k]){location.replace('#'+ALIAS[k]+(arg?'/'+arg:''));return}
  const key=VIEWS[k]&&(!STAFF||STAFF_OK.includes(k))?k:'command',n=++ROUTE_N;refreshChrome(key);document.title=(TITLES[key]||'Althais')+' · Althais';
  $('view').classList.toggle('wide',['intelligence','engineering','console'].includes(key));$('view').classList.toggle('full',key==='ask');$('view').classList.toggle('tool',!!TOOLS[key]);
+ const at=location.hash||'#command';if(moved&&!FRAMED(key))waiting(key);
  try{const html=await VIEWS[key](arg);if(n!==ROUTE_N)return;let bar='';if(!STAFF&&key in ON_PATH){try{bar=pathHTML(await window.HOMEP,ON_PATH[key])}catch(x){}if(n!==ROUTE_N)return}
-  const up=HIDDEN[key]?HIDDEN[key][1]:'';$('view').innerHTML=(up?`<a class=crumb href="#${up}">← ${e(TITLES[up]||'Back')}</a>`:'')+html;if(bar){const hd=$('view').querySelector('.head');if(hd)hd.insertAdjacentHTML('afterend',bar)}if($('pg-ehr'))OpsProgram.ehr();if(window.ORB)ORB.refresh();
+  $('view').innerHTML=crumb(key)+html;if(bar){const hd=$('view').querySelector('.head');if(hd)hd.insertAdjacentHTML('afterend',bar)}$('view').inert=false;if(!FRAMED(key))PAGES[at]=$('view').innerHTML;if($('pg-ehr'))OpsProgram.ehr();if(window.ORB)ORB.refresh();
   if(key==='intelligence'&&window.OpsIntel)OpsIntel.mount($('intel'),window.WS);if(key==='ask'&&window.OpsChat)OpsChat.mount($('chat'),arg);
   if(TOOLS[key]){const f=$('toolframe');f.addEventListener('load',()=>skin(f));skin(f)}}
- catch(x){if(n===ROUTE_N)$('view').innerHTML=header(TITLES[key]||'','','')+'<div class="empty err">'+e(x.message)+'</div>'}}
-window.addEventListener('hashchange',()=>{route();document.querySelector('.main').scrollTop=0});
-window.addEventListener('DOMContentLoaded',async()=>{await loadWS();route()});
+ catch(x){if(n===ROUTE_N){$('view').inert=false;$('view').innerHTML=header(TITLES[key]||'','','')+'<div class="empty err">'+e(x.message)+'</div>'}}}
+window.addEventListener('hashchange',()=>{route(true);document.querySelector('.main').scrollTop=0});
+window.addEventListener('DOMContentLoaded',async()=>{const k=(location.hash.slice(1)||'command').split('/')[0];if(!FRAMED(k))waiting(k);await loadWS();route()});
 </script></body></html>"""

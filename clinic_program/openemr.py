@@ -509,14 +509,21 @@ def next_job(db: Session, org: str, staff_ref: str) -> Optional[dict]:
             "approved_by": j.approved_by, "visit": j.visit}
 
 
+LOOK_LOST = "No browser with OpenEMR signed in and the add-on on picked it up, or it was closed before the end."
+
+
+def look_lost(j: EhrJob) -> bool:
+    return j.status in ("approved", "running") and (_now() - j.updated_at).total_seconds() >= 180
+
+
 def start_look(db: Session, org: str, who: str, base: str) -> EhrJob:
     """Discovery's look through the EHR's lists. The person asking for it is the approval: it only reads. One at a time."""
     _test_only(org, base)
     j = db.scalar(select(EhrJob).where(EhrJob.org_key == org, EhrJob.workflow == _records.WORKFLOW["id"], EhrJob.status.in_(("approved", "running"))).order_by(EhrJob.id.desc()))
-    if j is not None and (_now() - j.updated_at).total_seconds() < 180:
+    if j is not None and not look_lost(j):
         return j                                           # already under way
     if j is not None:
-        j.status, j.escalation = "stopped", "The browser went away before it finished."
+        j.status, j.escalation = "stopped", LOOK_LOST
     j = EhrJob(org_key=org, finding_id=0, claim_id="records", workflow=_records.WORKFLOW["id"], visit="", status="approved", approved_by=who[:200], params=seal({"base": base.rstrip("/"), "results": {}}))
     db.add(j)
     db.flush()

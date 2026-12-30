@@ -154,7 +154,7 @@
       REC = st;
       if ((was === 'approved' || was === 'running') && (st === 'done' || st === 'stopped')) return route();      // what it found is on the page now
       box.innerHTML = recHTML(R);
-      if (st === 'approved' || st === 'running') recTimer = setTimeout(recRefresh, 1500);
+      if (st === 'approved' || st === 'running') recTimer = setTimeout(recRefresh, st === 'running' ? 1500 : 4000);
     } catch (x) {}
   }
   // The same half of discovery for a clinic on Tebra: through Tebra's API, from Althais's server, so no add-on
@@ -202,15 +202,29 @@
 
   var SEAT = {};
   window.addEventListener('hashchange', function () { SEAT = {}; });
+  // What the page was last drawn from. Picking a stage or answering a finding redraws from this, with no trip to the server.
+  var MAP = {}, RECR = null, TEBR = null;
   async function findings() {
-    await load();
-    var M = {};
-    try { M = await j('/api/program/map'); } catch (x) {}
+    var none = function () { return null; };
+    var got = await Promise.all([load(), j('/api/program/map').catch(none), j('/api/program/records').catch(none), j('/api/program/tebra').catch(none)]);
+    MAP = got[1] || {}; RECR = got[2]; TEBR = got[3];
+    return findingsHTML();
+  }
+  function leadText() {
     var open = S.findings.filter(function (f) { return f.status === 'proposed'; }).length;
-    var empty = !S.findings.length;
+    return open ? plural(open, 'finding') + ' to look at. Say which are real problems; nothing changes until you do.' : !S.findings.length ? 'Where the clinic’s time goes, and what’s worth fixing.' : 'You’ve answered everything here. New findings appear as Althais learns more.';
+  }
+  function tebShown(R) { return !!R && !!(R.connected || R.can_demo || R.look); }
+  function findingsHTML() {
+    var M = MAP;
     var btn = '<div class=row>' + (S.admin && S.test_mode && !M.steps && !S.has_claims ? '<button class="btn" onclick="OpsProgram.demoFull(this)">Load demo clinic</button>' +
         '<details class=dm-more><summary class="btn ghost">Other demos</summary><div><button class="btn sm ghost" onclick="OpsProgram.demoOffice(this)">Front desk only (smaller)</button><button class="btn sm ghost" onclick="OpsProgram.demo(this)">Load SYNTHETIC clinic</button><button class="btn sm ghost" onclick="OpsProgram.demoEmr(this)">Load OpenEMR demo clinic</button></div></details>' : '') +
       (M.steps || S.has_claims ? '<button class="btn ghost" onclick="OpsProgram.discover(this)">Check again now</button>' : '') + '</div>';
+    return header('Findings', leadText(), btn) +
+      (S.test_mode ? '<div id=pg-rec>' + (RECR ? recHTML(RECR) : '') + '</div>' : '') + '<div id=pg-teb' + (TEBR && TEBR.look && TEBR.look.status === 'running' ? ' data-on=1' : '') + '>' + (tebShown(TEBR) ? tebHTML(TEBR) : '') + '</div><div id=pg-ehr></div><div id=pg-body>' + bodyHTML() + '</div>';
+  }
+  function bodyHTML() {
+    var M = MAP, empty = !S.findings.length;
     // new ones first. A card keeps its place while you're on the page, so the next button is where you just clicked
     var rank = { proposed: 0, confirmed: 1, dispatched: 2, resolved: 3 }, by = function (f) { return SEAT[f.id] != null ? SEAT[f.id] : 1000 + (rank[f.status] == null ? 4 : rank[f.status]); };
     var list = S.findings.slice().sort(function (a, b) { return by(a) - by(b); });
@@ -224,9 +238,22 @@
     var body = empty ? '<div class="hm-list hm-ok"><i style="background:var(--muted)"></i><span>Nothing found yet. ' + (M.steps ? 'Althais needs to see a task a couple of dozen times before it says anything about it.' : S.admin ? '<a href="#program" style="text-decoration:underline">Set up watching</a> and findings appear here after the first night.' : 'Findings appear here once your clinic’s admin sets up watching.') + '</span></div>' : (here.length ? here.map(card).join('') : '<div class="hm-list hm-ok"><i style="background:var(--muted)"></i><span>Nothing to fix in this part of the clinic.</span></div>') +
       (calm.length ? '<details class=pg-more id=pg-calm><summary>Routine work an agent could take (' + calm.length + ')</summary>' + calm.map(card).join('') + '</details>' : '');
     var fixing = S.engineering_cases.length || S.dispatches.length, tech = S.test_mode || S.has_claims;
-    return header('Findings', open ? plural(open, 'finding') + ' to look at. Say which are real problems; nothing changes until you do.' : empty ? 'Where the clinic’s time goes, and what’s worth fixing.' : 'You’ve answered everything here. New findings appear as Althais learns more.', btn) +
-      (S.test_mode ? '<div id=pg-rec></div>' : '') + '<div id=pg-teb></div><div id=pg-ehr></div>' + mapHTML(M) + (empty ? '' : '<h2 id=pg-fixh>What to fix' + (name ? ': ' + e(name.toLowerCase()) : '') + (name ? ' <button class="btn sm ghost" onclick="OpsProgram.stage(\'\')">Show every stage</button>' : '') + '</h2>') + body +
+    return mapHTML(M) + (empty ? '' : '<h2 id=pg-fixh>What to fix' + (name ? ': ' + e(name.toLowerCase()) : '') + (name ? ' <button class="btn sm ghost" onclick="OpsProgram.stage(\'\')">Show every stage</button>' : '') + '</h2>') + body +
       (tech ? '<details class=pg-more><summary>For Althais: what was handed to whom, and the agent registry</summary>' + dispatchesHTML() + registryHTML() + '</details>' : fixing ? '<div class=pg-more>' + dispatchesHTML() + '</div>' : '');
+  }
+  // Redraw the map and the list where they are: the page doesn't move, and opened cards stay open. False when Findings isn't on screen.
+  function redraw() {
+    var box = document.getElementById('pg-body');
+    if (!box || !S) return false;
+    var open = [].map.call(box.querySelectorAll('.pg-f details[open]'), function (d) { return d.closest('.pg-f').id; }), more = [].map.call(box.querySelectorAll('details.pg-more'), function (d) { return d.open; });
+    var at = document.activeElement && box.contains(document.activeElement) ? document.activeElement.getAttribute('onclick') : '';
+    box.innerHTML = bodyHTML();
+    var lead = document.querySelector('#view .head .lead');
+    if (lead) lead.textContent = leadText();
+    open.forEach(function (id) { var c = document.getElementById(id), d = c && c.querySelector('details'); if (d) d.open = true; });
+    [].forEach.call(box.querySelectorAll('details.pg-more'), function (d, i) { if (more[i]) d.open = true; });
+    if (at) { var b = [].filter.call(box.querySelectorAll('button'), function (x) { return x.getAttribute('onclick') === at; })[0]; if (b) b.focus({ preventScroll: true }); }
+    return true;
   }
 
   // ── Observation period ─────────────────────────────────────────────────────────────────────────────────────
@@ -371,8 +398,8 @@
     }),
     vbcDemo: act(function () { return post('/api/program/vbc/demo'); }),
     demoFull: act(function () { return post('/api/program/demo?dataset=full'); }),
-    stage: function (id) { STAGE = STAGE === id ? '' : id; if (location.hash !== '#findings') location.hash = 'findings'; else route(); },
-    allRows: function () { ALLROWS = true; route(); },
+    stage: function (id) { STAGE = STAGE === id ? '' : id; if (location.hash !== '#findings') location.hash = 'findings'; else if (!redraw()) route(); },
+    allRows: function () { ALLROWS = true; if (!redraw()) route(); },
     demoOffice: act(function () { return post('/api/program/demo?dataset=office'); }),
     // Where a clinic that hasn't started (or is waiting) should go next; '' once there's something to look at
     nextStep: async function () {
@@ -395,7 +422,7 @@
           open.map(function (f) { return '<a class=dm-fx href="#findings" onclick="OpsProgram.show(' + f.id + ')"><span>' + e(f.title) + '</span><b>' + (f.estimated_hours_per_month ? f.estimated_hours_per_month + ' h/mo' : f.estimated_dollars ? money(f.estimated_dollars) + '/mo' : 'a wait') + '</b>' + pill(f.status) + '</a>'; }).join('') + '</div>' : '');
       } catch (x) { return ''; }
     },
-    show: function (id, n) { var c = document.getElementById('pg-f' + id); if (!c && (n || 0) < 20) { if (!n) location.hash = 'findings'; setTimeout(function () { OpsProgram.show(id, (n || 0) + 1); }, 200); } if (!c && STAGE) { STAGE = ''; route(); } if (c) { var d = c.closest('details:not([open])'); if (d) d.open = true; c.scrollIntoView({ block: 'center', behavior: 'smooth' }); c.classList.add('hl'); setTimeout(function () { c.classList.remove('hl'); }, 2400); } },
+    show: function (id, n) { var c = document.getElementById('pg-f' + id); if (!c && (n || 0) < 20) { if (!n) location.hash = 'findings'; setTimeout(function () { OpsProgram.show(id, (n || 0) + 1); }, 200); } if (!c && STAGE) { STAGE = ''; if (redraw()) c = document.getElementById('pg-f' + id); else route(); } if (c) { var d = c.closest('details:not([open])'); if (d) d.open = true; c.scrollIntoView({ block: 'center', behavior: 'smooth' }); c.classList.add('hl'); setTimeout(function () { c.classList.remove('hl'); }, 2400); } },
     demoEmr: act(function () { return post('/api/program/demo?dataset=openemr'); }),
     ehrFix: act(function (id) { GO_EHR = true; return post('/api/program/findings/' + id + '/ehr-fix', { base: 'http://localhost:8300', limit: 5 }); }),
     look: act(function () { return post('/api/program/records/look', { base: 'http://localhost:8300' }); }),
@@ -423,11 +450,20 @@
       btn.disabled = false;
     },
     findings: findings, period: period,
-    decide: act(function (id, d) {
+    decide: async function (id, d, b) {
       var box = document.getElementById('pg-why' + id), note = d === 'rejected' ? box.value.trim() : '';
-      if (d === 'rejected' && !note) { box.focus(); throw new Error('Say why, so Althais learns what’s normal here.'); }
-      return post('/api/program/findings/' + id + '/decide', { decision: d, note: note });
-    }),
+      if (d === 'rejected' && !note) { box.focus(); return alert('Say why, so Althais learns what’s normal here.'); }
+      if (b) b.disabled = true;
+      try {
+        var f = (await post('/api/program/findings/' + id + '/decide', { decision: d, note: note })).finding;
+        S.findings = S.findings.filter(function (x) { return x.id !== id || d !== 'rejected'; }).map(function (x) { return x.id === id ? Object.assign({}, x, f, { decision: d }) : x; });
+        if (!redraw()) return;                                  // they've moved to another page
+        drawPath({ findings_new: S.findings.filter(function (x) { return x.status === 'proposed'; }).length });
+        var got = await Promise.all([load(), j('/api/program/map')]);         // the counts per stage follow
+        MAP = got[1];
+        if (!document.querySelector('#pg-body .pg-no')) redraw();              // unless they're typing a reason by now
+      } catch (x) { alert(x.message); if (b) b.disabled = false; }
+    },
     no: function (id) {                                       // ask why, in the card
       var b = document.getElementById('pg-no' + id);
       b.innerHTML = '<div class=pg-no><input id="pg-why' + id + '" maxlength=300 placeholder="Why isn’t this a problem here? (no patient details)"><button class="btn sm" onclick="OpsProgram.decide(' + id + ',\'rejected\',this)">Save</button><button class="btn sm ghost" onclick="this.parentNode.remove()">Cancel</button></div>';
