@@ -18,7 +18,7 @@ from sqlalchemy.orm import sessionmaker
 import agent_loop as al
 import agent_rollout as ro
 
-BIN = (sorted(glob.glob("/usr/lib/postgresql/*/bin")) or [""])[-1]
+BIN = os.environ.get("PG_BIN") or (sorted(glob.glob("/usr/lib/postgresql/*/bin")) or [""])[-1]
 PORT = 55439
 
 

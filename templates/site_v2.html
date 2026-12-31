@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{{ page.name }} | Althais</title>
-  <meta name="description" content="{{ page.sub }}" />
+  <meta name="description" content="{{ page.meta or page.sub }}" />
   <meta property="og:title" content="{{ page.name }} | Althais" />
-  <meta property="og:description" content="{{ page.sub }}" />
+  <meta property="og:description" content="{{ page.meta or page.sub }}" />
   <meta property="og:type" content="website" />
   <meta property="og:image" content="{{ request.base_url }}static/og/althais-og.png" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -21,13 +21,14 @@
   <link rel="stylesheet" href="/static/landing/landing.css?v={{ asset_v }}" />
   <link rel="stylesheet" href="/static/landing/product.css?v={{ asset_v }}" />
   <link rel="stylesheet" href="/static/landing/explore.css?v={{ asset_v }}" />
+  {% if page.cream %}<link rel="stylesheet" href="/static/landing/cream.css?v={{ asset_v }}" />{% endif %}
 </head>
 <body class="pp-body">
 {% import "_v2_parts.html" as v2 %}{% set ICONS = v2.ICONS %}{% set ARROW = v2.ARROW %}{% set mock = v2.mock %}
 {% set CENTER = ["timeline","loop","tiers","faq","calc","cases","matrix","table","curve","stats","quote","story","people"] %}
 {% set CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' %}
 
-<div id="top" class="pp sv pp-{{ page.key }}{% if page.light %} sv-light{% endif %}" style="--accent:#326574;{% for k, v in theme.vars.items() %}--{{ k }}:{{ v }};{% endfor %}">
+<div id="top" class="pp sv pp-{{ page.key }}{% if page.light %} sv-light{% endif %}{% if page.cream %} cream-page{% endif %}" style="--accent:#326574;{% for k, v in theme.vars.items() %}--{{ k }}:{{ v }};{% endfor %}">
 {% set logo_href = "/" %}{% include "_home_nav.html" %}
 
 <main>
@@ -35,8 +36,9 @@
 <section class="sv-lhero">
   <span class="pp-eyebrow">{{ page.name }}</span>
   <h1>{{ page.title }}</h1>
-  <p>{{ page.sub }}</p>
-  <div class="pp-btns">{% for label, href in page.light_ctas %}<a href="{{ href }}" class="pp-btn {% if loop.first %}sv-btn-dark{% else %}sv-btn-line{% endif %}">{{ label }}</a>{% endfor %}</div>
+  {% if page.sub %}<p>{{ page.sub }}</p>{% endif %}
+  {% if page.light_ctas %}<div class="pp-btns">{% for label, href in page.light_ctas %}<a href="{{ href }}" class="pp-btn {% if loop.first %}sv-btn-dark{% else %}sv-btn-line{% endif %}">{{ label }}</a>{% endfor %}</div>{% endif %}
+{% if page.logos %}<ul class="sv-logos">{% for file, org in page.logos %}<li><img src="/static/landing/img/{{ file }}" alt="{{ org }}"></li>{% endfor %}</ul>{% endif %}
 </section>
 {% else %}
 <section class="pp-hero">
@@ -288,8 +290,9 @@
   <img src="/static/landing/img/cta-glow.jpg" alt="" class="cta-bg">
   <div class="cta-shade" aria-hidden="true"></div>
   <div class="cta-in">
-    <h2>Unlock operational value</h2>
-    <div class="cta-btns"><a href="/demo" class="cta-pri">Request a demo</a><a href="/pilot" class="cta-sec">Join Althais</a></div>
+    <h2>Build intelligence that is yours.</h2>
+    <p style="margin:20px auto 0; max-width:620px; font-size:19px; line-height:1.45; color:#FFFFFF">The future of intelligence belongs to the businesses that use it.</p>
+    <div class="cta-btns"><a href="/pilot" class="cta-pri">Get started</a><a href="/contact" class="cta-sec">Talk to our team</a></div>
   </div>
 </section>{% endif %}
 </main>

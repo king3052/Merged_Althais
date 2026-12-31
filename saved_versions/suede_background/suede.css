@@ -1,0 +1,109 @@
+/* Homepage in brown suede. A layer on top of landing.css: remove this stylesheet and the "suede" class in landing.html to undo it. */
+body:has(.suede){background:#2C1A10}
+.page.suede{--ink:#F6EADB;--body:#E6D5C2;--soft:#D9C5AF;--line-strong:rgba(246,234,219,.35);--btn:#F6EADB;--btn-fg:#2B1A10;--cream:#F6EADB;background:#2C1A10 url(img/suede-dark.jpg) 0 0/1024px;color:var(--cream)}
+.suede [data-ref="hero"],.suede [data-ref="hero"] h1+p{color:var(--cream) !important}
+.suede #products,.suede .ind,.suede .agents-sec,.suede div:has(>#stories){background:transparent !important}
+.suede .agents-h,.suede .ind h2,.suede .ind-t,.suede .ind-more,.suede .ind-list,.suede [data-ref="trusted"] p{color:var(--cream) !important}
+.suede .agents-sub,.suede .agents-eyebrow,.suede .ind-d{color:var(--body)}
+/* header: same suede, the open menus stay white and readable */
+.suede .topnav{background:#2C1A10 url(img/suede-dark.jpg) 0 0/1024px}
+.suede .topnav>div>a[aria-label] span,.suede .tn-tab,.suede .signin{color:var(--cream) !important}
+.suede .topnav>div>a[aria-label] img{filter:invert(1) sepia(.25)}
+.suede .tn-tab:hover,.suede .nav-dd.open .tn-tab,.suede .navlink:hover{background:rgba(246,234,219,.12)}
+.suede a.ink{background:var(--cream) !important;color:#2B1A10 !important}.suede a.ink:hover{background:#FFFFFF !important;color:#2B1A10 !important}
+.suede [data-ref="hero"] a:not(.ink){border-color:var(--cream) !important;color:var(--cream) !important}
+/* logos: dark ink turned light; white parts drop out against the suede */
+.suede .logo-track img{filter:invert(1);mix-blend-mode:screen}
+/* capability list */
+.suede .ind-item,.suede .ind-item:last-of-type{border-color:rgba(246,234,219,.45)}.suede .ind-item.on{border-top-color:transparent}
+.suede .ind-item.on::before{background:linear-gradient(90deg,#E9B98A,#F6EADB)}
+.suede .ind-item:not(.on) .ind-t:hover,.suede .ind-more:hover{color:#E9B98A !important}
+.suede .ind-all{border-color:var(--cream);color:var(--cream)}.suede .ind-all:hover{background:var(--cream);color:#2B1A10}
+/* testimonials: cream cards on suede */
+.suede .story{background:#F4EADC}.suede .story,.suede .story:hover,.suede .story *{color:#2B1A10}
+.suede .st-btn{border-color:var(--cream);color:var(--cream)}.suede .st-btn:hover:not(:disabled){background:var(--cream);color:#2B1A10}
+.suede .foot{background:rgba(24,12,5,.5) !important}
+.suede .foot span{color:#D9C5AF !important}
+.suede [data-ref="card2"] a.ink{background:#2B1A10 !important;color:#F6EADB !important}
+.suede{isolation:isolate}.suede .nap{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.suede .pl-stats{flex:none}
+
+/* ---- pictures, cards and panels: browns and creams in place of the blues, purples, teals and greens ---- */
+.suede .hero-panel{background:#5A3822}
+.suede .hero-panel>img{content:url(img/hero-silk-brown.jpg);filter:none !important}
+.suede .clinics>div:nth-child(1)>img{content:url(img/hero-art-brown.jpg)}
+.suede .clinics,.suede .clinics>div:not([aria-hidden]){background:#150B06 !important}
+.suede .clinics>div:nth-child(1)>div:nth-of-type(1){background:linear-gradient(90deg,rgba(21,11,6,.82) 0%,rgba(21,11,6,.55) 42%,rgba(21,11,6,.05) 85%),linear-gradient(180deg,rgba(21,11,6,0) 35%,rgba(21,11,6,.65) 100%) !important}
+.suede .clinics>div:nth-child(2)>div{background:radial-gradient(120% 100% at 55% 45%,rgba(21,11,6,0) 50%,rgba(21,11,6,.55) 100%),linear-gradient(90deg,rgba(21,11,6,.6) 0%,rgba(21,11,6,0) 18%) !important}
+.suede [data-ref="card0"],.suede [data-ref="card1"]{background:#1A0E08 !important}
+.suede [data-ref="card2"]{background:#F1E4D2 !important}
+.suede [data-ref="card0"]>img{content:url(img/card-lumen-brown.svg)}
+.suede [data-ref="card1"]>img{content:url(img/card-sphere-brown.svg)}
+.suede [data-ref="card2"]>img{content:url(img/card-silk-cream.jpg)}
+.suede [data-ref="globe"]{filter:sepia(.55)}
+.suede .win{background:linear-gradient(180deg,rgba(48,31,21,.93),rgba(33,20,13,.95))}
+.suede .win.glass{background:linear-gradient(180deg,rgba(48,31,21,.66),rgba(26,15,9,.76))}
+.suede .mx-scan{background:linear-gradient(90deg,transparent,rgba(240,205,165,.22),transparent)}
+/* chart panels */
+.suede .ind-panel,.suede .ind-panel:has(.ind-chat){--gc:rgba(140,96,60,.2);background-color:#E9D8C2}
+.suede .ind-chat{background:#FDF9F3;border-color:rgba(140,96,60,.28)}
+/* animated characters */
+.suede .colony{background:linear-gradient(180deg,#FBF4EA 0%,#F1E4D2 100%);border-color:#E3CFB6}
+.suede .colony-tip,.suede .colony-count,.suede .colony-count b{color:#2B1A10;border-color:rgba(90,55,30,.14)}
+.suede .colony-tip,.suede .colony-count{box-shadow:0 10px 30px rgba(90,55,30,.1)}
+.suede .colony-count small{color:#7A5A42}.suede .ct-chip{background:#5A3822}
+/* small purple and blue tags in the hero window */
+.suede .op-ag i.new{background:#B07A4C}.suede .op-ag-new b{color:#8A5630}.suede .op-ag-new.flash{background:#F6EBDD}
+.suede .op-list li.agent .op-tag,.suede .op-list li.opt .op-tag{background:#F3E4D2;color:#7E4E2A}
+.suede .op-list li.agent .op-ic,.suede .op-list li.opt .op-ic{background:#F8EDE0}
+.suede .op-list li.agent .op-ic::after,.suede .op-list li.opt .op-ic::after{background-color:#9A6238}
+/* closing banner */
+.suede .cta-band{background:#2B1A10}
+.suede .cta-bg{content:url(img/cta-glow-brown.jpg);filter:none}
+.suede .cta-shade{background:radial-gradient(70% 60% at 50% 50%,rgba(26,14,8,.5),rgba(26,14,8,.12) 70%)}
+/* chart lines and leftover teal and purple marks */
+.suede [stop-color="#2F7D8E"]{stop-color:#9A5B2E}.suede [stroke="#2F7D8E"]{stroke:#9A5B2E}.suede [fill="#2F7D8E"]{fill:#9A5B2E}
+.suede .vw-chart .pl-pulse,.suede .vw-chart .xd,.suede .vw-chart .lc-gap,.suede .vw-chart .lc-sav,.suede .rl-flow .dt,.suede .rl-flow .dv{fill:#9A5B2E}
+.suede .lc-legend i,.suede .lc-legend i.lg-grn{border-top-color:#9A5B2E}.suede .lc-legend i.lg-old{border-top-color:#B5A28F}
+.suede .ops-n:hover rect,.suede .ops-ln,.suede .ops-ring,.suede .rl-flow .lb{stroke:#9A5B2E}.suede .rl-flow .nd.hl rect{fill:#F8EDE0;stroke:#9A5B2E}
+.suede .em-plus,.suede .em-ic,.suede .rl-ic{background:#F8EDE0;color:#9A5B2E}.suede .em-mark{color:#9A5B2E}
+.suede .op-bar i.run{background:#9A6238}.suede .op-st.gen{background:#F3E4D2;color:#7E4E2A}.suede .op-st.gen i{background:#B07A4C}
+.page.suede .ind-grid .ind-panel.ind-panel.ind-panel{--gc:rgba(140,96,60,.2);background-color:#E9D8C2}
+.suede .ind-chat .pa-tag{background:#F3E4D2;color:#7E4E2A;border-color:#E3CFB6}
+.suede .mx-card.mx-rec{background:rgba(214,164,118,.12);border-color:rgba(226,184,142,.4)}
+.suede .ag-deploy .now{background:rgba(214,164,118,.2);border-color:#D9AE83}.suede .ag-deploy .now i{background:#E9B98A}
+.suede .vault-h .nb{background:#1A0E08}
+/* black areas of the two drawings let the brown behind them show */
+.suede [data-ref="flow"],.suede [data-ref="globe"]{mix-blend-mode:screen}
+.suede .clinics>div:nth-child(2){background:#24130B !important}.suede [data-ref="card1"]{background:#24130B !important}
+/* no drifting grid behind the headline */
+.suede [data-ref="canvas"]{display:none !important}
+/* behind the dashboard and the chart cards: one soft light on plain cream, no silk and no graph paper */
+.suede .hero-panel>img{display:none !important}
+.suede .hero-panel,.page.suede .ind-grid .ind-panel.ind-panel.ind-panel{--gc:transparent;background:radial-gradient(85% 95% at 50% 0%,#F8EFE1 0%,rgba(248,239,225,0) 100%),#E8D9C3;box-shadow:none}
+.suede .app{box-shadow:0 40px 80px -28px rgba(70,42,22,.5),0 0 0 1px rgba(16,7,2,.08)}
+.suede .ind-chat{box-shadow:0 26px 50px -24px rgba(70,42,22,.42)}
+/* "Intelligence built around your business": one continuous band on the suede (drawing: strands.js) */
+.suede .clinics,.suede .clinics>div:not([aria-hidden]){background:transparent !important}
+.suede .clinics>div:nth-child(1){z-index:1}
+.suede .clinics>div:nth-child(1)>img,.suede .clinics>div:nth-child(1)>div[aria-hidden],.suede .clinics>div:nth-child(2)>div,.suede .clinics>div[aria-hidden]{display:none !important}
+.suede .clinics>div:nth-child(2){display:block !important;position:absolute !important;inset:0;-webkit-mask-image:linear-gradient(180deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(180deg,transparent,#000 14%,#000 86%,transparent)}
+.suede [data-ref="flow"]{mix-blend-mode:normal}
+.suede .clinics h2,.suede .clinics span{color:var(--cream) !important}.suede .clinics p{color:var(--body) !important}
+.suede .clinics a{background:var(--cream) !important;color:#2B1A10 !important}.suede .clinics a:hover{background:#FFFFFF !important}
+/* ---- rhythm: dark suede and cream suede take turns down the page ---- */
+.page.suede .clinics.clinics,.page.suede .ind.ind,.page.suede #stories#stories{background:#F1E7D7 url(img/suede-ivory.jpg) 0 0/1024px !important;--ink:#2B1A10;--body:#5A4333;--soft:#6B5342;--line-strong:rgba(43,26,16,.3)}
+.suede .clinics h2,.suede .clinics span,.page.suede .ind h2,.page.suede .ind .ind-t,.page.suede .ind .ind-more,.page.suede .ind .ind-list,.page.suede #stories h2{color:#2B1A10 !important}
+.suede .clinics p,.page.suede .ind .ind-d,.page.suede .ind .agents-sub{color:#5A4333 !important}
+.suede .clinics a,.page.suede .ind .ind-all:hover{background:#2B1A10 !important;color:#F6EADB !important}.suede .clinics a:hover{background:#4A2F1E !important;color:#FFFFFF !important}
+.page.suede .ind .ind-item,.page.suede .ind .ind-item:last-of-type{border-color:rgba(43,26,16,.28)}.page.suede .ind .ind-item.on{border-top-color:transparent}
+.page.suede .ind .ind-item.on::before{background:linear-gradient(90deg,#9A5B2E,#2B1A10)}
+.page.suede .ind .ind-item:not(.on) .ind-t:hover,.page.suede .ind .ind-more:hover{color:#9A5B2E !important}
+.page.suede .ind .ind-all{border-color:#2B1A10;color:#2B1A10}
+/* on cream, the chart panel turns brown so it stands out */
+.page.suede .ind .ind-grid .ind-panel.ind-panel.ind-panel{background:radial-gradient(85% 95% at 50% 0%,rgba(226,190,152,.5) 0%,rgba(168,122,84,.28) 45%,rgba(90,58,36,0) 100%),#4A2F1E}
+.page.suede #stories{padding-bottom:112px !important}.page.suede .cta-band{margin-top:0}
+.page.suede #stories .story{background:#FFFBF4;box-shadow:0 1px 0 rgba(90,55,30,.08),0 18px 40px -28px rgba(70,42,22,.45)}
+.page.suede #stories .st-btn{border-color:#2B1A10;color:#2B1A10}.page.suede #stories .st-btn:hover:not(:disabled){background:#2B1A10;color:#F6EADB}
+@media (max-width:900px){.page.suede #stories{padding-bottom:72px !important}}
+.suede .tr-more:hover{background:rgba(246,234,219,.12)}

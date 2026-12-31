@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Our Story | Althais</title>
-  <meta name="description" content="Why we're building Althais: an agentic platform that gives healthcare teams their time back." />
-  <meta property="og:title" content="Our Story | Althais" />
-  <meta property="og:description" content="Why we're building Althais: an agentic platform that gives healthcare teams their time back." />
+  <title>About | Althais</title>
+  <meta name="description" content="Althais builds the infrastructure for businesses to create, optimize, and own their intelligence." />
+  <meta property="og:title" content="About | Althais" />
+  <meta property="og:description" content="Althais builds the infrastructure for businesses to create, optimize, and own their intelligence." />
   <meta property="og:type" content="website" />
   <meta property="og:image" content="{{ request.base_url }}static/og/althais-og.png" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -33,8 +33,8 @@
 <!-- hero: light, centred -->
 <section class="ab-hero">
   <span class="pp-eyebrow">About</span>
-  <h1>Where healthcare work meets real intelligence</h1>
-  <p>Althais is an agentic platform that helps healthcare organizations run more efficiently, so the people who care for patients can spend their time doing it.</p>
+  <h1>Intelligence should belong to the businesses that use it</h1>
+  <p>Althais builds intelligence around the way businesses operate, transforming proprietary data, knowledge, and workflows into intelligent systems that organizations can own and control.</p>
 </section>
 
 <!-- mission, with floating shapes -->
@@ -42,7 +42,7 @@
   <div class="ab-mission-in">
     <div class="ab-mission-t rv">
       <span class="pp-eyebrow">Our mission</span>
-      <p>Clinicians didn't train for years to spend their evenings typing notes and fixing claims. We believe AI's best use in healthcare is giving people their time back, by understanding how an organization really works and quietly taking the busywork off their plate.</p>
+      <p>Every business knows things no one else does: how its work gets done, what its customers need, which decisions matter. We believe that knowledge should become intelligence the business owns, not something it rents from someone else.</p>
     </div>
     <div class="ab-blobs" aria-hidden="true">
       <span class="ab-b b1"></span><span class="ab-b b2"></span><span class="ab-b b3"></span><span class="ab-b b4"></span><span class="ab-b b5"></span>
@@ -55,7 +55,7 @@
 <section class="ab-story">
   <div class="pp-wrap">
     <span class="pp-eyebrow rv">Our story</span>
-    <h2 class="pp-h2 rv">From the paperwork problem to an agentic platform</h2>
+    <h2 class="pp-h2 rv">From one hard problem to a platform for every business</h2>
     <div class="ab-stack">
 
       <article class="ab-card c1" style="--i:0">
@@ -77,7 +77,7 @@
         <span class="pp-eyebrow ab-tag">The founding</span>
         <div class="ab-card-l">
           <h3>Built for the people doing the work</h3>
-          <p>Althais started with a simple idea: build the layer between the visit and the payment that we wished existed, so clinicians and their teams get their evenings back.</p>
+          <p>Althais started in healthcare with a simple idea: understand how the work really happens, then build the layer between the visit and the payment that we wished existed.</p>
         </div>
         <div class="ab-card-r">
           <div class="ab-backed">
@@ -108,13 +108,13 @@
       <article class="ab-card c4" style="--i:3">
         <span class="pp-eyebrow ab-tag">Today</span>
         <div class="ab-card-l">
-          <h3>Agentic AI for healthcare operations</h3>
-          <p>Today Althais understands how healthcare organizations operate, identifies inefficiencies, and deploys specialized agents to automate the work, with people in control.</p>
+          <h3>Intelligence for how every business operates</h3>
+          <p>What we learned applies far beyond the clinic. Today we are building the infrastructure for businesses to create, optimize, and own their intelligence. Healthcare remains our first market.</p>
           <a href="/how-it-works" class="pp-more">See how it works {{ ARROW | safe }}</a>
         </div>
         <div class="ab-card-r">
           <div class="ab-agents">
-            {% for ini, name, role in [("E", "Verify tomorrow's eligibility", "Patient access agent"), ("C", "Check claims before sending", "Revenue cycle agent"), ("R", "Request missing referral notes", "Intake agent")] %}
+            {% for ini, name, role in [("F", "Match invoices to orders", "Financial operations"), ("D", "Pull key terms from contracts", "Document intelligence"), ("C", "Check claims before sending", "Healthcare operations")] %}
             <div class="ab-agent a{{ loop.index }}"><span class="ab-av">{{ ini }}</span><span class="ab-an"><b>{{ name }}</b><em>{{ role }}</em></span><span class="ab-run">Run <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11l6-6M6 5h5v5"/></svg></span></div>
             {% endfor %}
           </div>
@@ -129,7 +129,7 @@
   <div class="pp-wrap">
     <h2 class="pp-h2 rv">Keep exploring</h2>
     <div class="sv-links">
-      {% for eb, t, x, href, go in [("Careers", "Work with us", "We're a small team building software that takes paperwork off clinicians' plates.", "/careers", "See careers"),
+      {% for eb, t, x, href, go in [("Careers", "Work with us", "We're a small team building the infrastructure for businesses to own their intelligence.", "/careers", "See careers"),
                                     ("Contact", "Talk to the founders", "We're a small team and read every message.", "/contact", "Get in touch"),
                                     ("Platform", "See how it works", "From discovery to deployment, in five stages.", "/how-it-works", "How it works")] %}
       <a class="sv-link rv" href="{{ href }}"><span class="pp-eyebrow">{{ eb }}</span><h3>{{ t }}</h3><p>{{ x }}</p><span class="pp-more">{{ go }} {{ ARROW | safe }}</span></a>
@@ -151,8 +151,9 @@
   <img src="/static/landing/img/cta-glow.jpg" alt="" class="cta-bg">
   <div class="cta-shade" aria-hidden="true"></div>
   <div class="cta-in">
-    <h2>Unlock operational value</h2>
-    <div class="cta-btns"><a href="/demo" class="cta-pri">Request a demo</a><a href="/pilot" class="cta-sec">Join Althais</a></div>
+    <h2>Build intelligence that is yours.</h2>
+    <p style="margin:20px auto 0; max-width:620px; font-size:19px; line-height:1.45; color:#FFFFFF">The future of intelligence belongs to the businesses that use it.</p>
+    <div class="cta-btns"><a href="/pilot" class="cta-pri">Get started</a><a href="/contact" class="cta-sec">Talk to our team</a></div>
   </div>
 </section>
 </main>

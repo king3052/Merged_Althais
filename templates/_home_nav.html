@@ -1,4 +1,4 @@
-{# Home-style header (logo, Products / Who We Serve / Resources mega menus, Sign in, Request a demo). Used by landing.html and the product pages. #}
+{# Home-style header (logo, Platform / Solutions / Company mega menus, Sign in, Request a demo). Used by landing.html and the product pages. #}
 <nav aria-label="Main" class="topnav">
 <div style="padding:12px 40px; display:flex; align-items:center; gap:40px">
 <a href="{{ logo_href | default('#top') }}" aria-label="Althais home" style="display:flex; align-items:center; gap:12px; min-height:44px">
@@ -7,7 +7,7 @@
 </a>
 {% import "_mega.html" as mg %}
 <div class="tn-tabs">
-{% for label in ["Products", "Who We Serve", "Company"] %}
+{% for label in ["Platform", "Solutions", "Company"] %}
 <div class="nav-dd has-mega">
 <button type="button" class="tn-tab" aria-haspopup="true" aria-expanded="false">{{ label }}</button>
 {{ mg.panel(label, mg.MEGA[label]) }}

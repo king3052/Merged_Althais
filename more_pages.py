@@ -200,6 +200,7 @@ PAGES = {
         "people_head": ("The founders", "Two co-founders,", "one problem."),
         "people": [("KQ", "Kevin Qu", "Co-founder & CEO", ""), ("KY", "Kanishk Yankarla", "Co-founder & CTO", "")],
         "faq": [("How big is the team?", "Two co-founders, and we read every message."),
+                ("Is Althais a healthcare company?", "Healthcare is our first market and where Althais was proven. The platform is being built for every kind of business."),
                 ("How do I reach you?", "Email hello@althais.com or use the Contact page."),
                 ("Are you hiring?", "See our Careers page, or tell us what you'd like to work on.")],
     },

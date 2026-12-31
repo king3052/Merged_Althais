@@ -20,30 +20,29 @@
   "home": '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/>',
   "quote": '<path d="M7 7h4v5H8a3 3 0 0 0 3 3v2a5 5 0 0 1-5-5zM14 7h4v5h-3a3 3 0 0 0 3 3v2a5 5 0 0 1-5-5z"/>',
 } %}
-{% set MEGA_PRODUCTS = {
+{% set MEGA_PLATFORM = {
   "cols": [
-    {"h": "Platform", "kind": "big", "items": [("/products/discovery-engine", "Discovery Engine", "Understand how work gets done"),
-                                               ("/products/operational-intelligence", "Operational Intelligence", "Identify high-value opportunities"),
-                                               ("/products/autonomous-workflows", "Autonomous Workflows", "Deploy specialized AI agents")]},
-    {"h": "Infrastructure", "kind": "icon", "items": [("/products/agent-orchestration", "Agent Orchestration", "nodes"), ("/products/data-vault", "Data Vault", "db"),
-                                                      ("/products/integrations", "Integrations", "plug"), ("/products/security-compliance", "Security & Compliance", "shield")]},
-    {"h": "Explore", "kind": "list", "items": [("/how-it-works", "How It Works", "From discovery to deployment"), ("/value-loop", "The Althais Value Loop", "Intelligence that compounds"),
-                                               ("/compare", "Compare Althais", "Beyond traditional automation"), ("/roi-calculator", "ROI Calculator", "Discover your operational potential")] },
-    {"h": "Resources", "kind": "plain", "items": [("/pricing", "Pricing"), ("/case-studies", "Case Studies"), ("/faq", "FAQs")]},
+    {"h": "Intelligence", "kind": "big", "items": [("/products/operational-intelligence", "Operational Intelligence", "Find the work worth changing"),
+                                                   ("/products/data-vault", "Data Vault", "Your knowledge, in your control"),
+                                                   ("/value-loop", "The Value Loop", "Intelligence that compounds")]},
+    {"h": "Operations", "kind": "list", "items": [("/products/discovery-engine", "Discovery Engine", "See how work really gets done"), ("/products/autonomous-workflows", "Autonomous Workflows", "Put intelligence to work"),
+                                                  ("/how-it-works", "How It Works", "From discovery to deployment")]},
+    {"h": "Infrastructure", "kind": "icon", "items": [("/products/agent-orchestration", "Agent Orchestration", "nodes"), ("/products/integrations", "Integrations", "plug")]},
+    {"h": "Security", "kind": "icon", "items": [("/products/security-compliance", "Security & Compliance", "shield"), ("/hipaa-compliance", "HIPAA Compliance", "lock")]},
   ],
 } %}
 {% set MEGA = {
-  "Products": MEGA_PRODUCTS,
-  "Platform": MEGA_PRODUCTS,
-  "Who We Serve": {
+  "Platform": MEGA_PLATFORM,
+  "Solutions": {
     "cols": [
-      {"h": "Care settings", "kind": "big", "items": [("/solutions/private-practices", "Private Practices", "Physician groups and solo practices"),
-                                                      ("/solutions/hospital-systems", "Hospital Systems", "Emergency and hospital care"),
-                                                      ("/solutions/revenue-cycle-teams", "Revenue Cycle Teams", "Billing and coding staff")]},
-      {"h": "More settings", "kind": "icon", "items": [("/solutions/multi-specialty-groups", "Multi-Specialty Groups", "grid"), ("/solutions/urgent-care", "Urgent Care", "clock"),
-                                                       ("/solutions/fqhc", "FQHCs", "home"), ("/solutions/specialty-clinics", "Specialty Clinics", "spark"),
-                                                       ("/solutions/medical-billers", "Medical Billers", "doc")]},
-      {"h": "See it in action", "kind": "list", "items": [("/walkthrough", "Walkthrough", "One visit, start to finish"), ("/solutions", "All Solutions", "Every setting Althais is built for")]},
+      {"h": "Who we build for", "kind": "big", "items": [("/solutions", "Healthcare", "Where Althais began"), ("/solutions/enterprise", "Enterprise", "Intelligence across every team"),
+                                                         ("/solutions/ai-native", "AI-native businesses", "Take control of your AI workloads"), ("/solutions/developers", "Developers", "Your intelligence, through one API")]},
+      {"h": "Healthcare settings", "kind": "icon", "items": [("/solutions/private-practices", "Private Practices", "users"), ("/solutions/hospital-systems", "Hospital Systems", "home"), ("/solutions/revenue-cycle-teams", "Revenue Cycle Teams", "calc"),
+                                                             ("/solutions/multi-specialty-groups", "Multi-Specialty Groups", "grid"), ("/solutions/urgent-care", "Urgent Care", "clock"), ("/solutions/fqhc", "FQHCs", "shield"),
+                                                             ("/solutions/specialty-clinics", "Specialty Clinics", "spark"), ("/solutions/medical-billers", "Medical Billers", "doc")]},
+      {"h": "Healthcare in action", "kind": "list", "items": [("/walkthrough", "Walkthrough", "One visit, start to finish"), ("/case-studies", "Case Studies", "Healthcare teams using Althais"),
+                                                              ("/compare", "Compare Althais", "Next to a traditional EMR"), ("/roi-calculator", "ROI Calculator", "What denied claims cost you")]},
+      {"h": "Plans", "kind": "plain", "items": [("/pricing", "Pricing"), ("/faq", "FAQs")]},
     ],
   },
   "How It Works": {
@@ -56,8 +55,8 @@
   },
   "Company": {
     "cols": [
-      {"h": "About Althais", "kind": "big", "items": [("/about", "Our Story", "Why we're building Althais"), ("/careers", "Careers", "Build Althais with us")]},
-      {"h": "Get in touch", "kind": "icon", "items": [("/contact", "Contact Us", "chat"), ("/demo", "Book a Demo", "play"), ("/pilot", "Join Althais", "users")]},
+      {"h": "About Althais", "kind": "big", "items": [("/about", "About", "Why we're building Althais"), ("/customers", "Customers", "The leaders and teams we work with"), ("/careers", "Careers", "Build Althais with us")]},
+      {"h": "Get in touch", "kind": "icon", "items": [("/contact", "Contact Us", "chat"), ("/demo", "Book a Demo", "play"), ("/pilot", "Get Started", "users")]},
       {"h": "Learn", "kind": "list", "items": [("/resources", "Resources", "Guides, updates and insights"), ("/hipaa-compliance", "HIPAA Compliance", "How patient data is protected")]},
       {"h": "Legal", "kind": "plain", "items": [("/legal/privacy", "Privacy Policy"), ("/legal/terms", "Terms of Use")]},
     ],

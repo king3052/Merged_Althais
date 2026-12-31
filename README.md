@@ -21,6 +21,7 @@ Live app: [althais.com](https://althais.com)
 | Althea | Voice and chat assistant across the app | `staff_assistant.py`, `policy_knowledge.py`, `static/` |
 | Accounts | Sign-in, roles, teams, admin console | `auth.py`, `templates/admin_*.html` |
 | Intelligence | Connect any system read-only, map its records into a graph, find costly problems with evidence and the arithmetic behind each dollar, and recommend the agent that fixes them. Healthcare and (synthetic) aerospace adapters. Phase 1 of the platform plan | `opsintel/`, [plan and status](docs/OPS_PLATFORM.md) |
+| Models | A chat where a company describes a small AI model, attaches examples, and has it trained, tested and deployed here. Behind it, an engine sits between the company's programs and the AI they use, finds recurring work, trains small models the company owns for it, tests them against the outside models, and routes requests to the ones that pass | `modelengine/`, [docs](docs/MODEL_ENGINE.md) |
 | Access log | HIPAA audit trail: who opened or changed patient and billing data, sign-ins, exports; Settings › Access Log for clinic admins | `audit.py`, `static/v4/app9.js` |
 
 ## Tech stack

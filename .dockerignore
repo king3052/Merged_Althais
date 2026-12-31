@@ -12,3 +12,7 @@ _patches
 !ncci_edits.db
 extension.zip
 docs
+venv-ml
+model_artifacts
+local_dev.py
+saved_versions

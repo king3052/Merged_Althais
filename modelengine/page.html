@@ -1,0 +1,286 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Models</title>
+<style>/*STYLE*/
+.lay{display:grid;grid-template-columns:184px minmax(0,1fr);min-height:100vh}nav{background:var(--card);border-right:1px solid var(--line);padding:10px 0}
+nav a{display:flex;justify-content:space-between;padding:6px 14px;color:var(--ink2)}nav a:hover{background:var(--hover);text-decoration:none}nav a.on{color:var(--accent);background:var(--accent-soft);font-weight:600}
+main h2:first-of-type{margin-top:14px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.row.end{align-items:flex-end}
+button.q{background:var(--card);color:var(--ink);border-color:var(--line)}button.sm{height:24px;padding:0 8px;font-size:12px}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:3px;padding:4px 7px;min-height:28px}input[type=checkbox]{min-height:0}
+textarea{width:100%;min-height:84px;resize:vertical}label.f{display:flex;flex-direction:column;gap:3px;color:var(--muted);font-size:12px}label.f input{width:130px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:3px;padding:12px;margin:10px 0}.empty{color:var(--muted);padding:18px 12px;background:var(--card);border:1px solid var(--line)}
+.err{color:var(--bad)}.ok{color:var(--good)}.mut{color:var(--muted)}#msg{position:sticky;top:0;z-index:2;padding:8px 12px;border:1px solid var(--line);background:var(--card);margin-bottom:10px}#msg:empty{display:none}
+pre{background:var(--chip);border:1px solid var(--line2);padding:10px;overflow-x:auto;font:12px/1.5 "IBM Plex Mono",monospace;white-space:pre-wrap;overflow-wrap:anywhere}.wrap{margin:8px 0}
+td{overflow-wrap:break-word}td:first-child{min-width:150px}td .chip{margin-right:3px}ul{margin:4px 0;padding-left:18px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media(max-width:760px){.lay{grid-template-columns:minmax(0,1fr)}nav{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:0}nav a{white-space:nowrap;padding:9px 11px}}
+/* inside the console (static/ops/embed.css sets the colors and type): the sections run along the top, under the console's own title */
+html.in-ops{--chip:var(--soft);--line2:var(--line);--accent-soft:var(--soft);--good-soft:var(--good-bg);--warn-soft:var(--warn-bg);--bad-soft:var(--bad-bg)}
+html.in-ops .lay{display:block}html.in-ops nav{display:flex;overflow-x:auto;gap:2px;background:none;border:0;border-bottom:1px solid var(--line);padding:0 28px;margin-bottom:18px}
+html.in-ops nav a{white-space:nowrap;padding:9px 8px;color:var(--muted);font-size:13.5px}html.in-ops nav a.on{color:var(--ink);background:none;font-weight:500;box-shadow:inset 0 -2px var(--ink)}
+html.in-ops main{max-width:none}html.in-ops h1{font-size:18px;font-weight:500}html.in-ops button:not(.q){background:var(--ink);color:var(--bg);border-color:var(--ink)}html.in-ops button.sm{height:28px;padding:0 10px}
+html.in-ops table,html.in-ops .box,html.in-ops .note{border-radius:12px;font-size:13.5px}html.in-ops table{border-collapse:separate;border-spacing:0}html.in-ops th:first-child{border-top-left-radius:12px}html.in-ops th:last-child{border-top-right-radius:12px}
+html.in-ops #view .empty{padding:14px;border-radius:12px}html.in-ops .cards{gap:12px;border:0;background:none}html.in-ops .cards .card{border:1px solid var(--line)}html.in-ops .card .k{text-transform:none;letter-spacing:0}
+html.in-ops #view label.f input,html.in-ops #view select{max-width:320px}
+html.in-ops nav a:not(.on){color:var(--muted)}@media(min-width:901px){html.in-ops nav{flex-wrap:wrap}}
+@media(max-width:900px){html.in-ops nav{padding:0 6px}}
+.turn{max-width:760px;margin:12px 0}.turn .q1{font-weight:600}.turn .a1{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}details{margin:4px 0}summary{cursor:pointer;color:var(--muted)}
+label.c{display:block;margin:5px 0}label.c input{margin-right:6px}.cols{columns:3 220px;margin:6px 0}label.w input{width:260px}
+</style></head><body><div class="lay"><nav id="nav" aria-label="Models"></nav><main><div id="msg" role="status" aria-live="polite"></div><div id="view">Loading…</div></main></div>
+<script>
+(function () {
+'use strict';
+var ONLY = /*ONLY*/, S = ONLY ? { admin: false, runs: [], workloads: [], models: [] } : null, extra = {}, $ = function (s) { return document.querySelector(s); };
+var TABS = [['overview', 'Overview'], ['data', 'Data Sources'], ['workloads', 'AI Workloads'], ['builder', 'Model Builder'], ['training', 'Training Experiments'], ['evals', 'Evaluations'],
+  ['registry', 'Model Registry'], ['deploy', 'Deployments'], ['play', 'AI Playground'], ['assistant', 'Assistant'], ['keys', 'API Keys'], ['usage', 'Usage and Savings'], ['security', 'Security and Permissions']];
+function e(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+function pc(x) { return x == null ? '<span class="mut">not measured</span>' : (x * 100).toFixed(1) + '%'; }
+function usd(x) { return x == null ? '<span class="mut">not known</span>' : x === 0 ? '$0' : Math.abs(x) >= 0.01 ? '$' + x.toFixed(2) : '$' + x.toPrecision(2).replace(/e.*/, '') + (Math.abs(x) < 1e-6 ? ' × 10<sup>' + Math.floor(Math.log10(Math.abs(x))) + '</sup>' : ''); }
+function per(x) { return usd(x == null ? null : x * 1000); }
+function ms(x) { return x == null ? '<span class="mut">not known</span>' : x < 10 ? x.toFixed(1) + ' ms' : Math.round(x) + ' ms'; }
+function when(s) { return s ? new Date(s).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; }
+function chip(t, c) { return '<span class="chip ' + (c || '') + '">' + e(t) + '</span>'; }
+function table(h, rows, none) { return rows.length ? '<div class="wrap"><table><thead><tr>' + h.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">' + none + '</div>'; }
+function card(k, v, s) { return '<div class="card"><div class="k">' + k + '</div><div class="v">' + v + '</div><div class="s">' + (s || '') + '</div></div>'; }
+function btn(act, id, text, cls) { return S.admin || ['right', 'fix', 'teach', 'goto', 'clearchat'].indexOf(act) >= 0 ? '<button type="button" class="' + (cls || '') + '" data-act="' + act + '" data-id="' + e(id) + '">' + text + '</button>' : ''; }
+function wl(id) { return S.workloads.find(function (w) { return w.id === id; }); }
+function wn(id) { var w = wl(id); return w ? e(w.name) : '<span class="mut">none matched</span>'; }
+function mod(id) { return S.models.find(function (m) { return m.id === id; }); }
+function say(t, bad) { $('#msg').innerHTML = t ? '<span class="' + (bad ? 'err' : 'ok') + '">' + e(t) + '</span>' : ''; }
+function api(path, body, method) {
+  var form = body instanceof FormData;
+  return fetch('/api/engine/' + path, { method: method || (body ? 'POST' : 'GET'), headers: body && !form ? { 'Content-Type': 'application/json' } : {}, body: body ? (form ? body : JSON.stringify(body)) : undefined, credentials: 'same-origin' })
+    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || d.detail || 'That didn’t work (' + r.status + ').'); return d; }); });
+}
+function busyRun(id) { return S.runs.find(function (r) { return r.workload_id === id && (r.status === 'queued' || r.status === 'running'); }); }
+function calls() {
+  var t = { specialized: 0, fallback: 0, frontier: 0, review: 0, error: 0, saved: 0, known: false };
+  S.workloads.concat([{ calls: S.unrouted }]).forEach(function (w) { w.calls.forEach(function (c) { t[c.route] += c.n; if (c.route === 'specialized' && c.base != null) { t.known = true; t.saved += c.base - (c.total || 0); } }); });
+  t.outside = t.fallback + t.frontier; t.answered = t.specialized + t.outside; t.share = t.answered ? t.specialized / t.answered : null; return t;
+}
+var KIND = { classification: 'Classification', extraction: 'Extraction', generation: 'Free text' };
+
+var V = {
+  overview: function () {
+    var t = calls(), s = S.settings, run = S.runs.filter(function (r) { return r.status === 'running' || r.status === 'queued'; }), rec = S.workloads.filter(function (w) { return !w.active_model_id; });
+    var on = [['Collect requests that pass through', s.capture], ['Build new models', s.auto_build], ['Rebuild when a model gets worse or new examples arrive', s.auto_retrain], ['Put better models into use without asking', s.approval === 'auto']];
+    return '<h1>Overview</h1><div class="cards">' +
+      card('In use', S.workloads.filter(function (w) { return w.active_model_id; }).length, 'of ' + S.workloads.length + ' workloads') + card('Answered by your models', t.share == null ? '—' : pc(t.share), t.answered ? t.specialized + ' of ' + t.answered + ' answered requests' : 'no requests yet') +
+      card('Saved so far', t.known ? usd(t.saved) : '—', t.known ? 'against what an outside model costs' : 'nothing to compare yet') + card('Spent this month', usd(S.month_spent), 'of ' + usd(s.monthly_usd) + ' for automatic builds') + '</div>' +
+      '<h2>Building now</h2>' + (run.length ? runs(run) : '<div class="empty">Nothing is building.</div>') +
+      '<h2>Could move to a model of your own</h2>' + table(['Workload', 'Type', 'Examples', 'Outside AI, last 30 days', 'Cost per 1,000 now', 'Next', ''], rec.map(function (w) { return [e(w.name), KIND[w.kind], w.examples, spent(w), per(w.usual_cost), e(w.next), build(w)]; }),
+        S.workloads.length ? 'Every workload has its own model.' : (Object.keys(S.connected).length ? 'Waiting for requests. Point your programs at the address under API Keys, or ' : 'Connect the AI your company already uses, or ') + 'add past requests. ' + (Object.keys(S.connected).length ? '' : btn('goto', 'security', 'Connect AI', 'sm') + ' ') + btn('goto', 'data', 'Add data', 'q sm')) +
+      '<h2>What happens by itself</h2>' + table(['', ''], on.map(function (x) { return [x[0], x[1] ? chip('On', 'high') : chip('Off')]; }), '').replace(/<thead>.*?<\/thead>/, '') + (S.admin ? '<div class="row">' + btn('goto', 'security', 'Change', 'q sm') + '</div>' : '') + retrain();
+  },
+  data: function () {
+    return '<h1>Data Sources</h1><p class="sub">Requests your programs send through Althais are collected here when an admin turns that on. You can also add past ones. Names, dates, numbers and other identifiers are replaced before anything is stored.</p>' +
+      '<div class="row">' + (S.settings.capture ? chip('Collecting', 'high') : chip('Not collecting')) + (S.admin ? btn('goto', 'security', 'Change', 'q sm') : '') + '</div>' +
+      (S.admin ? '<form class="box" id="up"><div class="row"><input type="file" name="files" multiple required aria-label="Files" accept=".csv,.tsv,.xlsx,.json,.jsonl,.ndjson,.pdf,.txt"><button>Upload</button></div>' +
+        '<label><input type="checkbox" name="may_train" value="yes" required> My company may use this data, including the AI answers in it, to train its own models. (Some AI providers’ terms limit this.)</label>' +
+        '<p class="more">Columns: <b>input</b> and <b>output</b>. Better with <b>correct</b> (the right answer, checked by a person), <b>cost</b>, <b>latency_ms</b>, <b>success</b>, <b>task</b> and <b>system</b>. Saved OpenAI-style logs work as they are. Automatic redaction can miss a name written in the middle of a sentence.</p></form>' : '') +
+      table(['File', 'Rows', 'Kept', 'Set aside', 'Identifiers replaced', 'Added', ''], S.sources.map(function (s) {
+        var c = s.counts; return [e(s.name), c.rows, c.kept, counted(c.set_aside), counted(c.redacted), when(s.created_at), btn('delsource', s.id, 'Delete', 'q sm')];
+      }), 'No files yet.') +
+      '<h2>Needs an answer from a person</h2><p class="more">Requests held for testing come first: they are what proves a model. An outside AI’s answers aren’t shown here when its terms don’t allow training on them, so the answers stay your own.</p>' +
+      table(['Request', 'Why', 'Right answer', ''], ((extra.un || {}).rows || []).map(function (r) {
+        var w = wl(r.workload_id), pick = w && w.kind === 'classification' && w.known.length < 80;
+        return [e(r.i.slice(0, 400)), e({ 'not cleared': 'Collected, no answer yet' }[r.why] || r.why) + (r.ai && r.why !== 'not cleared' ? '<div class="why">The AI said: ' + e(r.ai.slice(0, 200)) + '</div>' : ''),
+          '<input id="t' + r.id + '" aria-label="Right answer"' + (pick ? ' list="k' + w.id + '"' : '') + '>', btn('teach', r.id, 'Save', 'q sm')];
+      }), 'Nothing is waiting.') + S.workloads.map(function (w) { return w.kind === 'classification' ? '<datalist id="k' + w.id + '">' + w.known.map(function (k) { return '<option value="' + e(k) + '">'; }).join('') + '</datalist>' : ''; }).join('') +
+      ((extra.un || {}).total > 25 ? '<p class="more">' + extra.un.total + ' waiting in all.</p>' : '') +
+      '<h2>Datasets</h2><p class="more">Each build keeps the exact rows it used. The same rows always get the same version.</p>' + table(['Version', 'Workload', 'Training', 'Validation', 'Test', 'Checked by people', 'Made'], S.datasets.map(function (d) { var c = d.counts; return [e(d.version), wn(d.workload_id), c.train, c.val, c.test, c.checked, when(d.created_at)]; }), 'No datasets yet.');
+  },
+  workloads: function () {
+    return '<h1>AI Workloads</h1><p class="sub">Similar requests, grouped into tasks.' + (S.router.accuracy != null ? ' The router picks the right task for ' + pc(S.router.accuracy) + ' of ' + S.router.held_out + ' requests it hadn’t seen.' : '') + '</p>' +
+      table(['Workload', 'Type', 'Examples', 'Checked by people', 'Outside AI, last 30 days', 'Cost per 1,000 now', 'Speed now', 'Saves per 1,000', 'Next', ''], S.workloads.map(function (w) {
+        return ['<b>' + e(w.name) + '</b><div class="why">' + e(w.known.slice(0, 12).join(', ')) + '</div>', KIND[w.kind], w.examples, w.checked, spent(w), per(w.usual_cost), ms(w.ms_now), w.cost_model == null || w.usual_cost == null ? '<span class="mut">after a build</span>' : per(w.usual_cost - w.cost_model),
+          e(w.next) + (w.waiting ? '<div class="why">' + w.waiting + ' need an answer</div>' : ''), '<div class="row">' + build(w) + btn('rename', w.id, 'Rename', 'q sm') + '</div>'];
+      }), 'No workloads yet. They appear once enough similar requests have been collected or added.') + (S.admin && (S.sources.length || S.workloads.length) ? '<div class="row">' + btn('regroup', 0, 'Group again', 'q') + '</div>' : '');
+  },
+  builder: function () {
+    var s = S.settings;
+    return '<h1>Model Builder</h1><p class="sub">Build Model prepares the data, picks and trains models, tests them on held-out rows and improves them until the target, a limit or a plateau is reached.</p>' +
+      (S.ready ? '<div class="box err">' + e(S.ready) + '</div>' : '') +
+      (S.admin ? '<form class="box row end" id="bf"><label class="f">Workload<select name="w">' + S.workloads.map(function (w) { return '<option value="' + w.id + '">' + e(w.name) + ' (' + w.examples + ')</option>'; }).join('') + '</select></label>' +
+        num('target', 'Target accuracy (0–1)', s.target, .01) + num('minutes', 'Most minutes', s.minutes, 1) + num('budget_usd', 'Most compute ($)', s.budget_usd, .01) + num('max_rounds', 'Most rounds', s.max_rounds, 1) + '<button' + (S.workloads.length && !S.ready ? '' : ' disabled') + '>Build Model</button></form>' : '') +
+      '<h2>Models it can start from</h2>' + table(['Model', 'Family', 'Size', 'License', 'On this server'], S.catalog.map(function (c) { return [e(c.repo), e(c.family), c.params >= 1e9 ? (c.params / 1e9).toFixed(1) + 'B' : Math.round(c.params / 1e6) + 'M', e(c.license), c.blocked ? '<span class="mut">' + e(c.blocked) + '</span>' : chip('Available', 'high')]; }), '') +
+      '<p class="more">Ways to train: LoRA, QLoRA (4-bit), full fine-tuning, distillation into a smaller model, and a 4-bit copy of the winner. Language models train ' + (S.cloud.blocked ? 'on this server. A GPU cloud can be connected under Security and Permissions.' : 'on ' + e(S.cloud.gpu) + ' at ' + e(S.cloud.name) + '.') + '</p>' +
+      '<p class="more">Classification also tries a word-pattern classifier with no base model, which is usually the fastest and cheapest.</p>';
+  },
+  training: function () { return '<h1>Training Experiments</h1><p class="sub">Every build, round by round.</p>' + (S.runs.length ? S.runs.map(detail).join('') : '<div class="empty">No builds yet.</div>'); },
+  evals: function () {
+    var by = S.runs.filter(function (r) { return r.status === 'done' && r.report.dataset; });
+    return '<h1>Evaluations</h1><p class="sub">Every candidate and your current AI on the same held-out rows. Models are chosen on separate validation rows, so these scores played no part in the choice.</p>' + (by.length ? by.map(board).join('') : '<div class="empty">No finished builds yet.</div>');
+  },
+  registry: function () {
+    return '<h1>Model Registry</h1><p class="sub">Every trained model. You own the files and can download them.</p>' + table(['Model', 'Workload', 'Version', 'Built with', 'Accuracy', 'Size', 'Status', ''], S.models.map(function (m) {
+      return ['<b>' + e(m.public_id) + '</b><div class="why">' + when(m.created_at) + '</div>', wn(m.workload_id), 'v' + m.version, e(m.what) + '<div class="why">' + e(m.license) + '</div>', pc(m.metrics.accuracy), (m.metrics.size_mb < 0.1 ? 'under 0.1' : m.metrics.size_mb) + ' MB', status(m),
+        '<div class="row">' + (m.status === 'qualified' && !m.active ? btn('deploy', m.id, 'Deploy', 'sm') : '') + (m.chosen ? btn('bench', m.id, 'Benchmark', 'q sm') : '') + (S.admin ? '<a href="/api/engine/models/' + m.id + '/download">Download</a>' : '') + '</div>'];
+    }), 'No models yet.');
+  },
+  deploy: function () {
+    var on = S.workloads.filter(function (w) { return w.active_model_id; });
+    return '<h1>Deployments</h1><p class="sub">Models run on this server. ' + (S.settings.approval === 'auto' ? 'A new model that passes every check, including beating the one in use, replaces it automatically.' : 'Only an admin can put one into use, and only one that passed every check.') + '</p>' + table(['Workload', 'Model', 'Requests answered', 'Average speed', ''], on.map(function (w) {
+      var m = mod(w.active_model_id), c = w.calls.find(function (x) { return x.route === 'specialized'; }) || { n: 0 };
+      return [e(w.name), e(m.public_id) + ' (v' + m.version + ')', c.n, ms(c.ms), '<div class="row">' + btn('rollback', w.id, 'Go back a version', 'q sm') + btn('stop', w.id, 'Stop using', 'q sm') + '</div>'];
+    }), 'Nothing is deployed.') + (on.length && S.admin ? '<div class="row"><a href="/api/engine/bundle">Download everything in use</a><span class="mut">The models, the router and an OpenAI-compatible server, to run on your own machines.</span></div>' : '') + '<h2>History</h2>' + table(['When', 'Workload', 'What', 'By'], S.deployments.map(function (d) { var m = mod(d.model_id); return [when(d.at), wn(d.workload_id), { deploy: 'Deployed', rollback: 'Went back to', stop: 'Stopped' }[d.action] + ' ' + (m ? e(m.public_id) : ''), e(d.by)]; }), 'No changes yet.');
+  },
+  play: function () {
+    var r = extra.play;
+    return '<h1>AI Playground</h1><p class="sub">Send a request the way your software would. The right model is picked for you.</p><form class="box" id="pf"><textarea name="text" required aria-label="Request" placeholder="Type or paste a request">' + e(extra.text || '') + '</textarea>' +
+      '<div class="row"><button>Send</button><label><input type="checkbox" name="restricted"' + (extra.restricted ? ' checked' : '') + '> Restricted: never send this to an outside provider</label></div>' +
+      (r ? '<pre>' + e(r.ok ? r.text : 'No model could answer this reliably. A person can answer it below.') + '</pre><div class="row">' + chip(ROUTE[r.route], r.route === 'specialized' ? 'high' : 'medium') + (r.model ? chip(r.model) : '') + (r.workload ? '<span>' + wn(r.workload) + '</span>' : '') +
+        '<span class="mut">' + (r.confidence != null ? 'confidence ' + pc(r.confidence) + ', ' : '') + ms(r.ms) + (r.reason ? '. ' + e(r.reason) : '') + '</span></div>' : '') + '</form>' +
+      '<h2>Recent requests</h2>' + table(['Request', 'Answer', 'Answered by', 'Check it'], ((extra.calls || {}).calls || []).map(function (c) {
+        return [e(c.i.slice(0, 300)), e(c.o) || (c.route === 'review' ? '<span class="mut">waiting for a person</span>' : ''), chip(ROUTE[c.route], c.route === 'specialized' ? 'high' : 'medium') + '<div class="why">' + e(c.reason) + '</div>',
+          !c.i ? '<span class="mut">text not kept</span>' : c.review === 'right' ? chip('Right', 'high') : c.review === 'corrected' ? chip('Corrected') : '<div class="row">' + (c.o ? btn('right', c.id, 'Right', 'q sm') : '') + '<input id="c' + c.id + '" aria-label="Right answer" placeholder="Right answer">' + btn('fix', c.id, 'Save', 'q sm') + '</div>'];
+      }), 'No requests yet.');
+  },
+  assistant: function () {
+    var h = (extra.chat || {}).turns || [];
+    return '<h1>Assistant</h1><p class="sub">Ask about your company. It looks at your own models, the documents your role may use' + (ONLY || !(S.settings.tools || []).length ? '' : ', and the records an admin approved') + '.</p>' +
+      (h.length ? h.map(function (t) {
+        return '<div class="turn"><div class="q1">' + e(t.q) + '</div><div class="a1">' + e(t.answer) + '</div>' + (t.sources.length ? '<details><summary>' + t.sources.length + (t.sources.length === 1 ? ' source' : ' sources') + '</summary>' + t.sources.map(function (x) { return '<div class="why"><b>[' + x.n + '] ' + e(x.doc) + '</b><br>' + e(x.text) + '</div>'; }).join('') + '</details>' : '') +
+          '<details><summary>Where it looked</summary><ul class="why">' + t.steps.map(function (x) { return '<li>' + e(x.what) + ': ' + e(x.detail) + '</li>'; }).join('') + '</ul></details></div>';
+      }).join('') : '<div class="empty">No questions yet.</div>') +
+      '<form class="box" id="af"><textarea name="question" required maxlength="4000" aria-label="Question" placeholder="Ask a question">' + e(extra.asked || '') + '</textarea><div class="row"><button>Ask</button>' + (h.length ? btn('clearchat', 0, 'Clear my questions', 'q') : '') + '</div></form>' +
+      (S.admin ? '<h2>Documents it may use</h2><form class="box" id="df"><div class="row"><input type="file" name="files" multiple required aria-label="Documents" accept=".pdf,.txt,.md"><label>Who may use them <select name="who"><option value="viewer">Everyone</option><option value="provider">Providers and up</option><option value="biller" selected>Billers and admins</option><option value="admin">Admins only</option></select></label><button>Add</button></div></form>' : '') +
+      (ONLY ? '' : (S.admin ? '' : '<h2>Documents it may use</h2>') + table(['Document', 'Who may use it', 'Added', ''], S.docs.map(function (d) { return [e(d.name), { viewer: 'Everyone', provider: 'Providers and up', biller: 'Billers and admins', admin: 'Admins only' }[d.who], when(d.created_at), btn('deldoc', d.id, 'Delete', 'q sm')]; }), 'No documents yet.') +
+        '<p class="more">Employees who don’t use the console can open it at <a href="/models/assistant" target="_top">' + e(location.origin) + '/models/assistant</a>.</p>');
+  },
+  keys: function () {
+    return '<h1>API Keys</h1><p class="sub">Let your programs call Althais instead of their AI provider. Change the address and the key; everything else, including the model name, can stay.</p>' +
+      (extra.key ? '<div class="box"><b>Copy this key now. It won’t be shown again.</b><pre>' + e(extra.key) + '</pre></div>' : '') +
+      (S.admin ? '<form class="row" id="kf"><input name="name" required maxlength="80" placeholder="Which program is it for?" aria-label="Key name"><button>Create key</button></form>' : '') +
+      table(['Name', 'Starts with', 'Made by', 'Last used', ''], S.keys.map(function (k) { return [e(k.name), e(k.prefix) + '…', e(k.by), when(k.last_used_at) || 'never', k.revoked ? chip('Revoked') : btn('revoke', k.id, 'Revoke', 'q sm')]; }), 'No keys yet.') +
+      '<h2>Connect a program</h2><pre>from openai import OpenAI\nclient = OpenAI(base_url="' + e(location.origin) + '/api/engine/v1", api_key="YOUR_KEY")\nclient.chat.completions.create(model="' + e((S.settings.bench[0] || 'gpt-6.2-sol').replace(/^openai\//, '')) + '", messages=[{"role": "user", "content": "your request"}])</pre>' +
+      '<p class="more">Naming an outside model sends the request there, redacted, with your own key for it. Once you have a model for that kind of request and it is sure, it answers instead. The name <b>auto</b> always tries your own models first.</p>' +
+      '<h2>Send back corrections</h2><pre>curl ' + e(location.origin) + '/api/engine/v1/feedback \\\n  -H "Authorization: Bearer YOUR_KEY" -H "Content-Type: application/json" \\\n  -d \'{"id": "chatcmpl-123", "correct": "the right answer"}\'</pre>' +
+      '<p class="more">Add the header <b>X-Althais-Restricted: true</b> to keep a request off outside providers. When no model is sure, the reply is error 422 with type needs_human_review, never a guess.</p>';
+  },
+  usage: function () {
+    var t = calls();
+    return '<h1>Usage and Savings</h1><p class="sub">Savings compare each request your models answered with what an outside model really cost for that workload at the time. A model’s own cost is its running time at ' + usd(S.settings.compute_per_hour) + ' an hour (set under Security and Permissions); training and idle time aren’t counted.</p><div class="cards">' +
+      card('Answered by your models', t.share == null ? '—' : pc(t.share), t.specialized + ' of ' + t.answered + ' answered requests') + card('Outside AI', t.outside, 'requests') + card('Sent to a person', t.review, t.error ? 'and ' + t.error + ' outside failures' : 'requests') + card('Saved so far', t.known ? usd(t.saved) : '—', t.known ? '' : 'nothing to compare yet') + '</div>' +
+      '<h2>By workload</h2>' + table(['Workload', 'Answered by your model', 'Outside cost per 1,000', 'Your model, per 1,000', 'Outside speed', 'Your model’s speed', 'Saved'], S.workloads.map(function (w) {
+        var n = function (r) { return w.calls.find(function (x) { return x.route === r; }) || { n: 0 }; }, c = n('specialized'), all = c.n + n('fallback').n + n('frontier').n;
+        return [e(w.name), all ? pc(c.n / all) + '<div class="why">' + c.n + ' of ' + all + '</div>' : '<span class="mut">no requests</span>', per(w.usual_cost), per(w.cost_model), ms(w.ms_now), ms(c.ms), c.base == null ? '—' : usd(c.base - (c.total || 0))];
+      }), 'No workloads yet.') +
+      '<h2>Outside AI</h2>' + table(['Model', 'Requests', 'Tokens in', 'Tokens out', 'Cost', 'Average speed'], S.outside.map(function (o) { return [e(o.provider + '/' + o.model), o.n, count(o.tokens_in), count(o.tokens_out), usd(o.cost), ms(o.ms)]; }), 'No requests have gone to an outside AI.') +
+      '<p class="more">Tokens are the provider’s own counts. Costs use its list price, without discounts for cached tokens, so your bill may be lower.</p>' + retrain();
+  },
+  security: function () {
+    var s = S.settings, d = S.admin ? '' : ' disabled', known = Object.keys(S.prices), other = s.bench.filter(function (b) { return known.indexOf(b) < 0; });
+    function ck(n, l, on) { return '<label class="c"><input type="checkbox" name="' + n + '"' + (on ? ' checked' : '') + d + '>' + l + '</label>'; }
+    var gpus = []; Object.keys(S.cloud.gpus).forEach(function (c) { Object.keys(S.cloud.gpus[c]).forEach(function (g) { gpus.push([c + '|' + g, c + ' ' + g + ' (' + S.cloud.gpus[c][g][0] + ' GB, ' + usd(S.cloud.gpus[c][g][1]) + ' an hour)']); }); });
+    return '<h1>Security and Permissions</h1><p class="sub">Only admins can change these.</p><form id="sf">' +
+      '<div class="box"><b>Outside AI</b><p class="more">Off by default. When on, three things can go to the providers you connect, after redaction: requests your programs send to their models, held-out test rows for benchmarks, and requests your own models aren’t sure of. Don’t turn it on for patient data unless you have a business associate agreement with the provider.</p>' +
+      ck('external_ok', 'Allow redacted requests to go to the providers below', s.external_ok) +
+      table(['Provider', 'API key', 'Its terms', ''], S.providers.map(function (p) { var c = S.connected[p]; return ['<b>' + p + '</b>' + (c && c.blocked ? '<div class="why">' + e(c.blocked) + '</div>' : ''), '<input name="key_' + p + '" type="password" autocomplete="off" aria-label="' + p + ' API key" placeholder="' + (c ? 'saved' : '') + '"' + d + '>', ck('train_' + p, 'let us train on its answers', c && c.may_train), c && S.admin ? btn('disconnect', p, 'Remove', 'q sm') : '']; }), '') +
+      '<p class="more">Tick “let us train on its answers” only if you have read that provider’s terms and they allow it for your use. Several forbid using their answers to build competing models. Unticked, requests are still collected, and a person supplies the answers.</p>' +
+      '<div class="row end"><label class="f">When your models aren’t sure, ask<select name="pname"' + d + '><option value="">a person</option>' + S.providers.map(function (p) { return '<option' + (p === s.provider.name ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label>' +
+      '<label class="f">Model name<input name="pmodel" value="' + e(s.provider.model) + '"' + d + '></label>' + num('price_in', '$ per 1M tokens in', s.price_in, 'any', d) + num('price_out', '$ per 1M tokens out', s.price_out, 'any', d) + '</div></div>' +
+      '<div class="box"><b>Benchmark against</b><p class="more">Each build tests these on the same held-out rows, with real calls you pay the provider for.</p><div class="cols">' + known.filter(function (k) { return S.connected[k.split('/')[0]] || s.bench.indexOf(k) >= 0; }).map(function (k) { return '<label class="c"><input type="checkbox" name="bench" value="' + e(k) + '"' + (s.bench.indexOf(k) >= 0 ? ' checked' : '') + d + '>' + e(k) + '</label>'; }).join('') + '</div>' + (Object.keys(S.connected).length ? '' : '<p class="mut">Connect a provider to see its models.</p>') +
+      '<div class="row end"><label class="f w">Others, like openai/model-name<input name="bench_more" value="' + e(other.join(', ')) + '"' + d + '></label><label class="f w">Their prices per 1M tokens, like openai/model-name=2/10<input name="prices" value="' + e(Object.keys(s.prices).map(function (k) { return k + '=' + s.prices[k].join('/'); }).join(', ')) + '"' + d + '></label>' + num('bench_rows', 'Most rows', s.bench_rows, 1, d) + num('bench_usd', 'Most to spend ($)', s.bench_usd, .01, d) + '</div></div>' +
+      '<div class="box"><b>What happens by itself</b>' + ck('capture', 'Collect requests that pass through, redacted, to find workloads', s.capture) + ck('offload', 'Let your own models answer requests that name an outside model, when they are sure', s.offload) +
+      ck('auto_build', 'Build a model for a new workload once it has enough examples', s.auto_build) + ck('auto_retrain', 'Build again when a model gets worse or enough new examples arrive', s.auto_retrain) +
+      '<div class="row end"><label class="f">A new model goes into use<select name="approval"' + d + '><option value="person"' + (s.approval === 'person' ? ' selected' : '') + '>when an admin approves it</option><option value="auto"' + (s.approval === 'auto' ? ' selected' : '') + '>if it passes every check</option></select></label>' + num('retrain_rows', 'New examples before a rebuild', s.retrain_rows, 1, d) + num('monthly_usd', 'Most per month ($)', s.monthly_usd, .01, d) + '</div></div>' +
+      '<div class="box"><b>What a model must pass before it can be deployed</b><div class="row end">' + num('target', 'Accuracy (0–1)', s.target, .01, d) + num('tolerance', 'May trail the best AI by', s.tolerance, .01, d) + num('min_test', 'Test rows', s.min_test, 1, d) + num('min_valid', 'Valid answers (0–1)', s.min_valid, .01, d) + num('max_p95_ms', 'Slowest 5% (ms)', s.max_p95_ms, 1, d) + '</div></div>' +
+      '<div class="box"><b>Limits for each build</b><div class="row end">' + num('minutes', 'Most minutes', s.minutes, 1, d) + num('budget_usd', 'Most compute ($)', s.budget_usd, .01, d) + num('max_rounds', 'Most rounds', s.max_rounds, 1, d) + num('patience', 'Stop after rounds without a gain', s.patience, 1, d) + num('compute_per_hour', 'Compute $ per hour here', s.compute_per_hour, .001, d) + '</div></div>' +
+      '<div class="box"><b>GPU cloud</b><p class="more">Rents a GPU in your account for language models, sends the redacted training rows to it, and closes it when the build ends.</p>' + ck('cloud_ok', 'Allow redacted training data to go to this GPU cloud', s.cloud_ok) +
+      '<div class="row end"><label class="f">GPU<select name="gpu"' + d + '><option value="">None: train on this server</option>' + gpus.map(function (g) { return '<option value="' + e(g[0]) + '"' + (g[0] === S.cloud.name + '|' + S.cloud.gpu ? ' selected' : '') + '>' + e(g[1]) + '</option>'; }).join('') + '</select></label><label class="f">Token ID (Modal only)<input name="gkey_id" autocomplete="off" placeholder="' + (S.cloud.key_set && S.cloud.name === 'modal' ? 'saved' : '') + '"' + d + '></label><label class="f">API key or token secret<input name="gkey" type="password" autocomplete="off" placeholder="' + (S.cloud.key_set ? 'saved' : '') + '"' + d + '></label></div>' + (S.cloud.name && S.cloud.blocked ? '<p class="err">' + e(S.cloud.blocked) + '</p>' : '') + '</div>' +
+      '<div class="box"><b>Assistant</b>' + Object.keys(S.tools).map(function (k) { return '<label class="c"><input type="checkbox" name="tools" value="' + k + '"' + (s.tools.indexOf(k) >= 0 ? ' checked' : '') + d + '>May read: ' + e(S.tools[k]) + '</label>'; }).join('') + ck('assistant_external', 'May have the outside model above write up answers, from redacted company material', s.assistant_external) + '</div>' +
+      (S.admin ? '<button>Save</button>' : '') + '</form>' +
+      '<h2>Patient information</h2><p class="more">' + (S.live ? 'This is a live server. Until all of these hold, requests and files with patient identifiers are refused.' : 'On a live server, requests and files with patient identifiers are refused until all of these hold.') + '</p>' + table(['Control', 'Status', ''], S.controls.map(function (c) { return [e(c.name), c.ok ? chip('Holds', 'high') : chip('Not yet'), e(c.detail)]; }), '') +
+      '<div class="note">Each company’s data and models are kept separate. Requests, answers, datasets, documents and the stored copy of each model are encrypted in the database. The working copy a model runs from is on this server’s disk without encryption; models are trained on redacted text only. Deleting a data source doesn’t change models already trained on it.</div>';
+  }
+};
+var ROUTE = { specialized: 'Your model', fallback: 'Outside provider', frontier: 'Outside model it asked for', review: 'Sent to a person', error: 'Outside failure' };
+function count(n) { return n == null ? '<span class="mut">not known</span>' : n.toLocaleString(); }
+function counted(o) { return Object.keys(o || {}).map(function (k) { return o[k] + ' ' + e(k); }).join('<br>') || '0'; }
+function spent(w) { var o = w.outside_30d; return o.n ? o.n + ' requests, ' + usd(o.cost) + (o.month != null ? '<div class="why">about ' + usd(o.month) + ' a month</div>' : '') : '<span class="mut">none</span>'; }
+function num(n, l, v, step, d) { return '<label class="f">' + l + '<input type="number" min="0" step="' + step + '" name="' + n + '" value="' + (v == null ? '' : v) + '"' + (d || '') + '></label>'; }
+function build(w) { var r = busyRun(w.id); return r ? chip('Building') : w.enough ? btn('build', w.id, 'Build Model', 'sm') : '<span class="mut">needs 60 examples</span>'; }
+function status(m) { return m.active ? chip('In use', 'high') : m.status === 'qualified' ? chip('Passed every check', 'high') : chip('Didn’t pass') + '<ul class="why">' + m.gates.filter(function (g) { return !g.ok; }).map(function (g) { return '<li>' + e(g.name + ': ' + g.detail) + '</li>'; }).join('') + '</ul>'; }
+function retrain() { var r = S.workloads.filter(function (w) { return w.retrain.length; }); return r.length ? '<h2>Worth building again</h2>' + table(['Workload', 'Why', ''], r.map(function (w) { return [e(w.name), e(w.retrain.join('. ')), build(w)]; }), '') : ''; }
+function runs(rs) { return table(['Workload', 'Stage', 'Started', ''], rs.map(function (r) { return [wn(r.workload_id), e(r.stage), when(r.started_at), btn('cancel', r.id, 'Cancel', 'q sm')]; }), ''); }
+function detail(r) {
+  var d = r.report, ds = d.dataset, sp = d.spend, live = r.status === 'running' || r.status === 'queued';
+  return '<div class="box"><div class="row"><b>' + wn(r.workload_id) + '</b>' + chip({ queued: 'Waiting', running: 'Building', done: 'Finished', failed: 'Failed', cancelled: 'Cancelled' }[r.status], r.status === 'done' ? 'high' : '') + '<span class="mut">' + when(r.created_at) + (d.seconds ? ', took ' + Math.round(d.seconds) + ' s' : '') + '</span>' + (live ? btn('cancel', r.id, 'Cancel', 'q sm') : '') + '</div>' +
+    '<div class="' + (r.error ? 'err' : '') + '">' + e(r.error || r.outcome || r.stage) + '</div>' + (d.why ? '<p class="more">' + e(d.why) + '.</p>' : '') + (ds ? '<p class="more">Dataset ' + e(ds.version) + ': ' + ds.train + ' training, ' + ds.val + ' validation, ' + ds.test + ' test rows' + (ds.synthetic ? ', plus ' + ds.synthetic + ' synthetic training rows' : '') + '. ' + ds.near_duplicates_dropped + ' near-duplicate rows kept out of training. Answers from ' + ({ people: 'people', 'current AI': 'your current AI, not checked by a person', mixed: 'people and your current AI' })[ds.answers] + '.' + (d.synthetic ? ' ' + d.synthetic.kept + ' of ' + d.synthetic.written + ' rewritten rows passed the meaning check (written by ' + e(d.synthetic.by) + ').' : '') + '</p>' : '') +
+    (d.rounds || []).map(function (x) { return '<div class="wrap"><table><thead><tr><th>Round ' + x.n + '</th><th>Validation accuracy</th><th>Training time</th><th>Settings</th></tr></thead><tbody>' + x.tried.map(function (t) { return '<tr><td>' + e(t.what) + (t.data ? '<div class="why">' + e({ clean: 'without the suspicious rows', synthetic: 'with synthetic rows', pool: 'with unanswered requests, taught by the best model' }[t.data] || t.data) + '</div>' : '') + '</td><td>' + (t.error ? '<span class="err">' + e(t.error) + '</span>' : pc(t.val_accuracy)) + '</td><td>' + (t.seconds == null ? '' : t.seconds + ' s') + '</td><td class="mut">' + e(Object.keys(t.params || {}).map(function (k) { var v = t.params[k]; return k + ' ' + (typeof v === 'number' && v % 1 ? +v.toPrecision(3) : v); }).join(', ')) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      (x.errors ? '<p class="more">Wrong on ' + x.errors.wrong + ' of ' + x.errors.of + ' validation rows' + (x.errors.groups.length ? ': ' + e(x.errors.groups.map(function (g) { return g.what + ' (' + g.n + ')'; }).join('; ')) : '') + '.</p>' : '') +
+      (x.causes && x.causes.length ? table(['Likely cause', 'Evidence'], x.causes.map(function (c) { return [e(c.name), e(c.why)]; }), '') : x.findings && x.findings.length ? '<p class="more">What went wrong: ' + e(x.findings.join('; ')) + '.</p>' : '') + (x.next ? '<p class="more">' + e(x.next) + '.</p>' : ''); }).join('') + (d.stopped ? '<p class="more">Stopped: ' + e(d.stopped) + '</p>' : '') + (sp ? '<p class="more">Spent: ' + usd(sp.compute) + ' compute, ' + usd(sp.api) + ' outside AI' + (d.gpu ? ' (' + e(d.gpu.name) + ', ' + Math.round(d.gpu.seconds) + ' s, ' + usd(d.gpu.cost) + ')' : '') + '.</p>' : '') + (d.recommend ? '<p class="more">To improve it: ' + e(d.recommend.join('; ')) + '</p>' : '') + '</div>';
+}
+function board(r) {
+  var d = r.report, front = d.frontier || (d.live ? [{ model: d.live.model, provider: '', score: d.live.score, cost: d.live.cost, n: d.live.score.n, complete: true }] : []), w = wl(r.workload_id), agree = d.dataset.answers !== 'people', ex = w && w.kind === 'extraction', head = ['Model', w && w.kind === 'generation' ? 'Word overlap' : agree ? 'Matches reference' : 'Accuracy', '95% range', ex ? 'Fields right' : 'F1', 'Valid', 'Invented answers', 'Typical speed', 'Slowest 5%', 'Tokens in / out', 'Cost per 1,000', 'Result'];
+  function row(name, s, cost, res, tok) { return [name, pc(s.accuracy), s.ci95 ? pc(s.ci95[0]) + ' to ' + pc(s.ci95[1]) : '', pc(ex ? s.field_accuracy : s.f1), pc(s.valid), pc(s.hallucination), ms(s.p50_ms), ms(s.p95_ms), tok || '', per(cost), res]; }
+  var ms_ = S.models.filter(function (m) { return m.run_id === r.id; }).sort(function (a, b) { return b.metrics.accuracy - a.metrics.accuracy; });
+  var rows = ms_.map(function (m) { return row('<b>' + e(m.what) + '</b><div class="why">' + e(m.public_id) + (m.chosen ? ', chosen' : '') + '</div>', m.metrics, m.metrics.cost, status(m)); }), c = d.current;
+  rows.push(c.score ? row('<b>Your current AI</b><div class="why">from your logs, ' + c.n + ' checked rows</div>', c.score, c.cost, chip('Baseline')) : ['<b>Your current AI</b><div class="why">no answers checked by people, so its accuracy can’t be measured</div>', pc(null), '', '', '', '', ms(c.ms), '', '', per(c.cost), chip('Baseline')]);
+  if (d.ours) rows.push(row('<b>' + e(d.ours.public_id) + '</b><div class="why">your model, asked now</div>', d.ours, d.ours.cost, chip('Yours', 'high')));
+  if (d.in_use) rows.push(d.in_use.error ? ['<b>' + e(d.in_use.public_id) + '</b><div class="why">in use before; ' + e(d.in_use.error) + '</div>', '', '', '', '', '', '', '', '', '', ''] : row('<b>' + e(d.in_use.public_id) + '</b><div class="why">in use before this build</div>', d.in_use, null, chip('Baseline')));
+  front.forEach(function (f) {
+    var name = '<b>' + e(f.model) + '</b><div class="why">' + e(f.provider) + ', real calls on ' + f.n + ' rows' + (f.own_answers ? '. It wrote some of the reference answers itself, so this score says nothing about its accuracy' : '') + (f.error ? '. ' + e(f.error) : '') + '</div>';
+    rows.push(f.score ? row(name, f.score, f.cost, chip(!f.complete ? 'Unfinished, not used' : f.own_answers ? 'Not used' : 'Outside AI'), f.tin == null ? '' : count(f.tin) + ' / ' + count(f.tout)) : [name, pc(null), '', '', '', '', '', '', '', '', chip('Not measured')]);
+  });
+  return '<h2>' + wn(r.workload_id) + ' <span class="mut" style="font-weight:400">' + when(r.finished_at) + ', ' + d.dataset.test + ' test rows</span></h2>' + (agree ? '<p class="more">Some or all reference answers came from your current AI and weren’t checked by a person, so these scores show agreement with it, not proven accuracy.</p>' : '') + table(head, rows, '') +
+    (front.length ? '' : '<p class="more">No outside model was called for comparison. An admin can choose some under Security and Permissions.</p>');
+}
+function tab() { if (ONLY) return 'assistant'; var h = location.hash.slice(1); return V[h] ? h : 'overview'; }
+function draw() {
+  var t = tab();
+  if (ONLY) { $('#nav').style.display = 'none'; $('.lay').style.display = 'block'; } else $('#nav').innerHTML = '<a href="/models">← Back to chat</a>' + TABS.map(function (x) { return '<a href="#' + x[0] + '"' + (x[0] === t ? ' class="on" aria-current="page"' : '') + '>' + x[1] + '</a>'; }).join('');
+  $('#view').innerHTML = V[t]();
+}
+function typing() { var a = document.activeElement; return a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) || [].some.call(document.querySelectorAll('#view input:not([type=checkbox]):not([type=file]),#view textarea'), function (i) { return i.value !== i.defaultValue; }) || [].some.call(document.querySelectorAll('input[type=file]'), function (i) { return i.files.length; }); }
+function load(force) {
+  var t = tab();
+  return Promise.all([ONLY ? null : api('state'), t === 'data' ? api('unanswered') : null, t === 'play' ? api('calls') : null, t === 'assistant' ? api('assistant') : null]).then(function (r) { if (r[0]) S = r[0]; if (r[1]) extra.un = r[1]; if (r[2]) extra.calls = r[2]; if (r[3]) extra.chat = r[3]; if (force || !typing()) draw(); }).catch(function (x) { if (!S) $('#view').innerHTML = '<div class="empty err">' + e(x.message) + '</div>'; else say(x.message, true); });
+}
+function go(p, done) { say(''); return p.then(function (r) { return load(true).then(function () { if (done) say(typeof done === 'function' ? done(r) : done); }); }).catch(function (x) { say(x.message, true); }); }
+var ACT = {
+  goto: function (id) { location.hash = id; },
+  build: function (id) { go(api('workloads/' + id + '/build', {}), 'Build started.').then(function () { location.hash = 'training'; }); },
+  cancel: function (id) { go(api('runs/' + id + '/cancel', {}), 'Cancelled.'); },
+  regroup: function () { say('Grouping…'); go(api('discover', {}), function (r) { return r.note || r.workloads + ' workloads.'; }); },
+  rename: function (id) { var n = prompt('Name', wl(+id).name); if (n) go(api('workloads/' + id + '/name', { name: n })); },
+  delsource: function (id) { if (confirm('Delete this source and every example that came from it?')) go(api('sources/' + id, null, 'DELETE'), 'Deleted.'); },
+  deploy: function (id) { var m = mod(+id); if (confirm('Put ' + m.public_id + ' into use for “' + wl(m.workload_id).name + '”? Requests for this task will go to it.')) go(api('models/' + id + '/deploy', {}), 'Deployed.'); },
+  rollback: function (id) { if (confirm('Go back to the version used before?')) go(api('workloads/' + id + '/rollback', {}), 'Went back a version.'); },
+  stop: function (id) { if (confirm('Stop using this model? Requests will go to the outside provider if you allow one, otherwise to a person.')) go(api('workloads/' + id + '/stop', {}), 'Stopped.'); },
+  revoke: function (id) { if (confirm('Revoke this key? Programs using it stop working at once.')) go(api('keys/' + id, null, 'DELETE'), 'Revoked.'); },
+  bench: function (id) { if (confirm('Send this workload’s redacted test rows to the outside models chosen under Security and Permissions? The providers charge you for these calls, up to ' + usd(S.settings.bench_usd) + '.')) go(api('models/' + id + '/benchmark', {}), 'Benchmark started. Results appear under Evaluations.'); },
+  deldoc: function (id) { if (confirm('Delete this document from the assistant?')) go(api('docs/' + id, null, 'DELETE'), 'Deleted.'); },
+  clearchat: function () { if (confirm('Delete all your questions and answers here?')) go(api('assistant', null, 'DELETE'), 'Cleared.'); },
+  disconnect: function (id) { if (confirm('Remove the key for ' + id + '? Requests to its models stop working at once.')) { var c = {}; c[id] = { remove: true }; go(api('settings', { connections: c }), 'Removed.'); } },
+  right: function (id) { go(api('calls/' + id, { right: true }), 'Saved.'); },
+  fix: function (id) { go(api('calls/' + id, { answer: $('#c' + id).value }), 'Saved. It will be used in the next build.'); },
+  teach: function (id) { go(api('examples/' + id, { answer: $('#t' + id).value }), 'Saved.'); }
+};
+document.addEventListener('click', function (ev) { var b = ev.target.closest('[data-act]'); if (b) ACT[b.dataset.act](b.dataset.id); });
+document.addEventListener('submit', function (ev) {
+  ev.preventDefault();
+  var f = ev.target, d = new FormData(f), o = Object.fromEntries(d), b = f.querySelector('button'); if (b) b.disabled = true;
+  var p;
+  if (f.id === 'up') { say('Reading, redacting and grouping…'); p = go(api('upload', d), function (r) { return r.files.map(function (x) { return x.name + ': kept ' + x.kept + ' of ' + x.rows + ' rows.'; }).join(' ') + (r.note ? ' ' + r.note : ' ' + r.workloads + ' workloads found.'); }); }
+  if (f.id === 'bf') p = go(api('workloads/' + o.w + '/build', { target: o.target, minutes: o.minutes, budget_usd: o.budget_usd, max_rounds: o.max_rounds }), 'Build started. Follow it under Training Experiments.');
+  if (f.id === 'kf') p = api('keys', { name: o.name }).then(function (r) { extra.key = r.key; return load(true); }).catch(function (x) { say(x.message, true); });
+  if (f.id === 'pf') { extra.text = o.text; extra.restricted = !!o.restricted; p = api('play', { text: o.text, restricted: !!o.restricted }).then(function (r) { extra.play = r; say(''); return load(true); }).catch(function (x) { say(x.message, true); }); }
+  if (f.id === 'df') p = go(api('docs', d), function (r) { return 'Added ' + r.passages + (r.passages === 1 ? ' passage.' : ' passages.'); });
+  if (f.id === 'af') { extra.asked = o.question; say('Looking…'); p = api('assistant', { question: o.question }).then(function () { extra.asked = ''; say(''); return load(true); }).then(function () { var t = [].slice.call(document.querySelectorAll('.turn')).pop(); if (t) t.scrollIntoView({ block: 'nearest' }); }).catch(function (x) { say(x.message, true); }); }
+  if (f.id === 'sf') {
+    var prices = {}, bad = '', g = (o.gpu || '').split('|');
+    o.prices.split(',').forEach(function (x) { if (!x.trim()) return; var q = x.split('='), v = (q[1] || '').split('/').map(Number); if (v.length !== 2 || v.some(isNaN)) bad = 'Write prices like openai/model-name=2/10.'; prices[q[0].trim()] = v; });
+    if (bad) { say(bad, true); b.disabled = false; return; }
+    var out = { prices: prices, bench: d.getAll('bench').concat(o.bench_more.split(',').map(function (x) { return x.trim(); }).filter(Boolean)), tools: d.getAll('tools'), approval: o.approval, provider: { name: o.pname, model: o.pmodel }, cloud: g[1] ? { name: g[0], gpu: g[1], key: o.gkey, key_id: o.gkey_id } : {}, connections: {} };
+    ['external_ok', 'cloud_ok', 'capture', 'offload', 'auto_build', 'auto_retrain', 'assistant_external'].forEach(function (k) { out[k] = !!o[k]; });
+    [].forEach.call(f.querySelectorAll('input[type=number]'), function (i) { out[i.name] = i.value; });
+    S.providers.forEach(function (n) { if (o['key_' + n] || S.connected[n]) out.connections[n] = { key: o['key_' + n], may_train: !!o['train_' + n] }; });
+    p = go(api('settings', out), 'Saved.');
+  }
+  p.then(function () { if (b) b.disabled = false; });
+});
+window.addEventListener('hashchange', function () { if (tab() !== 'keys') extra.key = null; say(''); if (S) draw(); load(); });   // not forced: a late reply must not wipe what someone has started typing
+load(true);
+setInterval(function () { if (!document.hidden && S && S.runs.some(function (r) { return r.status === 'queued' || r.status === 'running'; })) load(); }, 2500);
+})();
+</script></body></html>

@@ -817,3 +817,8 @@ html{scroll-behavior:smooth}@media (prefers-reduced-motion:reduce){html{scroll-b
   .ind-chat{width:92%;min-height:0}
 }
 @media (max-width:900px){.ind-grid{grid-template-columns:1fr;gap:40px}}
+
+/* "See more" under the customer logos on the homepage */
+.tr-more{display:inline-flex;align-items:center;gap:8px;margin-top:52px;min-height:44px;box-sizing:border-box;padding:0 22px;border:1px solid var(--line-strong);border-radius:999px;font-size:15px;color:var(--ink);transition:background .2s,border-color .2s}
+.tr-more svg{width:14px;height:14px;transition:transform .2s}
+.tr-more:hover{color:var(--ink);background:rgba(20,20,20,.05);border-color:var(--ink)}.tr-more:hover svg{transform:translateX(3px)}

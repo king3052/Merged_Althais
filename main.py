@@ -123,6 +123,9 @@ app.include_router(pwa.router)
 app.on_event("startup")(pwa.start_watch)   # push when an Ops Agents sensor goes offline (SENSOR_WATCH_DISABLED=1 to skip)
 from opsintel import ops_console   # TEMPORARY: Ops Console — remove when Ops views are fully ported (docs/DEPLOY.md)
 app.include_router(ops_console.router)
+from modelengine import api as model_engine, runner as model_runner   # Models tab: train, test and serve the clinic's own small models (docs/MODEL_ENGINE.md)
+app.include_router(model_engine.router)
+app.on_event("startup")(model_runner.start)   # off with MODEL_ENGINE_DISABLED or JOBS_DISABLED
 import teammates   # the AI teammates: roster, "Needs a yes", morning brief (teammates.py)
 app.include_router(teammates.router)
 import observe   # workflow observation: the Observer extension's ingest, maps, opportunities, handoff (observe.py)
@@ -208,7 +211,7 @@ app.middleware("http")(cpt_notice.middleware)
 # Invited staff whose clinic only gives them the Staff Portal (users.portal_only, set from their organization
 # membership in staff_onboarding.py) can reach the portal and their own account, nothing else: every other page
 # sends them to /portal and every other API answers 403. Enforced here, on the server, for every request.
-_APP_PAGE_PREFIXES = ("/overview", "/emr", "/revenue", "/staff", "/scribe", "/coding", "/settings", "/manager", "/onboarding", "/lost-money", "/recovery", "/clinic-setup", "/ops")
+_APP_PAGE_PREFIXES = ("/overview", "/emr", "/revenue", "/staff", "/scribe", "/coding", "/settings", "/manager", "/onboarding", "/lost-money", "/recovery", "/clinic-setup", "/ops", "/models")
 _PORTAL_APIS = ("/api/portal/", "/api/memberships", "/api/invitations/", "/api/me", "/api/change-password")
 
 

@@ -1,0 +1,322 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Models</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--soft:#f0efec;--ink:#1b1b1a;--ink2:#4f4c47;--muted:#6f6b65;--line:#e6e3dc;--accent:#6553b8;--good:#2f7d4a;--good-bg:#e8f3eb;--warn:#9a5a12;--warn-bg:#fbefdc;--bad:#b4322a;--bad-bg:#fbeceb;--hover:#ebe9e4;--link:#2d5bb4}
+@media(prefers-color-scheme:dark){:root{--bg:#1a1a19;--soft:#252422;--ink:#ecebe8;--ink2:#bdbab3;--muted:#9a968e;--line:#2e2d2a;--accent:#a99bff;--good:#6fcf8e;--good-bg:#17271c;--warn:#e8ad62;--warn-bg:#2b2112;--bad:#f08b82;--bad-bg:#2d1715;--hover:#262523;--link:#8fb2f5}}
+html.in-ops{color-scheme:light;--muted:#6f6b65}html.in-ops.dark{color-scheme:dark;--muted:#9a968e}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg);color:var(--ink);font:14.5px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+#app{display:grid;grid-template-columns:248px minmax(0,1fr);height:100vh;height:100dvh}
+#app button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-family:inherit;font-size:13px;font-weight:500;line-height:1;cursor:pointer;white-space:nowrap}
+#app button:hover:not(:disabled){background:var(--hover)}#app button:disabled{opacity:.45;cursor:default}#app button.pri{background:var(--ink);border-color:var(--ink);color:var(--bg)}#app button.pri:hover:not(:disabled){background:var(--ink);opacity:.88}
+#app button.ico{width:34px;padding:0;border-color:transparent;background:none}#app button.txt{border:0;background:none;padding:0;height:auto;color:var(--link);font-weight:400;font-size:inherit}
+#app :focus-visible{outline:2px solid var(--link);outline-offset:2px}#app a{color:var(--link)}
+#side{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;padding:14px 10px;gap:10px;background:var(--bg)}
+#side .new{width:100%;justify-content:flex-start}#hist{flex:1;overflow-y:auto;min-height:0;list-style:none;margin:0;padding:0}#hist li{display:flex;align-items:center;border-radius:8px}
+#hist li:hover,#hist li.on{background:var(--soft)}#hist li .go{flex:1;min-width:0;justify-content:flex-start;border:0;background:none;font-weight:400;color:var(--ink2);padding:0 8px}#hist li.on .go{color:var(--ink);font-weight:500}
+#hist .go span{overflow:hidden;text-overflow:ellipsis;line-height:1.5}#hist .del{opacity:0;width:28px;height:28px;color:var(--muted)}#hist li:hover .del,#hist .del:focus-visible{opacity:1}#hist .dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+#side .foot{font-size:13px;padding:6px 8px 2px}#side h2{font-size:12.5px;font-weight:500;color:var(--muted);margin:6px 8px 0}
+#main{margin:0;padding:0;max-width:none;display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}#top{display:none;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line)}#top b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+#scroll{flex:1;overflow-y:auto;min-height:0}#thread{max-width:780px;margin:0 auto;padding:30px 24px 16px}
+.hello{padding-top:5vh}.hello h1{font-size:26px;font-weight:500;line-height:1.25;margin:0 0 8px;letter-spacing:-.01em}.hello>p{margin:0 0 28px;color:var(--ink2);max-width:60ch}.hello h2{font-size:14px;font-weight:500;margin:0 0 6px}
+.samples{border-top:1px solid var(--line)}.samp{border-bottom:1px solid var(--line);padding:11px 0}.samp .r{display:flex;gap:14px;align-items:center}.samp .r>div{flex:1;min-width:0}.samp b{font-weight:500}.samp p{margin:0;color:var(--muted);font-size:13.5px}
+.turn{margin:0 0 24px}.turn.user{display:flex;flex-direction:column;align-items:flex-end;gap:6px}.turn.user .say{background:var(--soft);border-radius:16px;padding:9px 14px;max-width:85%;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.say{margin:0 0 10px;overflow-wrap:anywhere}.say.bad{color:var(--bad)}.file{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:10px;padding:5px 10px;font-size:13px;max-width:100%;overflow-wrap:anywhere}.to{font-size:12.5px;color:var(--muted)}
+details{margin:0 0 10px}summary{cursor:pointer;color:var(--ink2);font-size:13.5px;list-style:none;display:flex;gap:8px;align-items:baseline;padding:3px 0}summary::-webkit-details-marker{display:none}summary::before{content:"";flex:none;width:6px;height:6px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg) translateY(-1px)}details[open]>summary::before{transform:rotate(45deg) translateY(-2px)}
+summary:hover{color:var(--ink)}.facts{display:grid;grid-template-columns:minmax(110px,190px) minmax(0,1fr);gap:3px 14px;margin:4px 0 10px 14px;font-size:13.5px}.facts dt{color:var(--muted)}.facts dd{margin:0;overflow-wrap:anywhere}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 12px}.card h3{margin:0;font-size:14.5px;font-weight:500}.head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.head .sp{flex:1}.mut{color:var(--muted)}.sm{font-size:13px}
+.bar{height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin:10px 0 6px}.bar i{display:block;height:100%;background:var(--accent);border-radius:3px}.stage{font-size:13.5px;color:var(--ink2);min-height:21px;font-variant-numeric:tabular-nums}
+.loss{position:relative;margin:10px 0 4px}.loss svg{display:block;width:100%;height:84px;overflow:visible}.loss .tip{position:absolute;top:24px;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;padding:2px 7px;border-radius:6px;transform:translateX(-50%);white-space:nowrap;display:none}
+.wrap{overflow-x:auto;margin:6px 0}table{border-collapse:collapse;width:100%;font-size:13.5px}th{font-weight:500;color:var(--muted);text-align:left;font-size:13px}th,td{padding:6px 12px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}td{overflow-wrap:break-word;white-space:pre-wrap}tr:last-child td{border-bottom:0}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-flex;align-items:center;font-size:12.5px;border-radius:6px;padding:2px 8px;background:var(--soft);color:var(--ink2)}.tag.good{background:var(--good-bg);color:var(--good)}.tag.warn{background:var(--warn-bg);color:var(--warn)}.tag.bad{background:var(--bad-bg);color:var(--bad)}
+.nums{display:flex;flex-wrap:wrap;gap:10px 34px;margin:12px 0 10px}.nums div span{display:block;color:var(--muted);font-size:13px}.nums div b{font-size:20px;font-weight:500;line-height:1.3}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 0}.checks{list-style:none;margin:4px 0 8px 14px;padding:0;font-size:13.5px}.checks li{margin:3px 0}.checks .no{color:var(--bad)}.checks .yes{color:var(--good)}
+.out{font-size:17px;font-weight:500;white-space:pre-wrap;overflow-wrap:anywhere;margin:2px 0 6px}pre{background:var(--soft);border-radius:8px;padding:11px 13px;margin:8px 0;font:12.5px/1.55 ui-monospace,"SF Mono",Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#dock{max-width:780px;width:100%;margin:0 auto;padding:0 24px 16px}#box{border:1px solid var(--line);border-radius:16px;padding:10px 10px 8px;background:var(--bg);box-shadow:0 1px 6px rgb(0 0 0/.05)}#box:focus-within{border-color:var(--muted)}
+#app textarea{display:block;width:100%;border:0;background:none;color:var(--ink);font:inherit;resize:none;padding:4px 6px 8px;min-height:36px;max-height:220px;outline:none}#app textarea.fix{border:1px solid var(--line);border-radius:8px;margin:6px 0;min-height:60px;padding:7px 9px}#app #text:focus-visible{outline:none}#app textarea::placeholder{color:var(--muted)}
+.ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ctl .sp{flex:1}#send{margin-left:auto}#app select{height:32px;min-height:32px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px;padding:0 6px;max-width:190px}label.c{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--ink2)}#app input[type=checkbox]{accent-color:var(--ink);margin:0;min-height:0}
+#chips{display:flex;flex-wrap:wrap;gap:6px}#chips:not(:empty){padding:2px 4px 8px}#perm{padding:0 6px 9px;align-items:flex-start}#perm[hidden]{display:none}#note{font-size:13px;color:var(--bad);padding:0 8px 6px}#note:empty{display:none}
+#drop{position:absolute;inset:10px;border:2px dashed var(--accent);border-radius:16px;background:var(--bg);opacity:.94;display:none;align-items:center;justify-content:center;font-size:17px;z-index:5}#main.over #drop{display:flex}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;padding:2px}#app .seg button{height:26px;border:0;border-radius:6px;padding:0 10px;color:var(--ink2);background:none}#app .seg button[aria-pressed=true]{background:var(--soft);color:var(--ink)}
+#hist .exp{width:24px;height:28px;color:var(--muted);flex:none}#hist .exp svg{transition:transform .12s}#hist .exp[aria-expanded=true] svg{transform:rotate(90deg)}#hist li.kid{margin-left:24px}#hist li.kid .go{font-size:13px;height:28px}
+#watch{--neg:#c4691a;width:min(1140px,calc(100vw - 32px));height:min(760px,calc(100dvh - 32px));max-width:none;max-height:none;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);overflow:hidden;box-shadow:0 18px 50px rgb(20 16 30/.22)}
+html.dark #watch{--neg:#e8a05a}#watch::backdrop{background:rgb(20 18 26/.38)}#watch .in{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;height:100%}#watch h3{font-size:13.5px;font-weight:500;margin:0;color:var(--ink)}#watch p{margin:0}
+.wtop{display:flex;align-items:center;gap:14px;padding:16px 16px 14px 24px}.wtop>div{min-width:0}.wtop h2{font-size:16.5px;font-weight:500;margin:0;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wtop p{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wtop .sp{flex:1}#app #watch select{max-width:260px}
+.wmet{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:0}.wmet div{padding:11px 24px 12px;border-left:1px solid var(--line);min-width:0}.wmet div:first-child{border-left:0}.wmet dt{font-size:12.5px;color:var(--muted)}.wmet dd{margin:1px 0 0;font-size:21px;font-weight:500;line-height:1.25;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wmet small{font-size:13px;font-weight:400;color:var(--muted);letter-spacing:0}
+.wmid{display:grid;grid-template-columns:minmax(0,1fr) 392px;min-height:0}.whero{padding:16px 24px 14px;display:flex;flex-direction:column;min-width:0;min-height:0}.whd{display:flex;justify-content:space-between;gap:16px;align-items:baseline;margin-bottom:10px}.whd span{font-size:12.5px;color:var(--muted);text-align:right}
+.whero .cv{flex:1;min-height:150px;position:relative}.whero canvas{position:absolute;inset:0;width:100%;height:100%}.key{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--muted);margin-top:10px}.key i{width:96px;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--neg),var(--soft),var(--accent))}.key .sp{flex:1}#tipw{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;padding:3px 8px;border-radius:6px;white-space:nowrap;display:none;z-index:2}
+.wside{border-left:1px solid var(--line);padding:16px 24px 20px;overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:24px}.wside .whd{margin-bottom:6px}
+.wt{width:100%;font-size:13px;table-layout:fixed}.wt th,.wt td{padding:7px 10px 7px 0;white-space:normal}.wt td:first-child,.wt .lb{color:var(--muted)}.wt .ic{width:22px;padding-right:0;text-align:right}.wt .y{color:var(--good)}.wt .x{color:var(--bad)}.wt tr.chg td{color:var(--ink)}.wt tr.chg td:last-child{font-weight:500}
+.ans{border:1px solid var(--line);border-radius:8px;padding:9px 12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;max-height:180px;overflow-y:auto}.ex{padding:9px 0;border-top:1px solid var(--line);font-size:13px;line-height:1.45;overflow-wrap:anywhere}.ex div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted)}.ex b{font-weight:500;display:block;margin-top:2px}
+.wbot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:24px;align-items:center;padding:14px 32px 12px 24px;border-top:1px solid var(--line)}.wbot .c{display:flex;gap:6px;align-items:center}#app #watch #wplay{width:38px;height:38px;border-radius:50%;padding:0}#app #watch .rd{width:32px;height:32px;padding:0;border-radius:50%;border-color:transparent}.tl{position:relative;height:72px}.tl svg{position:absolute;inset:0;width:100%;height:52px;overflow:visible}
+.tl .hd{position:absolute;top:0;height:52px;width:1px;background:var(--muted)}.tl .hd::after{content:"";position:absolute;left:-5px;top:var(--y,0);width:11px;height:11px;border-radius:50%;background:var(--accent);border:2px solid var(--bg);box-sizing:border-box;box-shadow:0 0 0 1px var(--accent)}.tl .tk{position:absolute;bottom:0;transform:translateX(-50%);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.tl .tk.on{color:var(--ink);font-weight:500}#app #watch input[type=range]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.tl:has(input:focus-visible){outline:2px solid var(--link);outline-offset:4px;border-radius:6px}
+.big{display:grid;gap:9px;margin:0 0 26px}.pb{display:grid;grid-template-columns:minmax(100px,30%) 1fr 56px;gap:14px;align-items:center;font-size:13.5px}.pb i{height:8px;background:var(--soft);border-radius:4px;overflow:hidden}.pb i b{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .5s cubic-bezier(.2,.8,.2,1)}.pb em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}.pb.no i b{background:var(--muted);opacity:.55}.msg{padding:22px 24px;overflow:auto;border-top:1px solid var(--line)}
+@media(max-width:860px){.key .sp,.key .sp+span{display:none}.wmet{grid-template-columns:repeat(2,1fr)}.wmet div{padding:8px 16px}.wmet div:nth-child(odd){border-left:0}.wmet div:nth-child(n+3){border-top:1px solid var(--line)}.wmet dd{font-size:18px}.wmid{grid-template-columns:minmax(0,1fr);overflow-y:auto}.whero{min-height:320px;padding:14px 16px}.wside{border-left:0;border-top:1px solid var(--line);overflow:visible;padding:16px}.wbot{grid-template-columns:minmax(0,1fr);gap:8px;padding:10px 24px}.wbot .c{justify-content:center}.tl .tk:nth-of-type(even){display:none}.wtop{padding:12px 10px 12px 16px;flex-wrap:nowrap}#app #watch select{max-width:130px}}
+@media(prefers-reduced-motion:reduce){#watch *{transition:none!important}}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}[hidden]{display:none!important}
+@media(max-width:820px){#app{grid-template-columns:minmax(0,1fr)}#side{position:fixed;inset:0 auto 0 0;width:270px;z-index:9;transform:translateX(-102%);visibility:hidden}#app.menu #side{transform:none;visibility:visible;box-shadow:0 0 0 100vw rgb(0 0 0/.35)}#top{display:flex}#thread{padding:20px 16px}#dock{padding:0 10px 10px}.facts{grid-template-columns:minmax(0,1fr);gap:0}.facts dd{margin-bottom:6px}#hist .del{opacity:1}#app textarea{font-size:16px}}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .5s}#side{transition:transform .18s}}
+</style></head><body><div id="app">
+<aside id="side" aria-label="Your models"><button type="button" class="new" data-act="new"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New model</button><h2>History</h2><ul id="hist"></ul><div class="foot"><a href="/models/engine">Engine details</a></div></aside>
+<main id="main"><div id="top"><button type="button" class="ico" data-act="menu" aria-label="Show history"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><b id="title">New model</b></div>
+<div id="scroll"><div id="thread"></div></div>
+<div id="dock"><form id="box"><div id="note" role="alert"></div><div id="chips"></div><label class="c" id="perm" hidden><input type="checkbox" id="may"><span>My company may use this data to train its own models.</span></label>
+<label class="vh" for="text">Message</label><textarea id="text" rows="1" maxlength="6000"></textarea>
+<div class="ctl"><button type="button" class="ico" id="clip" data-act="attach" aria-label="Attach a dataset" title="Attach a dataset (CSV, Excel, JSON, JSON Lines)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m20 11.5-8.2 8.2a5.3 5.3 0 0 1-7.5-7.5l8.6-8.6a3.5 3.5 0 0 1 5 5l-8.6 8.6a1.8 1.8 0 0 1-2.5-2.5l7.9-7.9"/></svg></button><input type="file" id="file" multiple accept=".csv,.tsv,.xlsx,.json,.jsonl,.ndjson" hidden>
+<span class="seg" id="seg" role="group" aria-label="Who gets this message" hidden><button type="button" data-act="mode" data-id="">Build</button><button type="button" data-act="mode" data-id="test">Test the model</button></span>
+<span id="where" class="ctl"><label class="vh" for="place">Where to train</label><select id="place"><option value="local">Train on this server</option><option value="cloud">Train on a GPU cloud</option></select><label class="c"><input type="checkbox" id="auto" checked>Deploy if it passes</label></span>
+<span class="sp"></span><button type="submit" class="pri" id="send">Send</button></div></form></div><div id="drop">Drop your dataset here</div></main><dialog id="watch" aria-label="Training, step by step"></dialog></div><div id="live" class="vh" role="status" aria-live="polite"></div>
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s), e = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+let W = null, timer = 0; const opened = new Set();
+let L = null, S = null, files = [], mode = '', busy = false, es = null, live = null, fixing = 0, code = {}, pending = null;
+const pc = x => x == null ? 'not measured' : (x * 100).toFixed(1) + '%', ms = x => x == null ? 'not measured' : x < 10 ? x.toFixed(1) + ' ms' : Math.round(x) + ' ms';
+const secs = s => s < 90 ? Math.round(s) + ' s' : Math.floor(s / 60) + ' min ' + Math.round(s % 60) + ' s';
+const api = async (path, body, method) => {
+  const form = body instanceof FormData, r = await fetch('/api/engine/' + path, { method: method || (body ? 'POST' : 'GET'), headers: body && !form ? { 'Content-Type': 'application/json' } : {}, body: body ? (form ? body : JSON.stringify(body)) : undefined, credentials: 'same-origin' });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof d.error === 'string' ? d.error : 'That didn’t work (' + r.status + '). Try again.');
+  return d;
+};
+const say = t => { $('#note').textContent = t || ''; }, tell = t => { $('#live').textContent = t; };
+const btn = (act, id, t, cls, more) => `<button type="button" class="${cls || ''}" data-act="${act}" data-id="${e(id)}"${more || ''}>${t}</button>`;
+const facts = f => '<dl class="facts">' + f.map(([k, v]) => `<dt>${e(k)}</dt><dd>${e(v)}</dd>`).join('') + '</dl>';
+const fold = (key, title, body, open) => `<details data-key="${key}"${open ? ' open' : ''}><summary>${title}</summary>${body}</details>`;
+const table = (h, rows) => '<div class="wrap"><table><thead><tr>' + h.map(x => `<th${x[1] ? ' class="n"' : ''}>${x[0]}</th>`).join('') + '</tr></thead><tbody>' + rows.map(r => '<tr>' + r.map((c, i) => `<td${h[i][1] ? ' class="n"' : ''}>${c}</td>`).join('') + '</tr>').join('') + '</tbody></table></div>';
+
+// ── one build ──
+const lossLine = lines => {                                      // one line per fine-tuned model; the last one is the one training
+  const l = Object.values(lines || {}).pop(); if (!l || l.points.length < 2) return '';
+  const p = l.points, xs = p.map(q => q[0]), ys = p.map(q => q[1]), x0 = xs[0], x1 = xs[xs.length - 1], y1 = Math.max(...ys);
+  const X = v => (v - x0) / (x1 - x0 || 1) * 600, Y = v => 80 - v / (y1 || 1) * 74;
+  return `<div class="loss" data-points="${e(JSON.stringify(p))}"><div class="sm mut">Training loss of the ${e(l.what)}: ${ys[ys.length - 1].toFixed(3)} at step ${x1} (lower is better)</div>
+<svg viewBox="0 0 600 84" preserveAspectRatio="none" role="img" aria-label="Training loss went from ${ys[0].toFixed(3)} to ${ys[ys.length - 1].toFixed(3)}"><line x1="0" x2="600" y1="80" y2="80" stroke="var(--line)" vector-effect="non-scaling-stroke"/><polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${p.map(q => X(q[0]).toFixed(1) + ',' + Y(q[1]).toFixed(1)).join(' ')}"/></svg><span class="tip"></span></div>`;
+};
+const runCard = r => {
+  const d = r.report || {}, on = r.status === 'queued' || r.status === 'running', v = d.live || {}, share = v.steps ? Math.min(1, v.step / v.steps) : 0;
+  const t = r.started_at ? ((r.finished_at ? new Date(r.finished_at) : new Date()) - new Date(r.started_at)) / 1000 : 0;
+  const name = { queued: 'Waiting to start', running: 'Training', done: 'Build finished', failed: 'Build failed', cancelled: 'Build stopped' }[r.status];
+  const rounds = (d.rounds || []).map(x => `<p class="sm" style="margin:10px 0 0">Round ${x.n}</p>` + table([['Model'], ['Validation', 1], ['Training time', 1]], x.tried.map(y => [e(y.what), y.error ? 'failed' : pc(y.val_accuracy), y.error ? '' : secs(y.seconds)])) +
+    ((x.findings || []).length ? '<p class="sm mut" style="margin:2px 0">' + x.findings.map(e).join('<br>') + '</p>' : '') + (x.next ? `<p class="sm" style="margin:2px 0">${e(x.next)}</p>` : '')).join('');
+  const log = (d.log || []).map(x => `<dt>${secs(x.at)}</dt><dd>${e(x.what)}</dd>`).join('');
+  return `<div class="card" data-run="${r.id}"><div class="head"><h3>${name}</h3><span class="mut sm">${t ? secs(t) : ''}</span><span class="sp"></span>${Object.keys(d.trace || {}).length || Object.keys(d.losses || {}).length || r.status === 'done' ? btn('watch', r.id, 'See each step') : ''}${on && L.admin ? btn('stop', r.id, 'Stop') : ''}</div>` +
+    (on ? `<div class="stage">${e(r.stage || 'Another build is running first, or this one is about to start.')}</div>${v.steps ? `<div class="bar" role="progressbar" aria-label="${e(v.what)}" aria-valuemin="0" aria-valuemax="${v.steps}" aria-valuenow="${v.step}"><i style="width:${(share * 100).toFixed(1)}%"></i></div>` : ''}` : r.error ? `<div class="stage">${e(r.error)}</div>` : '') +
+    lossLine(d.losses) + (log || rounds ? fold('run' + r.id, 'Engineering steps', `<dl class="facts">${log}</dl>${rounds}` + (d.dataset ? facts([['Dataset version', d.dataset.version], ['Training, validation, test', [d.dataset.train, d.dataset.val, d.dataset.test].join(', ')], ['Near-duplicates left out', d.dataset.near_duplicates_dropped]]) : '')) : '') + '</div>';
+};
+
+// ── one model ──
+const status = m => m.active ? '<span class="tag good">In use</span>' : m.status === 'qualified' ? '<span class="tag">Passed every check</span>' : '<span class="tag warn">Didn’t pass</span>';
+const controls = m => '<div class="acts">' + (m.has_files ? btn('try', m.id, 'Test it', 'pri') : '') + (L.admin ? (m.active ? btn('say', 'Take the model offline', 'Take out of use') : m.status === 'qualified' ? btn('say', 'Deploy version ' + m.version, 'Deploy') : '') + (m.has_files ? btn('get', m.id, 'Download') : '') + (m.active ? btn('say', 'Show me how to call the API', 'API access') : '') : '') + '</div>';
+const modelCard = m => {
+  const q = m.metrics, free = S.kind === 'generation';
+  return `<div class="card"><div class="head"><h3>Version ${m.version}</h3><span class="mut sm">${e(m.what)}</span><span class="sp"></span>${status(m)}</div><div class="nums"><div><span>${free ? 'Word overlap' : 'Right on held-back examples'}</span><b>${pc(q.accuracy)}</b></div><div><span>Typical answer time</span><b>${ms(q.p50_ms)}</b></div><div><span>Size on disk</span><b>${q.size_mb >= .1 ? q.size_mb + ' MB' : 'under 0.1 MB'}</b></div></div>` +
+    fold('m' + m.id, 'Checks', '<ul class="checks">' + m.gates.map(g => `<li><span class="${g.ok ? 'yes' : 'no'}">${g.ok ? 'Passed' : 'Failed'}</span> ${e(g.name)}: <span class="mut">${e(g.detail)}</span></li>`).join('') + '</ul>') + controls(m) + '</div>';
+};
+const curl = m => `curl ${location.origin}/api/engine/v1/chat/completions \\\n  -H "Authorization: Bearer $ALTHAIS_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model": "${m.public_id}", "messages": [{"role": "user", "content": "Your text"}]}'`;
+
+const B = {
+  text: (b, t) => t.role === 'user' ? (b.to ? '<span class="to">To the model</span>' : '') + `<p class="say">${e(b.text)}</p>` : `<p class="say${b.bad ? ' bad' : ''}">${e(b.text)}</p>`,
+  files: b => b.names.map(n => `<span class="file">${e(n)}</span>`).join(''),
+  steps: (b, t) => b.items.map((s, i) => fold('s' + t.id + '-' + i, e(s.title), facts(s.facts))).join(''),
+  data: (b, t) => fold('d' + t.id + e(b.name), 'First examples from ' + e(b.name), table([['Input: ' + e(b.input.join(', '))], ['Answer: ' + e(b.output.join(', '))]], b.rows.map(r => r.map(e)))),
+  run: b => S.runs[b.id] ? runCard(S.runs[b.id]) : '',
+  result: b => S.models[b.model] ? modelCard(S.models[b.model]) : '',
+  versions: b => table([['Version'], ['Model'], ['Right', 1], ['Size', 1], ['']], b.models.map(i => S.models[i]).filter(Boolean).map(m => [m.version, e(m.what), pc(m.metrics.accuracy), m.metrics.size_mb >= .1 ? m.metrics.size_mb + ' MB' : 'under 0.1 MB', status(m)])),
+  mistakes: b => table([['Text'], ['Right answer'], ['Model said'], ['Confidence', 1]], b.rows.map(r => [e(r.i), e(r.want), e(r.got), pc(r.conf)])),
+  export: b => { const m = S.models[b.model]; return m ? `<div class="acts" style="margin-bottom:12px">${btn('get', m.id, 'Download version ' + m.version, 'pri')}</div>` : ''; },
+  api: b => { const m = S.models[b.model]; return m ? fold('api' + m.id, 'API access', `<pre>${e(curl(m))}</pre><div class="acts">${btn('copy', m.id, 'Copy')}${L.admin ? btn('key', m.id, 'Create an API key') : ''}</div>${code[m.id] ? `<p class="say" style="margin-top:10px">Copy this key now. It won’t be shown again.</p><pre>${e(code[m.id])}</pre>` : ''}<p class="mut sm">Patient names and other identifiers are replaced before the model sees them, and put back in the answer. When the model isn’t sure, the call returns error 422 instead of a guess.</p>`) : ''; },
+  offer: (b, t, last) => !last ? '' : '<div class="acts">' + b.items.filter(x => L.admin || !x.say || /mistakes/.test(x.say)).filter(x => L.admin || x.act !== 'sample').map(x => x.act ? btn('offer', JSON.stringify(x), e(x.label)) : btn('say', x.say, e(x.label || x.say))).join('') + '</div>',
+  answer: (b, t, last) => { const shown = live && live.id === t.id ? live.o : b.o; return `<div class="card"><div class="out">${e(shown)}</div><div class="sm mut">Version ${b.version} · ${pc(b.conf)} confident · ${ms(b.ms)}${b.sure ? '' : ' · Below its confidence limit, so through the API this would go to a person'}</div>` +
+    (b.corrected ? `<p class="sm" style="margin:8px 0 0">Right answer saved: ${e(b.corrected)}. It joins the examples next time you retrain.</p>` : fixing === t.id ? `<label class="vh" for="fix">Right answer</label>${b.kind === 'classification' ? `<select id="fix" style="margin:8px 0">${S.known.map(k => `<option${k === b.o ? ' selected' : ''}>${e(k)}</option>`).join('')}</select>` : `<textarea id="fix" class="fix">${e(b.o)}</textarea>`}<div class="acts">${btn('teach', t.id, 'Save the right answer', 'pri')}${btn('fix', 0, 'Cancel')}</div>` : `<div class="acts" style="margin-top:8px">${btn('fix', t.id, 'Correct this answer')}</div>`) + '</div>'; },
+};
+const hello = () => `<div class="hello"><h1>What should your model do?</h1><p>Describe the task and attach examples with the right answers. Althais trains a model on this server, tests it on examples it never saw, and deploys it if it’s good enough.</p>${L.ready ? `<p class="say bad">${e(L.ready)}</p>` : ''}${L.admin ? '<h2>Or start with sample data</h2><div class="samples">' + L.samples.map(s => `<div class="samp"><div class="r"><div><b>${e(s.name)}</b><p>${e(s.say)}. ${s.rows} invented examples.</p></div>${btn('sample', s.key, 'Train on this')}</div>${fold('sm' + s.key, 'Look at the data', table(s.columns.map(c => [e(c)]), s.first.map(r => s.columns.map(c => e(r[c])))) + `<a class="sm" href="/api/engine/studio/samples/${s.key}" download>Download all of it as CSV</a>`)}</div>`).join('') + '</div>' : '<p>Only an admin can train models. You can try the ones in use in the <a href="/models/engine#play">AI Playground</a>.</p>'}</div>`;
+
+// ── one training, step by step (what the training process recorded, nothing made up) ──
+const num = n => n.toLocaleString('en-US'), obj = t => { try { const o = JSON.parse(t); return o && typeof o === 'object' && !Array.isArray(o) ? o : null; } catch (x) { return null; } };
+const flat = v => v == null ? '' : String(typeof v === 'object' ? JSON.stringify(v) : v);
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const SET = { algo: ['Method', v => v === 'nb' ? 'Counts words' : 'Weighs words'], word_ngrams: ['Reads words', v => v > 1 ? 'One at a time and in pairs' : 'One at a time'], chars: ['Looks at parts of words', v => v ? 'Yes' : 'No'], C: ['Follows the examples', v => v.toFixed(2)], alpha: ['Smoothing', v => v.toFixed(2)], balanced: ['Favors rare categories', v => v ? 'Yes' : 'No'] };
+const cells = f => { if (f._g) return f._g; if (!f.grid) return f._g = []; const b = atob(f.grid), a = new Int16Array(b.length / 2); for (let i = 0; i < a.length; i++) a[i] = b.charCodeAt(2 * i) | b.charCodeAt(2 * i + 1) << 8; return f._g = a; };
+const cur = () => W.d.traces[W.key], isTry = () => cur().kind === 'tries';
+let anim = 0;
+// where a step sits on the timeline: every stop gets the same room, because most of the learning happens in the first few steps
+const xOf = (F, st) => { const n = F.length - 1; if (n < 1) return 0; for (let i = 1; i <= n; i++) if (st <= F[i].step) return (i - 1 + (st - F[i - 1].step) / (F[i].step - F[i - 1].step || 1)) / n; return 1; };
+function panel() {
+  const el = $('#watch'); if (!W) { cancelAnimationFrame(anim); if (el.open) el.close(); el.innerHTML = ''; return; }
+  const keys = Object.keys(W.d.traces), F = keys.length ? W.d.traces[W.key = keys.includes(W.key) ? W.key : keys[keys.length - 1]].frames : [], live = W.d.status === 'running' || W.d.status === 'queued';
+  const x = btn('unwatch', 0, '✕', 'ico', ' aria-label="Close"');
+  if (!F.length) {
+    const pts = Object.values(((S && S.runs[W.id] || {}).report || {}).losses || {}).pop(); W.built = '';
+    el.innerHTML = `<div class="in" style="grid-template-rows:auto minmax(0,1fr)"><div class="wtop"><h2>Training</h2><span class="sp"></span>${x}</div><div class="msg">${live ? '<p>Waiting for the first step…</p>' : pts ? `<p>This build ran before each step was recorded, so only its loss was kept. Train it again to watch its weights move.</p><div class="acts" style="margin:12px 0 18px">${L.admin ? btn('again', 0, 'Train it again', 'pri') : ''}</div>${table([['Step', 1], ['Loss', 1]], pts.points.map(q => [q[0], q[1].toFixed(4)]))}` : '<p>Nothing was recorded for this build.</p>'}</div></div>`;
+    if (!el.open) el.showModal(); return;
+  }
+  const sig = [W.id, W.key, W.d.status, keys.length].join();
+  if (W.follow) W.at = F.length - 1; W.at = Math.max(0, Math.min(W.at, F.length - 1));
+  if (W.built !== sig) {
+    W.built = sig; W.pos = W.at; const t = cur(), R = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="`;
+    const nth = ((L.sessions.find(q => q.id === W.sid) || { runs: [] }).runs.findIndex(q => q.id === W.id) + 1) || 1, m4 = (k, id) => `<div><dt>${k}</dt><dd id="${id}"></dd></div>`;
+    el.innerHTML = `<div class="in"><div class="wtop"><div><h2>${e(S ? S.title : 'Training')}</h2><p>Training ${nth}${live ? ', running now' : ''}${keys.length > 1 ? '' : ' · ' + e(t.what)}</p></div><span class="sp"></span>${keys.length > 1 ? `<label class="vh" for="wkey">Model</label><select id="wkey">${keys.map((k, i) => `<option value="${k}"${k === W.key ? ' selected' : ''}>${i + 1}. ${e(W.d.traces[k].what)}</option>`).join('')}</select>` : ''}${x}</div>
+<dl class="wmet">${isTry() ? m4('Try', 'wstep') + m4('Score', 'wloss') + m4('Best score', 'wmove') + m4('Example answer', 'wright') : m4('Step', 'wstep') + m4('Loss', 'wloss') + m4('Weights moved', 'wmove') + m4('Example answer', 'wright')}</dl>
+<div class="wmid"><div class="whero" id="hero"></div><div class="wside" id="wside" tabindex="0" aria-label="Details of this step"></div></div>
+<div class="wbot"><div class="c"><button type="button" class="rd" id="wback" data-act="step" data-id="-1" aria-label="Back one">${R}m15 5-7 7 7 7"/></svg></button><button type="button" class="pri" id="wplay" data-act="play"></button><button type="button" class="rd" id="wnext" data-act="step" data-id="1" aria-label="Next">${R}m9 5 7 7-7 7"/></svg></button></div><div class="tl" id="tl"></div></div></div>`;
+    if (!isTry()) $('#hero').innerHTML = `<div class="whd"><h3>Weights, by layer</h3><span id="gcap"></span></div><div class="cv"><canvas id="cv" role="img"></canvas><div id="tipw"></div></div><div class="key"><span>Below zero</span><i></i><span>Above zero</span><span class="sp"></span><span>Right: how far each layer has moved</span></div>`;
+    if (!el.open) el.showModal();
+  }
+  line(); detail(); glide();
+}
+function line() {                                                 // the loss of every step (or the score of every try) is also the slider
+  const t = cur(), F = t.frames, tr = isTry(), n = Math.max(1, F.length - 1), P = tr ? F.map((f, i) => [i / n, f.score]) : t.steps.filter(q => q[0] <= F[F.length - 1].step).map(q => [xOf(F, q[0]), q[1]]), ys = P.length ? P.map(p => p[1]) : [0], hi = Math.max(...ys, .0001), lo = tr ? Math.min(...ys, hi - .02) : 0;
+  W.y = v => 5 + (1 - (v - lo) / (hi - lo || 1)) * 42; const d = P.map(p => (p[0] * 1000).toFixed(1) + ',' + W.y(p[1]).toFixed(1)).join(' '), tk = i => `<span class="tk${i === W.at ? ' on' : ''}" style="left:${i / n * 100}%">${F[i].step}</span>`;
+  const foc = document.activeElement && document.activeElement.id === 'wrange';
+  $('#tl').innerHTML = `<svg viewBox="0 0 1000 52" preserveAspectRatio="none" aria-hidden="true">${P.length > 1 ? `<polygon fill="var(--accent)" opacity=".08" points="${(P[0][0] * 1000).toFixed(1)},52 ${d} ${(P[P.length - 1][0] * 1000).toFixed(1)},52"/><polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${d}"/>` : ''}<line x1="0" x2="1000" y1="52" y2="52" stroke="var(--line)" vector-effect="non-scaling-stroke"/></svg><div class="hd" id="hd"></div>${F.map((f, i) => tk(i)).join('')}<input type="range" id="wrange" min="0" max="${F.length - 1}" value="${W.at}" aria-label="${tr ? 'Try' : 'Training step'}">`;
+  if (foc) $('#wrange').focus({ preventScroll: true });
+}
+function lossAt(st) { const q = cur().steps; let v = null; for (const p of q) { if (p[0] > st) break; v = p[1]; } return v; }
+function paint() {                                                // one moment between two stops: colors and numbers glide, the stops are what was recorded
+  if (!W || !W.built) return; const t = cur(), F = t.frames, p = Math.min(W.pos, F.length - 1), i = Math.floor(p), k = p - i, a = F[i], b = F[Math.min(i + 1, F.length - 1)], hd = $('#hd'); if (!hd) return;
+  hd.style.left = p / Math.max(1, F.length - 1) * 100 + '%';
+  if (isTry()) { hd.style.setProperty('--y', W.y(a.score + (b.score - a.score) * k) - 5.5 + 'px'); return; }
+  const st = Math.round(a.step + (b.step - a.step) * k), v = lossAt(st); hd.style.setProperty('--y', (v == null ? 46 : W.y(v) - 5.5) + 'px');
+  $('#wstep').innerHTML = st + ` <small>of ${t.of}</small>`; $('#wloss').textContent = v == null ? '–' : v.toFixed(v < .1 ? 4 : 3);
+  const cv = $('#cv'); if (!cv) return; const box = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1, wd = Math.round(box.width * dpr), h = Math.round(box.height * dpr); if (cv.width !== wd || cv.height !== h) { cv.width = wd; cv.height = h; }
+  const g = cv.getContext('2d'), A = cells(a), Z = cells(b), [rows, cols] = t.grid || [0, 1]; g.clearRect(0, 0, wd, h); if (!A.length || !rows) return;
+  if (!t._max || t._n !== F.length) { const all = []; F.forEach(f => cells(f).forEach(q => all.push(Math.abs(q)))); all.sort((m, n) => m - n); t._max = all[Math.floor(all.length * .995)] || 1; t._mv = Math.max(1e-9, ...F.flatMap(f => f.moved)); t._n = F.length; }
+  const css = getComputedStyle($('#watch')), rgb = n => { const h = css.getPropertyValue(n).trim().replace('#', ''), f = h.length === 3 ? [...h].map(q => q + q).join('') : h; return [0, 2, 4].map(i => parseInt(f.slice(i, i + 2), 16)); };
+  const s0 = rgb('--soft'), up = rgb('--accent'), dn = rgb('--neg'), ink = rgb('--ink'), left = 26 * dpr, barw = 74 * dpr, W1 = wd - left - barw, cw = W1 / cols, ch = h / rows, gap = dpr, move = Math.sin(k * Math.PI);
+  g.font = `${11.5 * dpr}px Inter, system-ui, sans-serif`; g.textBaseline = 'middle'; g.textAlign = 'right'; g.fillStyle = css.getPropertyValue('--muted');
+  for (let q = 0; q < rows; q++) if (q === 0 || (q + 1) % 5 === 0) g.fillText(q + 1, left - 8 * dpr, (q + .5) * ch);
+  for (let n = 0; n < A.length; n++) {
+    const q = A[n] + (Z[n] - A[n]) * k, m = Math.min(1, (Math.abs(q) / t._max) ** .8), c = q < 0 ? dn : up, dl = move * Math.min(1, Math.abs(Z[n] - A[n]) / t._max * 2);
+    g.fillStyle = `rgb(${[0, 1, 2].map(z => { const v = s0[z] + (c[z] - s0[z]) * m; return Math.round(v + (ink[z] - v) * dl * .4); }).join()})`;
+    const x0 = Math.round(left + n % cols * cw), y0 = Math.round(Math.floor(n / cols) * ch), x1 = Math.round(left + (n % cols + 1) * cw), y1 = Math.round((Math.floor(n / cols) + 1) * ch); g.beginPath(); g.roundRect(x0, y0, x1 - x0 - gap, y1 - y0 - gap, 1.5 * dpr); g.fill();
+  }
+  if (a.moved.length) for (let q = 0; q < rows; q++) { const v = (a.moved[q] || 0) + ((b.moved[q] || 0) - (a.moved[q] || 0)) * k, y0 = Math.round(q * ch), hh = Math.max(dpr, Math.round((q + 1) * ch) - y0 - 3 * dpr), x = wd - barw + 12 * dpr, full = barw - 12 * dpr; g.fillStyle = css.getPropertyValue('--soft'); g.fillRect(x, y0 + dpr, full, hh); g.fillStyle = css.getPropertyValue('--ink2'); g.fillRect(x, y0 + dpr, full * v / t._mv, hh); }
+}
+function glide() {
+  cancelAnimationFrame(anim); const from = W.pos, to = W.at, t0 = performance.now(), ms = still.matches ? 0 : Math.min(1000, 750 + 60 * Math.abs(to - from));
+  const go = now => { if (!W) return; const k = ms ? Math.min(1, (now - t0) / ms) : 1; W.pos = from + (to - from) * (k < .5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2); paint(); if (k < 1) anim = requestAnimationFrame(go); };
+  anim = requestAnimationFrame(go);
+}
+function detail() {
+  const t = cur(), F = t.frames, f = F[W.at], was = F[W.at - 1], ex = W.d.texts[t.val], live = W.d.status === 'running', side = $('#wside'), open_ = [...side.querySelectorAll('details')].some(d => d.open);
+  $('#wplay').innerHTML = timer ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' : '<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 4.5v15l12-7.5z"/></svg>'; $('#wplay').setAttribute('aria-label', timer ? 'Pause' : 'Play');
+  $('#wback').disabled = !W.at; $('#wnext').disabled = W.at >= F.length - 1; $('#wrange').value = W.at; $('#wrange').setAttribute('aria-valuetext', (isTry() ? 'Try ' : 'Step ') + f.step);
+  const about = ex ? fold('wq', 'See the example', `<div class="ans">${e(ex.i)}</div>`, open_) : '';
+  if (isTry()) {
+    const sc = F.map(q => q.score), top = Math.max(...sc), first = sc.indexOf(top), W0 = (f.words || []), mw = Math.max(...W0.map(q => q[1]), .001), right = ex && f.probs && f.probs[0][0] === ex.y;
+    $('#wstep').innerHTML = `${f.step} <small>of ${Math.max(t.of, F.length)}</small>`; $('#wloss').innerHTML = `${(f.score * 100).toFixed(1)} <small>of 100</small>`; $('#wmove').innerHTML = `${(top * 100).toFixed(1)} <small>on try ${F[first].step}</small>`; $('#wright').innerHTML = f.probs && ex ? `<span class="tag ${right ? 'good' : 'warn'}">${right ? 'Right' : 'Not right'}</span>` : '<small>Not recorded</small>';
+    const h = $('#hero'), P = f.probs || []; if (!h.dataset.n || h.querySelectorAll('.pb').length !== P.length) { h.dataset.n = 1; h.style.overflowY = 'auto'; h.innerHTML = `<div class="whd"><h3 id="ht"></h3><span id="hs"></span></div><div class="big">${P.map(() => '<div class="pb"><span></span><i><b></b></i><em></em></div>').join('')}</div><div id="hw"></div>`; }
+    $('#ht').textContent = P.length ? 'How sure it is of each category' : 'Setups it tried'; $('#hs').textContent = P.length && ex ? 'Right answer: ' + ex.y : '';
+    h.querySelectorAll('.pb').forEach((q, i) => { const [k, v] = P[i]; q.classList.toggle('no', !ex || k !== ex.y); q.children[0].textContent = k; q.querySelector('b').style.width = (v * 100).toFixed(1) + '%'; q.children[2].textContent = (v * 100).toFixed(1) + '%'; });
+    $('#hw').innerHTML = W0.length ? `<div class="whd"><h3>Words that point to “${e(ex ? ex.y : '')}”</h3><span>Learned weight</span></div><div class="big">${W0.map(([w, v]) => `<div class="pb"><span>${e(w)}</span><i><b style="width:${(v / mw * 100).toFixed(1)}%"></b></i><em>${v.toFixed(2)}</em></div>`).join('')}</div>` : P.length ? (live || !F.some(q => q.words) ? '' : '<p class="mut sm">This setup counts words instead of weighing them, so there are no weights to list.</p>') : table([['Try'], ['Method'], ['Score', 1]], F.map((q, i) => { const c = [String(q.step), e(q.params.algo ? SET.algo[1](q.params.algo) : 'Weighs meaning'), (q.score * 100).toFixed(1)]; return i === W.at ? c.map(z => `<b style="font-weight:500;color:var(--accent)">${z}</b>`) : c; })) + '<p class="mut sm" style="margin-top:10px">Its answers weren’t recorded in this build. Train it again to see them.</p>';
+    side.innerHTML = `<div><div class="whd"><h3>Settings</h3><span>${was ? 'Bold: changed since the last try' : ''}</span></div><table class="wt"><tbody>${Object.entries(f.params).filter(([k]) => SET[k]).map(([k, v]) => `<tr class="${was && was.params[k] !== v ? 'chg' : ''}"><td>${SET[k][0]}</td><td>${e(SET[k][1](v))}</td></tr>`).join('')}</tbody></table><p class="mut sm" style="margin-top:10px">${W.at === first ? (live ? 'The best so far.' : 'The best score, so the model was built with these.') : 'Scored on training examples it hadn’t seen in that try.'}</p></div>${f.probs ? `<div>${about}</div>` : ''}${L.admin && !live ? `<div><h3>Fine-tune a language model instead</h3><p class="mut sm" style="margin:4px 0 10px">It learns a few examples at a time, so you can watch its weights change. Takes a few minutes on this data.</p>${btn('fine', 0, 'Start fine-tuning')}</div>` : ''}`;
+    return;
+  }
+  const want = ex && obj(ex.y), got = f.o != null && obj(f.o), ok = k => got && flat(got[k]).trim().toLowerCase() === flat(want[k]).trim().toLowerCase(), good = want ? Object.keys(want).filter(ok).length : 0, one = ex && f.o != null && f.o.trim().toLowerCase() === ex.y.trim().toLowerCase();
+  const [R, C] = t.grid || [0, 0], mean = f.moved.length ? f.moved.reduce((a, b) => a + b, 0) / f.moved.length : 0, nw = want ? Object.keys(want).length : 1, n1 = want ? good : +one;
+  $('#gcap').textContent = R ? `${num(R * C)} of ${num(t.trained)} trained weights` : 'Not recorded in this build'; $('#cv').setAttribute('aria-label', `Weights at step ${f.step}, average movement ${mean.toFixed(3)} percent`);
+  $('#wmove').innerHTML = f.moved.length ? mean.toFixed(3) + '%' : '<small>Not recorded</small>'; $('#wright').innerHTML = ex && f.o != null ? (want ? `${good} <small>of ${nw} values right</small>` : `<span class="tag ${one ? 'good' : 'warn'}">${one ? 'Right' : 'Not right yet'}</span>`) : '–';
+  side.innerHTML = (ex && f.o != null ? `<div><div class="whd"><h3>Its answer at this step</h3><span>Same example every time</span></div>${want && got ? `<table class="wt"><tbody>${Object.keys(want).map(k => `<tr><td>${e(k.replace(/_/g, ' '))}</td><td>${e(flat(got[k]) || 'Missing')}${ok(k) ? '' : `<div class="mut">Should be ${e(flat(want[k]))}</div>`}</td><td class="ic ${ok(k) ? 'y' : 'x'}" aria-label="${ok(k) ? 'right' : 'wrong'}">${ok(k) ? '✓' : '✕'}</td></tr>`).join('')}</tbody></table>` : `<div class="ans">${e(f.o) || 'Nothing'}</div>${n1 === nw ? '' : `<p class="mut sm" style="margin-top:6px">${want ? 'Not the clean list of values it was asked for.' : 'Should be ' + e(ex.y)}</p>`}`}<div style="margin-top:8px">${about}</div></div>` : '') +
+    `<div><div class="whd"><h3>Examples it just read</h3><span>${f.read.length ? f.read.length + ' at a time' : ''}</span></div>${f.read.length ? f.read.map(i => { const q = W.d.texts[i]; return q ? `<div class="ex"><div>${e(q.i)}</div><b>${e(obj(q.y) ? Object.values(obj(q.y)).map(flat).join(', ') : q.y)}</b></div>` : '<div class="ex">An extra example written for training, or one deleted since</div>'; }).join('') : '<p class="mut sm">None yet. This is the open model as it was downloaded.</p>'}</div>`;
+}
+async function load() { const w = W; if (!w || w.busy) return; w.busy = true; try { const d = await api('studio/' + w.sid + '/runs/' + w.id); if (W === w) { w.d = d; panel(); } } finally { w.busy = false; } }
+function pause() { clearInterval(timer); timer = 0; }
+function unwatch() { pause(); W = null; panel(); }
+
+// ── drawing ──
+function keep(root, draw) {                                      // what the person opened stays open
+  const was = {}; root.querySelectorAll('details').forEach(d => { was[d.dataset.key] = d.open; }); draw(); root.querySelectorAll('details').forEach(d => { if (d.dataset.key in was) d.open = was[d.dataset.key]; });
+}
+function draw(down) {
+  const T = $('#thread'), sc = $('#scroll'), near = down || sc.scrollHeight - sc.scrollTop - sc.clientHeight < 120;
+  keep(T, () => {
+    const turns = S ? S.turns : [];
+    T.innerHTML = !S && !pending ? hello() : turns.map((t, i) => `<div class="turn ${t.role}">` + t.blocks.map(b => B[b.t] ? B[b.t](b, t, i === turns.length - 1) : '').join('') + '</div>').join('') +
+      (pending ? `<div class="turn user">${pending.names.map(n => `<span class="file">${e(n)}</span>`).join('')}${pending.text ? `<p class="say">${e(pending.text)}</p>` : ''}</div><div class="turn"><p class="say mut">${pending.names.length ? 'Reading the data…' : 'Working…'}</p></div>` : '');
+  });
+  const has = S && Object.values(S.models).some(m => m.has_files);
+  if (!has) mode = '';
+  $('#title').textContent = S ? S.title : 'New model'; $('#seg').hidden = !has; $('#where').hidden = !L.admin || mode === 'test'; $('#clip').hidden = !L.admin || mode === 'test';
+  document.querySelectorAll('#seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === mode));
+  $('#text').placeholder = mode === 'test' ? 'Text for the model to answer' : S ? 'Ask for a change, or a question about the model' : 'Describe the model you want';
+  $('#hist').innerHTML = L.sessions.map(s => { const cur = S && S.id === s.id, ex = opened.has(s.id); return `<li class="${cur ? 'on' : ''}">${s.runs.length ? `<button type="button" class="ico exp" data-act="expand" data-id="${s.id}" aria-expanded="${ex}" aria-label="Builds of ${e(s.title)}" title="Show its training"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>` : ''}<button type="button" class="go" data-act="open" data-id="${s.id}"${cur ? ' aria-current="true"' : ''}>${s.busy ? '<i class="dot" title="Training"></i>' : ''}<span>${e(s.title)}</span></button><button type="button" class="ico del" data-act="del" data-id="${s.id}" aria-label="Delete ${e(s.title)}" title="Delete">✕</button></li>` +
+    (ex ? s.runs.map((r, n) => `<li class="kid${W && W.id === r.id ? ' on' : ''}"><button type="button" class="go" data-act="watch" data-id="${r.id}" data-of="${s.id}"${W && W.id === r.id ? ' aria-current="true"' : ''}><span>Training ${n + 1}${{ running: ', running now', queued: ', waiting', failed: ', failed', cancelled: ', stopped' }[r.status] || ''}</span></button></li>`).join('') : ''); }).join('') || '<li class="mut sm" style="padding:4px 8px">Nothing yet</li>';
+  if (near && (S || pending)) sc.scrollTop = sc.scrollHeight; else if (!S && !pending) sc.scrollTop = 0;
+}
+function chips() { $('#chips').innerHTML = files.map((f, i) => `<span class="file">${e(f.name)}<button type="button" class="txt" data-act="unfile" data-id="${i}" aria-label="Remove ${e(f.name)}">✕</button></span>`).join(''); $('#perm').hidden = !files.length; if (!files.length) $('#may').checked = false; }
+function add(list) { if (!L.admin) return say('Only an admin can add training data.'); mode = ''; files = files.concat([...list]).slice(0, 10); say(''); chips(); draw(); }
+function grow() { const t = $('#text'); t.style.height = 'auto'; t.style.height = Math.min(220, t.scrollHeight) + 'px'; }
+
+// ── the live connection ──
+function watch() {
+  if (es) { es.close(); es = null; }
+  const last = S && Math.max(0, ...Object.keys(S.runs).map(Number)), r = last ? S.runs[last] : null;
+  if (!r || !(S.running || (r.status !== 'cancelled' && S.ended < last && new Date() - new Date(r.finished_at) < 12e4))) return;
+  const id = S.id; let stage = '';
+  es = new EventSource('/api/engine/studio/' + id + '/events');
+  es.addEventListener('run', ev => {
+    const x = JSON.parse(ev.data); if (!S || S.id !== id || !x) return;
+    S.runs[x.id] = x; if (W && W.id === x.id) { const sz = JSON.stringify(x.report.trace) + x.status; if (sz !== W.size) { W.size = sz; load(); } } const c = document.querySelector(`[data-run="${x.id}"]`), sc = $('#scroll'), near = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 120;
+    if (c) document.querySelectorAll(`[data-run="${x.id}"]`).forEach(c => { const box = c.parentNode; const foc = c.contains(document.activeElement) && document.activeElement.dataset.act; keep(box, () => { c.outerHTML = runCard(x); }); if (foc) { const f = box.querySelector(`[data-act="${foc}"]`); if (f) f.focus(); } });
+    if (near) sc.scrollTop = sc.scrollHeight;
+    const log = (x.report.log || []).slice(-1)[0]; if (log && log.what !== stage) { stage = log.what; tell(stage); }
+  });
+  es.addEventListener('end', () => { es.close(); es = null; if (S && S.id === id) open(id, true); });
+}
+async function list() { L = await api('studio'); $('#place').options[1].title = L.cloud || ''; }
+async function open(id, quiet) {
+  try { const d = await api('studio/' + id); S = d; live = null; pending = null; if (!quiet) { mode = ''; fixing = 0; say(''); } $('#place').value = d.opts.place || 'local'; $('#auto').checked = d.opts.deploy !== false; await list(); try { sessionStorage.setItem('studio', id); } catch (x) {} draw(!quiet); watch(); if (quiet) tell('The build has ended. The results are in the conversation.'); }
+  catch (x) { if (!quiet) { S = null; try { sessionStorage.removeItem('studio'); } catch (y) {} draw(); } say(x.message); }
+}
+function fresh() { unwatch(); if (es) { es.close(); es = null; } S = null; live = null; mode = ''; fixing = 0; code = {}; files = []; chips(); say(''); try { sessionStorage.removeItem('studio'); } catch (x) {} draw(); $('#text').focus(); }
+async function send(text, more) {
+  more = more || {}; if (busy) return; const f = new FormData(), fl = more.sample || more.quick ? [] : files;
+  if (!text && !fl.length && !more.sample) return;
+  if (fl.length && !$('#may').checked) { say('Confirm that your company may use this data first.'); return $('#may').focus(); }
+  busy = true; $('#send').disabled = true; say('');
+  f.set('session', S ? S.id : 0); f.set('text', text); f.set('sample', more.sample || ''); f.set('mode', more.quick ? more.mode || '' : mode); f.set('place', $('#place').value); f.set('deploy', $('#auto').checked ? 'yes' : 'no'); if (fl.length) f.set('may_train', 'yes'); fl.forEach(x => f.append('files', x));
+  pending = { text, names: more.sample ? [L.samples.find(s => s.key === more.sample).name + ' (sample data)'] : fl.map(x => x.name) }; const typed = $('#text').value; if (!more.quick) { $('#text').value = ''; grow(); } draw(true);
+  try {
+    S = await api('studio', f); pending = null; const t = S.turns[S.turns.length - 1]; live = S.live ? { id: t.id, o: S.live } : null; if (!more.quick && !more.sample) { files = []; chips(); }
+    $('#place').value = S.opts.place || 'local'; $('#auto').checked = S.opts.deploy !== false; try { sessionStorage.setItem('studio', S.id); } catch (x) {}
+    await list(); draw(true); watch(); const b = t.blocks.find(z => z.t === 'text' || z.t === 'answer'); tell(b ? b.text || b.o : '');
+  } catch (x) { pending = null; if (!more.quick) $('#text').value = typed; grow(); draw(); say(x.message); }
+  busy = false; $('#send').disabled = false;
+}
+const act = {
+  new: fresh, menu: () => $('#app').classList.toggle('menu'), attach: () => $('#file').click(), unfile: i => { files.splice(+i, 1); chips(); },
+  open: id => { $('#app').classList.remove('menu'); code = {}; if (W && W.sid !== +id) unwatch(); open(+id); },
+  expand: id => { id = +id; opened.has(id) ? opened.delete(id) : opened.add(id); draw(); $(`[data-act=expand][data-id="${id}"]`).focus(); },
+  watch: async (id, b) => { const sid = +(b.dataset.of || S.id); $('#app').classList.remove('menu'); pause(); if (!S || S.id !== sid) await open(sid); opened.add(sid); const d = await api('studio/' + sid + '/runs/' + id), live = d.status === 'running' || d.status === 'queued'; W = { id: +id, sid, d, at: 0, follow: live }; panel(); draw(); const n = $('#wplay'); if (n) n.focus({ preventScroll: true }); if (!live && Object.keys(d.traces).length && !still.matches) setTimeout(() => { if (W && !timer && W.at === 0) act.play(); }, 700); },
+  fine: async () => { unwatch(); await send('Fine-tune a language model on this data', { quick: true }); if (S && S.running) await act.watch(S.running, { dataset: {} }); },
+  again: async () => { unwatch(); await send('Retrain the model', { quick: true }); if (S && S.running) await act.watch(S.running, { dataset: {} }); },
+  unwatch: () => { unwatch(); draw(); }, step: d => { pause(); W.follow = false; W.at += +d; panel(); },
+  play: () => { if (timer) { pause(); return panel(); } W.follow = false; const n = () => W.d.traces[W.key].frames.length - 1; if (W.at >= n()) W.at = 0; timer = setInterval(() => { if (!W || W.at >= n()) { pause(); if (W) panel(); return; } W.at++; panel(); }, 1500); panel(); },
+  del: async id => { const s = L.sessions.find(x => x.id === +id); if (!confirm(`Delete “${s.title}”? Its messages are removed${s.busy ? ' and its build stops' : ''}. Its models and data stay under Engine details.`)) return; await api('studio/' + id, null, 'DELETE'); await list(); if (S && S.id === +id) fresh(); else draw(); },
+  mode: id => { mode = id; draw(); if (mode === 'test' && !$('#text').value && S.try && !S.turns.some(t => t.blocks.some(b => b.t === 'answer'))) { $('#text').value = S.try; grow(); } $('#text').focus(); },
+  try: () => act.mode('test'), say: t => send(t, { quick: true }), stop: () => send('Stop training', { quick: true }), sample: key => send('', { sample: key }),
+  offer: j => { const x = JSON.parse(j); if (x.act === 'sample') send('', { sample: x.key }); else if (x.act === 'mode') act.mode('test'); else if (x.act === 'new') fresh(); else if (x.act === 'test') send(x.text, { quick: true, mode: 'test' }); },
+  get: id => { location.href = '/api/engine/models/' + id + '/download'; tell('Preparing the download'); },
+  copy: async (id, b) => { await navigator.clipboard.writeText(curl(S.models[id])); b.textContent = 'Copied'; },
+  key: async id => { code[id] = (await api('keys', { name: 'Models chat: ' + S.title.slice(0, 50) })).key; draw(); },
+  fix: id => { fixing = +id; draw(); if (fixing) $('#fix').focus(); }, teach: async id => { S = await api(`studio/${S.id}/turns/${id}`, { answer: $('#fix').value }); fixing = 0; draw(); },
+};
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-act]'); if (!b) { if ($('#app').classList.contains('menu') && !ev.target.closest('#side')) $('#app').classList.remove('menu'); return; }
+  if (b.dataset.act === 'new') $('#app').classList.remove('menu');
+  try { await act[b.dataset.act](b.dataset.id, b); } catch (x) { say(x.message); }
+});
+$('#box').addEventListener('submit', ev => { ev.preventDefault(); send($('#text').value.trim()); });
+$('#text').addEventListener('input', grow); $('#text').addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); send(ev.target.value.trim()); } });
+$('#file').addEventListener('change', ev => { add(ev.target.files); ev.target.value = ''; });
+$('#place').addEventListener('change', ev => { if (ev.target.value === 'cloud' && L.cloud) { say('A GPU cloud isn’t ready: ' + L.cloud); ev.target.value = 'local'; } else say(''); });
+$('#watch').addEventListener('close', () => { if (W) act.unwatch(); }); $('#watch').addEventListener('click', ev => { if (ev.target === $('#watch')) act.unwatch(); }); addEventListener('resize', paint);
+$('#watch').addEventListener('pointermove', ev => { const tip = $('#tipw'); if (!tip) return; if (ev.target.id !== 'cv') { tip.style.display = 'none'; return; } const t = cur(), [rows, cols] = t.grid || [0, 1], b = ev.target.getBoundingClientRect(), c = Math.floor((ev.clientX - b.left - 26) / (b.width - 100) * cols), q = Math.floor((ev.clientY - b.top) / b.height * rows), fm = t.frames[W.at], v = c >= cols ? fm.moved[q] : c < 0 ? null : cells(fm)[q * cols + c]; if (v == null) { tip.style.display = 'none'; return; } tip.textContent = c >= cols ? `Layer ${q + 1} moved ${v.toFixed(3)}%` : `Layer ${q + 1}: ${(v / 1e5).toFixed(5)}`; tip.style.display = 'block'; tip.style.left = Math.min(b.width - 130, ev.clientX - b.left + 12) + 'px'; tip.style.top = Math.max(0, ev.clientY - b.top - 30) + 'px'; });
+$('#watch').addEventListener('input', ev => { if (ev.target.id === 'wrange') { pause(); W.follow = false; W.at = +ev.target.value; panel(); } }); $('#watch').addEventListener('change', ev => { if (ev.target.id === 'wkey') { pause(); W.key = ev.target.value; W.follow = false; W.at = 0; panel(); } });
+let deep = 0; const M = $('#main'), hasFiles = ev => ev.dataTransfer && [...ev.dataTransfer.types].includes('Files');
+M.addEventListener('dragenter', ev => { if (hasFiles(ev)) { ev.preventDefault(); deep++; M.classList.add('over'); } }); M.addEventListener('dragover', ev => { if (hasFiles(ev)) ev.preventDefault(); });
+M.addEventListener('dragleave', ev => { if (hasFiles(ev) && --deep <= 0) { deep = 0; M.classList.remove('over'); } }); M.addEventListener('drop', ev => { if (hasFiles(ev)) { ev.preventDefault(); deep = 0; M.classList.remove('over'); add(ev.dataTransfer.files); } });
+document.addEventListener('pointermove', ev => { const l = ev.target.closest && ev.target.closest('.loss'); document.querySelectorAll('.loss .tip').forEach(t => { if (!l || !l.contains(t)) t.style.display = 'none'; }); if (!l) return; const p = JSON.parse(l.dataset.points), box = l.getBoundingClientRect(), f = (ev.clientX - box.left) / box.width, x0 = p[0][0], x1 = p[p.length - 1][0], q = p.reduce((a, b) => Math.abs((b[0] - x0) / (x1 - x0) - f) < Math.abs((a[0] - x0) / (x1 - x0) - f) ? b : a), t = l.querySelector('.tip'); t.textContent = `Step ${q[0]}: ${q[1].toFixed(3)}`; t.style.left = Math.min(box.width - 50, Math.max(50, (q[0] - x0) / (x1 - x0) * box.width)) + 'px'; t.style.display = 'block'; });
+(async () => { try { await list(); let id = 0; try { id = +sessionStorage.getItem('studio'); } catch (x) {} if (id && L.sessions.some(s => s.id === id)) await open(id); else draw(); } catch (x) { $('#thread').innerHTML = `<p class="say bad">${e(x.message)}</p>`; } })();
+})();
+</script></body></html>

@@ -7,15 +7,15 @@
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduce) return;
   var EVENTS = [
-    ['found', 'Inefficiency discovered', 'Prior auth status checked by phone, 3x a day', 'Discovered'],
-    ['opt', 'Agent deployed: Auth follow-up', 'Now tracking payer responses automatically', 'Executing'],
-    ['agent', 'Agent generated: Auth follow-up', 'Specialist split off to track payer responses', 'New agent'],
-    ['ok', 'Prior authorization approved', 'Payer response logged to the patient record', 'Resolved'],
-    ['opt', 'Eligibility workflow optimized', 'Skips re-checks for coverage verified this week', 'Optimized'],
-    ['found', 'Inefficiency discovered', 'Same insurance details typed into two systems', 'Discovered'],
-    ['agent', 'Agent generated: Data sync', 'Keeps EMR and billing records in step', 'New agent'],
+    ['found', 'Inefficiency discovered', 'Invoice status checked by email, 3x a day', 'Discovered'],
+    ['opt', 'Agent deployed: Invoice follow-up', 'Now tracking approvals automatically', 'Executing'],
+    ['agent', 'Agent generated: Invoice follow-up', 'Specialist split off to track approvals', 'New agent'],
+    ['ok', 'Contract terms checked', '3 clauses flagged for legal review', 'Resolved'],
+    ['opt', 'Support workflow optimized', 'Repeat questions answered from your own guides', 'Optimized'],
+    ['found', 'Inefficiency discovered', 'Same customer details typed into two systems', 'Discovered'],
+    ['agent', 'Agent generated: Data sync', 'Keeps customer and billing records in step', 'New agent'],
     ['ok', 'Claim batch checked', '24 claims passed payer rules before sending', 'Resolved'],
-    ['ok', 'Referral notes received', '5 missing notes requested and attached', 'Resolved'],
+    ['ok', 'Policy question answered', 'Sourced from your knowledge base', 'Resolved'],
   ];
   var i = 0, ineff = 3, agents = 8, disc = 3;
   var elIneff = document.querySelector('[data-op-ineff]'), elAgents = document.querySelector('[data-op-agents]');

@@ -46,7 +46,7 @@
     else if (!name) missing.push("full_name");
     if (!email) missing.push("email");
     if (!practice) missing.push("practice_name");
-    if (missing.length) { showMsg(split ? "Add your first and last name, work email and practice name to continue." : "Add your name, work email and practice name to continue.", missing); $(missing[0]).focus(); return; }
+    if (missing.length) { showMsg(split ? "Add your first and last name, work email and organization name to continue." : "Add your name, work email and organization name to continue.", missing); $(missing[0]).focus(); return; }
     if (email.indexOf("@") === -1) { showMsg("That email address does not look right. Please check it.", ["email"]); $("email").focus(); return; }
 
     setBusy(true);
