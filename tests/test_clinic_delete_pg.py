@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-BIN = next((str(p) for p in sorted(Path("/usr/lib/postgresql").glob("*/bin"), reverse=True)), "") if os.path.isdir("/usr/lib/postgresql") else ""
+BIN = os.environ.get("PG_BIN") or (next((str(p) for p in sorted(Path("/usr/lib/postgresql").glob("*/bin"), reverse=True)), "") if os.path.isdir("/usr/lib/postgresql") else "")
 PORT = 54391
 
 SCRIPT = '''

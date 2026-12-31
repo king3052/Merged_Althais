@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ page.name }} | Althais</title>
+  <meta name="description" content="{{ page.sub }}" />
+  <meta property="og:title" content="{{ page.name }} | Althais" />
+  <meta property="og:description" content="{{ page.sub }}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="{{ request.base_url }}static/og/althais-og.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="{{ request.base_url }}static/og/althais-og.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon/althais-tab-32.png?v=alpha3" />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon/althais-tab.svg?v=alpha3" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/favicon/althais-tab-180.png?v=alpha3" />
+  <link rel="icon" type="image/x-icon" href="/static/favicon/althais-tab.ico?v=alpha3" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&amp;family=Roboto+Serif:opsz,wght@8..144,400&amp;family=Jost:wght@400;500&amp;display=swap" />
+  <link rel="stylesheet" href="/static/landing/landing.css?v={{ asset_v }}" />
+  <link rel="stylesheet" href="/static/landing/product.css?v={{ asset_v }}" />
+</head>
+<body class="pp-body">
+{% import "_v2_parts.html" as v2 %}{% set ICONS = v2.ICONS %}{% set ARROW = v2.ARROW %}{% set mock = v2.mock %}
+
+<div id="top" class="pp pp-{{ slug }}" style="--accent:#326574;{% for k, v in theme.vars.items() %}--{{ k }}:{{ v }};{% endfor %}">
+{% set logo_href = "/" %}{% include "_home_nav.html" %}
+
+<main>
+<section class="pp-hero">
+  <div class="pp-hero-in">
+    <span class="pp-eyebrow">{{ page.name }}</span>
+    <h1>{{ page.title }}</h1>
+    <p class="pp-lede">{{ page.sub }}</p>
+    <div class="pp-btns"><a href="/demo" class="pp-btn pp-btn-light">Request a demo</a><a href="/how-it-works" class="pp-btn pp-btn-ghost">See how it works</a></div>
+  </div>
+  <div class="pp-stage">
+    <img src="/static/landing/img/{{ theme.img }}" alt="" class="pp-stage-bg">
+    <div class="pp-window">
+      <div class="pp-win-bar"><span class="pp-dots"><i></i><i></i><i></i></span><span class="pp-win-title"><img src="/static/landing/img/althais-mark-cream.png" alt="">{{ page.name }}</span></div>
+      {{ mock(page.hero) }}
+    </div>
+  </div>
+</section>
+
+<section class="pp-grid-sec">
+  <div class="pp-wrap">
+    <h2 class="pp-h2 rv">{{ page.grid_title | safe }}</h2>
+    <p class="pp-sub rv">{{ page.grid_sub }}</p>
+    <div class="pp-grid">
+      {% for s, icon, name, text in grid %}
+      <div class="pp-feat rv{% if s == slug %} here{% endif %}">
+        <svg class="pp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ ICONS[icon] | safe }}</svg>
+        <h3>{{ name }}</h3>
+        <p>{{ text }}</p>
+        {% if s == slug %}<span class="pp-here">You're here</span>
+        {% else %}<a class="pp-more" href="{{ '/products/' ~ s if s else '/#industries' }}">Learn more {{ ARROW | safe }}</a>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="pp-impact">
+  <div class="pp-wrap">
+    <h2 class="pp-h2 rv">{{ page.impact_title }}</h2>
+    <p class="pp-sub rv">{{ page.impact_sub }}</p>
+    <div class="pp-stack">
+      {% for c in page.cards %}
+      <article class="pp-card" style="--i:{{ loop.index0 }}">
+        <span class="pp-eyebrow pp-card-tag">{{ c.eyebrow }}</span>
+        <div class="pp-card-l">
+          <h3 class="pp-word">{{ c.word }}</h3>
+          <p>{{ c.text }}</p>
+          <a href="/demo" class="pp-link">Request a demo</a>
+        </div>
+        <div class="pp-card-r">{{ mock(c.mock) }}</div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="pp-work">
+  <div class="pp-wrap">
+    <h2 class="pp-h2 pp-center rv">{{ work.title }}</h2>
+    <p class="pp-sub pp-center rv">{{ work.sub }}</p>
+    <div class="pp-pills" role="tablist" aria-label="Teams">
+      {% for t in work.tabs %}<button type="button" role="tab" id="wt-{{ loop.index0 }}" aria-controls="wp-{{ loop.index0 }}" aria-selected="{{ 'true' if loop.first else 'false' }}" class="pp-pill{% if loop.first %} on{% endif %}">{{ t.name }}</button>{% endfor %}
+    </div>
+    <div class="pp-panels">
+      {% for t in work.tabs %}
+      <div class="pp-panel{% if loop.first %} on{% endif %}" role="tabpanel" id="wp-{{ loop.index0 }}" aria-labelledby="wt-{{ loop.index0 }}"{% if not loop.first %} hidden{% endif %}>
+        <div class="pp-panel-l"><h3>{{ t.title }}</h3><p>{{ t.text }}</p></div>
+        <div class="pp-app" aria-hidden="true">
+          <div class="pp-app-side">
+            <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M10 5v14"/></svg>
+            <svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></svg>
+            <svg viewBox="0 0 24 24">{{ ICONS.nodes | safe }}</svg>
+            <svg viewBox="0 0 24 24">{{ ICONS.bolt | safe }}</svg>
+            <svg viewBox="0 0 24 24">{{ ICONS.db | safe }}</svg>
+            <span class="pp-app-av">A</span>
+          </div>
+          <div class="pp-app-main">
+            <div class="pp-app-head"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg><div><b>{{ t.doc }}</b><span>{{ t.meta }}</span></div></div>
+            <div class="pp-app-body">{% for l in t.lines %}<p{% if loop.index == t.hl %} class="hl"{% endif %}><em>{{ loop.index }}.</em>{{ l }}</p>{% endfor %}</div>
+            <div class="pp-app-ask"><span>{{ t.prompt }}</span><span class="pp-app-send"><svg viewBox="0 0 24 24"><path d="M20 5v7a3 3 0 0 1-3 3H6M10 11l-4 4 4 4"/></svg></span></div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="cta-band">
+  <img src="/static/landing/img/cta-glow.jpg" alt="" class="cta-bg">
+  <div class="cta-shade" aria-hidden="true"></div>
+  <div class="cta-in">
+    <h2>Unlock operational value</h2>
+    <div class="cta-btns"><a href="/demo" class="cta-pri">Request a demo</a><a href="/pilot" class="cta-sec">Join Althais</a></div>
+  </div>
+</section>
+</main>
+
+{% include "_home_footer.html" %}
+</div>
+<script src="/static/landing/product.js?v={{ asset_v }}"></script>
+</body>
+</html>

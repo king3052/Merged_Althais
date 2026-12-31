@@ -1,0 +1,5 @@
+/* Plain cream page with black accents, for pages in site_v2.html with "cream": True. */
+.cream-page,.cream-page .topnav,.cream-page .sv-lhero{background:#F5EEE1}
+.cream-page .sv-lend{background:#ECE3D3}
+.cream-page .sv-lhero .pp-eyebrow{color:#141414}
+.cream-page .sv-btn-dark:hover{background:#000000}

@@ -1,0 +1,12 @@
+# Model Engine training and local inference (modelengine/). Optional: the app runs without these, and the tab says training is off.
+# Install into its own environment, next to the app's: python -m venv venv-ml && venv-ml/bin/pip install -r requirements-ml.txt
+# (these need newer click and idna than requirements.txt pins, and the web server itself never imports them).
+torch==2.16.0
+scikit-learn==1.10.0
+transformers==5.27.1
+peft==0.22.0
+trl==1.21.0
+optuna==5.1.0
+bitsandbytes==0.51.0
+# only to rent GPUs from Modal (modelengine/modal_up.py)
+modal==1.7.1

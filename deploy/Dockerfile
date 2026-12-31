@@ -7,6 +7,12 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# the Models tab's training (modelengine/), left out unless asked for: docker build --build-arg MODELS=1 ... It adds about 2 GB and needs
+# 2 CPUs and 8 GB of memory to train; without it the app runs as before and the tab says training is off. CPU-only PyTorch.
+ARG MODELS=0
+COPY requirements-ml.txt .
+RUN if [ "$MODELS" = "1" ]; then python -m venv venv-ml && venv-ml/bin/pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-ml.txt; fi
+
 COPY . .
 
 # never run as root

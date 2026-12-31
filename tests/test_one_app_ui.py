@@ -40,9 +40,9 @@ def test_every_page_has_the_same_header_and_no_link_is_dead(server, monkeypatch,
     with sync_playwright() as p:
         b, pg, errors = _open(p, server, c)
         pg.goto(server + "/ops")
-        pg.wait_for_selector("#view h1")
+        pg.wait_for_selector("#nav a")
         menu = pg.evaluate("[...document.querySelectorAll('#nav a')].map(a => [a.hash.slice(1), a.title])")
-        assert [k for k, _ in menu] == (["command", "ask", "program", "findings", "approvals", "employees", "trials", "autofill", "vbc", "settings"] if role == "admin" else
+        assert [k for k, _ in menu] == (["command", "ask", "program", "findings", "approvals", "employees", "trials", "autofill", "vbc", "modelengine", "settings"] if role == "admin" else
                                         ["command", "employees", "autofill", "settings"])
         alias = pg.evaluate("ALIAS")
         titles, todo, seen, server_links = dict(menu), [k for k, _ in menu], {}, set()
@@ -52,7 +52,7 @@ def test_every_page_has_the_same_header_and_no_link_is_dead(server, monkeypatch,
             if k in seen:
                 continue
             pg.evaluate("k => { document.querySelector('#view').innerHTML = ''; location.hash === '#' + k ? route() : location.hash = k }", k)
-            pg.wait_for_selector("#view h1, #view .cb", timeout=15000)
+            pg.wait_for_selector("#view h1, #view .cb, #view .whole", timeout=15000)
             early = pg.evaluate(HEAD)                                 # the title may be up before the page is
             pg.wait_for_function("!document.querySelector('#view').inert")
             assert not early or k == "command" or early[1:3] == pg.evaluate(HEAD)[1:3], (k, early)              # and doesn't move when it comes in
@@ -67,12 +67,12 @@ def test_every_page_has_the_same_header_and_no_link_is_dead(server, monkeypatch,
         for h in sorted(server_links):
             assert c.get(h).status_code < 400, h
         shown = {k: v for k, v in seen.items() if v}
-        assert len(shown) >= (26 if role == "admin" else 5), sorted(shown)
+        assert len(shown) >= (25 if role == "admin" else 5), sorted(shown)
         assert {(v[1], v[3], v[4]) for v in shown.values()} == {(289, "28px", "500")}, shown
-        assert {v[2] for k, v in shown.items() if k in titles} == {45}                                       # menu pages
+        assert {v[2] for k, v in shown.items() if k in titles} == {45}                                       # menu pages; Ask and Models are chats that fill the page
         assert len({v[2] for k, v in shown.items() if k not in titles}) <= 2 and all(76 <= v[2] <= 79 for k, v in shown.items() if k not in titles), shown   # with a way back
         for k, t in titles.items():
-            assert k in ("command", "ask") or shown[k][0] == t, (k, shown[k], t)                              # the title is the name you clicked
+            assert k in ("command", "ask", "modelengine") or shown[k][0] == t, (k, shown[k], t)                              # the title is the name you clicked
         names = pg.evaluate("TITLES")
         assert {k: v[0] for k, v in shown.items() if k not in ("command",) and v[0] != names[k]} == {}
         assert pg.locator("nav.path").count() == 0 or role == "admin"

@@ -28,3 +28,10 @@ desktop.ini
 # Logs and scratch
 *.log
 tmp/
+
+# Trained models (modelengine/): each company's own, never in git
+venv-ml/
+model_artifacts/
+
+# Password-free sign-in for this computer only: never push
+local_dev.py

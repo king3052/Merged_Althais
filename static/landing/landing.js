@@ -90,6 +90,7 @@
   }
 
   function drawGrid(now) {
+    if (page.classList.contains('suede')) return; // the suede homepage has no grid
     if (!setup()) return;
     var heroBox = hero.getBoundingClientRect();
     if (heroBox.bottom < 0 || heroBox.top > (window.innerHeight || 0)) return; // off screen: skip drawing
@@ -238,8 +239,10 @@
   function el(tag, at, parent) { var e = document.createElementNS(NS, tag); for (var k in at) e.setAttribute(k, at[k]); if (parent) parent.appendChild(e); return e; }
   function fmt(v, f) { return f === 'k' ? '$' + (Math.round(v * 10) / 10) + 'k' : f === 'h' ? Math.round(v) + ' hrs' : String(Math.round(v)); }
   document.querySelectorAll('.vw-chart.lc').forEach(function (chart, ci) {
-    var c = JSON.parse(chart.getAttribute('data-lc')), svg = chart.querySelector('svg'), tip = chart.querySelector('.vw-tip');
-    var H = c.h || 200, L = c.noy ? 12 : 40, R = 16, T = 22, B = 28, fc = c.fill || '#2F7D8E';
+    var raw = chart.getAttribute('data-lc');
+    if (chart.closest('.suede')) raw = raw.replace(/#(2F7D8E|3F8F5C)/g, '#9A5B2E').replace(/#A3ABB0/g, '#B5A28F'); // brown lines on suede
+    var c = JSON.parse(raw), svg = chart.querySelector('svg'), tip = chart.querySelector('.vw-tip');
+    var H = c.h || 200, L = c.noy ? 12 : 40, R = 16, T = 22, B = 28, fc = c.fill || (chart.closest('.suede') ? '#9A5B2E' : '#2F7D8E');
     var n = c.labels.length, lo = c.min || 0, hi = c.max;
     var X = function (i) { return L + (W - L - R) * i / (n - 1); }, Y = function (v) { return T + (H - T - B) * (1 - (v - lo) / (hi - lo)); };
     c.ticks.forEach(function (t) { el('line', { x1: L, x2: W - R, y1: Y(t), y2: Y(t), 'class': 'gl' }, svg); if (!c.noy) el('text', { x: L - 7, y: Y(t) + 3.5, 'text-anchor': 'end', 'class': 'ax' }, svg).textContent = fmt(t, c.fmt); });
@@ -281,7 +284,7 @@
       var i = Math.max(0, Math.min(n - 1, Math.round((sx - L) / ((W - L - R) / (n - 1))))), x = X(i);
       xh.setAttribute('x1', x); xh.setAttribute('x2', x);
       c.series.forEach(function (s, k) { dots[k].setAttribute('cx', x); dots[k].setAttribute('cy', Y(s.vals[i])); });
-      var head = c.tipx === 'agents' ? (i === 1 ? '1 agent deployed' : i + ' agents deployed') : (c.labels[i].charAt(0) === 'M' ? 'Month ' + c.labels[i].slice(1) : 'Quarter ' + c.labels[i].slice(1));
+      var head = c.tipx === 'agents' ? (i === 1 ? '1 system deployed' : i + ' systems deployed') : (c.labels[i].charAt(0) === 'M' ? 'Month ' + c.labels[i].slice(1) : 'Quarter ' + c.labels[i].slice(1));
       var body = c.series.map(function (s) { return (c.series.length > 1 ? s.name + ': ' : (c.tip || s.name) + ': ') + fmt(s.vals[i], c.fmt) + (c.fmt === 'h' ? ' a week' : ''); });
       if (c.gap) body.push('Savings: ' + Math.round((1 - c.series[1].vals[i] / c.series[0].vals[i]) * 100) + '%');
       (c.marks || []).forEach(function (m) { if (m[0] === i) body.push(m[1] + ' deployed'); });

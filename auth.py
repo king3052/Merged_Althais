@@ -23,7 +23,7 @@ from datetime import timezone, timedelta
 
 from fastapi import APIRouter, Depends, Request, Form, status
 from fastapi.responses import JSONResponse
-from sqlalchemy import update as sa_update, create_engine, String, Integer, DateTime, Text, UniqueConstraint, select, text, func
+from sqlalchemy import update as sa_update, event, create_engine, String, Integer, DateTime, Text, UniqueConstraint, select, text, func
 from sqlalchemy.orm import declarative_base, sessionmaker, Mapped, mapped_column, Session
 import bcrypt
 import tenancy   # keeping clinics apart: one key each, every request pinned to one
@@ -72,6 +72,12 @@ _pool_args = {} if DATABASE_URL.startswith("sqlite") else {
     "pool_pre_ping": os.environ.get("DB_PRE_PING", "0") == "1",
 }
 engine = create_engine(DATABASE_URL, connect_args=_connect_args, **_pool_args)
+if engine.dialect.name == "postgresql":            # times are stored as UTC without a zone: a server set to another zone would shift them, and every sign-in would look timed out
+    @event.listens_for(engine, "connect")
+    def _utc(conn, _record):
+        with conn.cursor() as c:
+            c.execute("SET TIME ZONE 'UTC'")
+        conn.commit()
 import perf as _perf   # query time per request, for the Server-Timing header (perf.py)
 _perf.watch(engine)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
@@ -2317,6 +2323,9 @@ async def admin_remove_clinic(org_key: str, request: Request, db: Session = Depe
     except Exception:
         db.rollback()
         return JSONResponse({"error": "Could not delete the clinic. Nothing was changed."}, status_code=500)
+    from modelengine import runner as _models
+    for k in keys:
+        _models.forget(k)                        # its trained model files
     cert = clinic_data.certificate(org_key, before, len(members), dt.datetime.utcnow())
     tenancy.refresh_locked(db)
     log_admin_action(db, "clinic_deleted", target=org_key,

@@ -12,6 +12,7 @@ os.environ.setdefault("BILLING_JOBS_DISABLED", "1")
 os.environ.setdefault("OPS_CHAT_MODEL", "off")       # no real model calls from tests; chat tests inject a fake client
 os.environ.setdefault("SENSOR_WATCH_DISABLED", "1")   # pwa.check_offline is tested directly
 os.environ.setdefault("OPS_ENGINE_DISABLED", "1")   # the engine runs in tests through jobs.run_until_idle, not a background loop
+os.environ.setdefault("MODEL_ENGINE_DISABLED", "1")   # model builds run in tests through runner.run_one, not a background worker that could take them first
 os.environ.setdefault("CPT_NOTICE_ENFORCE", "0")   # tested on its own in test_clinic_ready.py
 os.environ.setdefault("MFA_ENFORCE", "0")   # two-step login is tested on its own in test_security.py
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

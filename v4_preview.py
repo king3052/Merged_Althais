@@ -135,7 +135,7 @@ if ENABLED:
         router.add_api_route(_path, _page(_key, _title), methods=["GET"], include_in_schema=False)
 
     # The clinic tools moved to the Ops console (opsintel/page.py, "Clinic tools"); their old app addresses still work.
-    _MOVED = {"/v4/emr/trials": "trials", "/v4/emr/autofill": "autofill", "/v4/emr/task-mining": "taskmining", "/v4/start": "start"}
+    _MOVED = {"/v4/emr/trials": "trials", "/v4/emr/autofill": "autofill", "/v4/emr/task-mining": "taskmining", "/v4/start": "start", "/v4/models": "modelengine"}
 
     def _moved(to: str):
         async def go():

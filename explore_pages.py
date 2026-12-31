@@ -4,8 +4,8 @@ explore_pages.py: the Explore and Resources pages from the Products menu, rebuil
 
   Explore:      /how-it-works, /value-loop, /compare, /roi-calculator
   Resources:    /pricing, /case-studies, /faq
-  Who We Serve: /solutions, /solutions/private-practices, /solutions/hospital-systems, /solutions/revenue-cycle-teams, /walkthrough
-  Company:      /about, /careers, /contact, /hipaa-compliance
+  Solutions:    /solutions, /solutions/enterprise, /solutions/ai-native, /solutions/developers, /solutions/private-practices, /solutions/hospital-systems, /solutions/revenue-cycle-teams, /walkthrough
+  Company:      /about, /customers, /careers, /contact, /hipaa-compliance
 
 Main.py includes this router before practice_pages and more_pages, so these paths render here; the old versions
 of those pages stay in those modules (their data is reused below, so the wording, tiers and FAQs stay the same).
@@ -58,12 +58,16 @@ def pal(name, img):
 
 
 THEMES.update({
+    "enterprise":          pal("slate", "hero-tahoe.jpg"),
+    "ai-native":           pal("violet", "silk-violet.jpg"),
+    "developers":          pal("graphite", "vault-silk-bw.jpg"),
     "private-practices":   pal("coral", "pastel-swirl.jpg"),
     "hospital-systems":    pal("navy", "hero-silk.jpg"),
     "revenue-cycle-teams": pal("emerald", "silk-emerald.jpg"),
     "solutions":           pal("teal", "hero-art.jpg"),
     "walkthrough":         pal("violet", "card-lumen.svg"),
     "about":               pal("violet", "silk-violet.jpg"),
+    "customers":           pal("slate", "hero-silk.jpg"),
     "careers":             pal("emerald", "card-glass.jpg"),
     "contact":             pal("graphite", "silk-silver.jpg"),
     "hipaa":               pal("slate", "hero-tahoe.jpg"),
@@ -110,34 +114,109 @@ _hiw = PP["/how-it-works"]
 _cmp = PP["/compare"]
 _prc = PP["/pricing"]
 
+# what's true for every business, kept in one place; "available today" must match docs/MODEL_ENGINE.md and docs/OPS_PLATFORM.md
+GENERAL_FAQ = [
+    ("What does Althais do?", "Althais builds intelligence around the way businesses operate, transforming proprietary data, knowledge, and workflows into intelligent systems that organizations can own and control."),
+    ("Who owns what we build?", "You do. Your data stays private to your organization, and you can download the intelligence built from it and run it yourself."),
+    ("What is available today, and what is coming?", "Today: connecting databases, APIs and files, finding inefficiencies in how work moves, and building specialized intelligence that sorts, reads and extracts from text. Healthcare coding and claims is our most established use. Still in development: images and audio, and taking action inside a wider range of business software."),
+    ("Do we need an AI team?", "No. You describe the work and provide examples. Althais handles the building and testing, and your team approves what goes live."),
+]
+
 PAGES = {
+    "/solutions/enterprise": {
+        "key": "enterprise", "name": "Enterprise",
+        "title": "Intelligence built around your organization",
+        "sub": "Turn what your teams already know into intelligence your organization can own, control, and use across departments.",
+        "hero": {"type": "findings", "title": "Opportunities across teams", "tag": "Example",
+                 "rows": [("Finance · invoice matching", "Highest value"), ("Legal · contract review", "High value"), ("Support · request routing", "High value"), ("Operations · onboarding", "Medium")]},
+        "sections": [
+            {"type": "stack", "title": "One platform, many kinds of work", "sub": "Start with one team. Reuse what you learn in the next.",
+             "cards": [
+                 {"eyebrow": "Operations", "word": "Understand", "text": "See how work moves between teams and systems, and where time is lost.",
+                  "mock": {"type": "flow", "title": "Customer onboarding", "tag": "Example", "steps": [("Contract signed", "done", "Sales"), ("Details entered", "manual", "Typed by hand"), ("Documents requested", "warn", "Often missing"), ("Account opened", "done", "Operations")]}},
+                 {"eyebrow": "Documents and knowledge", "word": "Build", "text": "Create intelligence that reads your contracts, invoices and records the way your experts do.",
+                  "mock": {"type": "doc", "title": "Contract summary", "meta": "Example", "lines": ["Renews automatically each January.", "Either party can end it with 60 days' notice.", "The liability clause differs from your standard terms."]}},
+                 {"eyebrow": "Governance", "word": "Control", "text": "Decide who can see each source, what needs approval, and when something new goes live.",
+                  "mock": {"type": "config", "title": "Launch policy", "sub": "Organization", "fields": [("Before launch", "Must pass every test and be approved", "select"), ("Who can approve", "Administrators", "select")]}},
+             ]},
+            {"type": "grid", "title": "Built for control", "sub": "",
+             "items": [("shield", "Private to you", "Each organization's data is kept separate."), ("users", "Access by role", "People see only what their role allows."), ("doc", "A clear record", "Key actions are recorded, with who approved them."),
+                       ("db", "Yours to keep", "Download what you build and run it on your own infrastructure.")]},
+            {"type": "faq", "title": "Questions from enterprise teams", "groups": [("", GENERAL_FAQ[1:])]},
+        ],
+    },
+    "/solutions/ai-native": {
+        "key": "ai-native", "name": "AI-native businesses",
+        "title": "Better intelligence. Less complexity.",
+        "sub": "If your business already runs on AI, Althais helps you see what each workload costs, reduce unnecessary dependencies, and replace repeated work with intelligence you own.",
+        "hero": {"type": "findings", "title": "Your AI workloads", "tag": "Example",
+                 "rows": [("Request sorting", "Ready to own"), ("Field extraction", "Ready to own"), ("Summaries", "Needs more examples"), ("Open-ended chat", "Keep as is")]},
+        "sections": [
+            {"type": "stack", "title": "From rented to owned", "sub": "Keep your existing providers where they are the best choice.",
+             "cards": [
+                 {"eyebrow": "See the whole picture", "word": "Measure", "text": "Send your existing AI requests through Althais to see usage, speed and cost for each kind of work.",
+                  "mock": {"type": "sources", "title": "Connected AI", "initial": "A", "chips": ["Your app", "Your provider", "Althais"], "prompt": "Which requests do we repeat the most?"}},
+                 {"eyebrow": "Build a replacement", "word": "Build", "text": "Althais creates specialized intelligence for the work you repeat and compares it on examples it has never seen.",
+                  "mock": {"type": "flow", "title": "Request sorting", "tag": "Example", "steps": [("Examples collected", "done", "Yours"), ("Candidates built", "done", "Althais"), ("Compared on unseen work", "run", "In progress"), ("Approved for use", "todo", "Your team")]}},
+                 {"eyebrow": "Stay in control", "word": "Switch", "text": "Move a workload over when it passes your checks. When your own intelligence isn't sure, the request goes to the provider you chose.",
+                  "mock": {"type": "config", "title": "Routing", "sub": "Example", "fields": [("When confident", "Use your own intelligence", "select"), ("When unsure", "Send to your current provider", "select")]}},
+             ]},
+            {"type": "grid", "title": "What to expect", "sub": "",
+             "items": [("check", "Evidence first", "Nothing replaces a working system until it passes the checks you set."), ("shield", "Provider terms respected", "A provider's answers are used for building only after you confirm its terms allow it."),
+                       ("db", "Portable", "Download what you build, with everything needed to run it.")]},
+            {"type": "faq", "title": "Questions from AI-native teams", "groups": [("", [("Do we have to change our code?", "Very little. Althais works with OpenAI-compatible clients: you change the address and the key.")] + GENERAL_FAQ[1:3])]},
+        ],
+    },
+    "/solutions/developers": {
+        "key": "developers", "name": "Developers",
+        "title": "Your intelligence, through one API",
+        "sub": "Call the intelligence your organization owns, and the providers you already use, from one familiar interface.",
+        "hero": {"type": "doc", "title": "API", "meta": "OpenAI-compatible",
+                 "table": {"head": ["Call", "What it does"], "rows": [["/chat/completions", "Ask your own or a connected model"], ["/models", "List what is in use"], ["/feedback", "Send back the right answer"]]}},
+        "sections": [
+            {"type": "stack", "title": "Simple to adopt, simple to leave", "sub": "Built so your code doesn't depend on any single provider.",
+             "cards": [
+                 {"eyebrow": "Connect", "word": "Call", "text": "Point an OpenAI-compatible client at Althais with a key made for that program. The rest of your code stays the same.",
+                  "mock": {"type": "config", "title": "Client settings", "sub": "Example", "fields": [("Base URL", "/api/engine/v1", "select"), ("Model", "auto, or one of your own", "select")]}},
+                 {"eyebrow": "Improve", "word": "Correct", "text": "Send the final decision back. Corrected answers become the examples your intelligence learns from.",
+                  "mock": {"type": "flow", "title": "Feedback", "tag": "Example", "steps": [("Answer returned", "done", "API"), ("Person corrects it", "done", "Your app"), ("Correction sent", "run", "/feedback"), ("Used in the next build", "todo", "Althais")]}},
+                 {"eyebrow": "Export", "word": "Take it", "text": "Download what you build with a server and instructions, and run it on your own infrastructure.",
+                  "mock": {"type": "list", "title": "In every download", "good": True, "items": ["Your trained files", "An OpenAI-compatible server", "A container file", "Instructions"]}},
+             ]},
+            {"type": "faq", "title": "Questions from developers", "groups": [("", [
+                ("What can I send today?", "Text. Images, audio and files through the API are still in development."),
+                ("What happens when no answer is reliable?", "The API says a person should review it. It doesn't guess."),
+                ("How do I get access?", "Get in touch and we'll set up your organization and your first key."),
+                GENERAL_FAQ[1]])]},
+        ],
+    },
     "/how-it-works": {
         "key": "how-it-works", "name": "How It Works",
         "title": "From discovery to deployment",
-        "sub": "Althais learns how your organization works, finds the opportunities worth pursuing, and puts specialized agents to work on them, with your team in control at every step.",
+        "sub": "Althais builds intelligence around the way your business operates. It learns how work gets done, finds what is worth improving, and builds specialized intelligence for it, with your team in control.",
         "hero": {"type": "flow", "title": "Your Althais rollout", "tag": "Example",
-                 "steps": [("Connect your systems", "done", "Week 1"), ("Discover how work moves", "done", "Discovery Engine"), ("Prioritize opportunities", "done", "Operational Intelligence"),
-                           ("Deploy agents", "run", "Autonomous Workflows"), ("Learn and improve", "todo", "Every deployment")]},
+                 "steps": [("Connect your systems", "done", "Integrations"), ("Discover how work moves", "done", "Discovery Engine"), ("Prioritize opportunities", "done", "Operational Intelligence"),
+                           ("Build and deploy", "run", "Specialized intelligence"), ("Learn and improve", "todo", "Every deployment")]},
         "sections": [
-            {"type": "stack", "title": "Five stages, one platform", "sub": "Each stage builds on the last, so every workflow you automate makes the next one easier.",
+            {"type": "stack", "title": "Five stages, one platform", "sub": "Each stage builds on the last, so every improvement makes the next one easier.",
              "cards": [
-                 {"eyebrow": "Stage 1 · Connect", "word": "Connect", "text": "Althais connects to your EMR, billing, clearinghouse and payer tools. Your teams keep working the way they do today.",
-                  "mock": {"type": "sources", "title": "Integrations", "initial": "A", "chips": ["EMR", "Billing", "Clearinghouse"], "prompt": "Connect our practice management system"}},
+                 {"eyebrow": "Stage 1 · Connect", "word": "Connect", "text": "Althais connects to the databases, software and files you already use. Your teams keep working the way they do today.",
+                  "mock": {"type": "sources", "title": "Integrations", "initial": "A", "chips": ["Databases", "APIs", "Files"], "prompt": "Connect our order database"}},
                  {"eyebrow": "Stage 2 · Discover", "word": "Discover", "text": "Discovery Engine maps how work actually moves across teams and systems, including every handoff and wait.",
-                  "mock": {"type": "flow", "title": "Workflow map · Referral intake", "tag": "Mapped",
-                           "steps": [("Referral received", "done", "Fax"), ("Entered in EMR", "manual", "Typed by hand"), ("Records requested", "warn", "Often missing"), ("Scheduled", "done", "Front desk")]}},
+                  "mock": {"type": "flow", "title": "Workflow map · Invoice approval", "tag": "Example",
+                           "steps": [("Invoice received", "done", "Email"), ("Details entered", "manual", "Typed by hand"), ("Waiting on approval", "warn", "Longest wait"), ("Payment scheduled", "done", "Finance")]}},
                  {"eyebrow": "Stage 3 · Prioritize", "word": "Prioritize", "text": "Operational Intelligence ranks every opportunity by the value it can unlock, with the evidence behind each one.",
                   "mock": {"type": "findings", "title": "Top opportunities", "tag": "Ranked",
-                           "rows": [("Eligibility checks", "Highest value"), ("Claim pre-check", "High value"), ("Denial follow-up", "High value"), ("Referral intake", "Medium")]}},
-                 {"eyebrow": "Stage 4 · Deploy", "word": "Deploy", "text": "Specialized agents take on the work end to end, and only the exceptions reach your team.",
-                  "mock": {"type": "config", "title": "Eligibility Agent", "sub": "My agent",
-                           "fields": [("Description", "Verify insurance eligibility for tomorrow's visits and flag anything that needs attention.", "area"), ("Review", "Send exceptions to the front desk", "select")]}},
-                 {"eyebrow": "Stage 5 · Improve", "word": "Improve", "text": "Every outcome is recorded and fed back, so agents get sharper and the next deployment starts further ahead.",
-                  "mock": {"type": "findings", "title": "Payer playbooks", "tag": "Updated daily", "rows": [("Medicare Part B", "Ready"), ("Commercial PPO", "Ready"), ("Medicaid managed care", "Learning")]}},
+                           "rows": [("Invoice matching", "Highest value"), ("Support routing", "High value"), ("Contract review", "High value"), ("Customer onboarding", "Medium")]}},
+                 {"eyebrow": "Stage 4 · Build", "word": "Build", "text": "Althais creates specialized intelligence from your own examples, tests it on work it has never seen, and deploys it when you approve.",
+                  "mock": {"type": "config", "title": "Contract review", "sub": "Example",
+                           "fields": [("Description", "Pull the key terms from each contract and flag anything outside our standard.", "area"), ("Review", "Send exceptions to legal", "select")]}},
+                 {"eyebrow": "Stage 5 · Improve", "word": "Improve", "text": "Every outcome is recorded and fed back, so your intelligence gets sharper and the next project starts further ahead.",
+                  "mock": {"type": "findings", "title": "Playbooks", "tag": "Example", "rows": [("Supplier terms", "Ready"), ("Payer rules", "Ready"), ("Support answers", "Learning")]}},
              ]},
-            {"type": "timeline", "title": "Live in 30 to 60 days, with a pilot first", "sub": "Most organizations go live in weeks, starting with a small pilot on real work.",
+            {"type": "timeline", "title": "What a healthcare rollout looks like", "sub": "Healthcare is our most established use. Most healthcare organizations go live in 30 to 60 days, starting with a small pilot on real work.",
              "steps": _hiw["timeline"]},
-            {"type": "faq", "title": "Questions about getting started", "groups": [("", _hiw["faq"])]},
+            {"type": "faq", "title": "Questions about getting started", "groups": [("", GENERAL_FAQ + _hiw["faq"][:1])]},
         ],
     },
     "/value-loop": {
@@ -145,30 +224,30 @@ PAGES = {
         "title": "Intelligence that compounds",
         "sub": "Every deployment teaches Althais more about how your organization runs, so each workflow you improve makes the next one faster, smarter and more valuable.",
         "hero": {"type": "flow", "title": "The Value Loop", "tag": "Always on",
-                 "steps": [("Discover", "done", "How work moves"), ("Prioritize", "done", "What's worth fixing"), ("Automate", "run", "Agents at work"), ("Learn", "todo", "Feeds the next loop")]},
+                 "steps": [("Discover", "done", "How work moves"), ("Prioritize", "done", "What's worth fixing"), ("Build", "run", "Intelligence at work"), ("Learn", "todo", "Feeds the next loop")]},
         "sections": [
             {"type": "loop", "title": "One loop, running continuously", "sub": "Four stages feed each other. The more workflows go through the loop, the more Althais knows, and the more each new workflow is worth.",
              "stages": [("Discover", "search", "Discovery Engine maps how work moves across teams and systems.", "/products/discovery-engine"),
                         ("Prioritize", "chart", "Operational Intelligence ranks opportunities by the value they unlock.", "/products/operational-intelligence"),
-                        ("Automate", "bolt", "Autonomous Workflows puts specialized agents to work on the top opportunities.", "/products/autonomous-workflows"),
+                        ("Build", "bolt", "Autonomous Workflows puts specialized intelligence to work on the top opportunities.", "/products/autonomous-workflows"),
                         ("Learn", "loop", "Outcomes flow back into Data Vault as playbooks, so the next loop starts smarter.", "/products/data-vault")]},
             {"type": "curve", "title": "Why it compounds", "sub": "Traditional automation is built one project at a time and stays flat. With Althais, what's learned in one workflow carries into the next.",
              "note": "Conceptual illustration, not measured data."},
             {"type": "grid", "title": "What carries forward", "sub": "Each pass through the loop leaves something behind that makes the next one easier.",
-             "items": [("layers", "Shared playbooks", "Payer rules and procedures learned once are available to every agent."),
+             "items": [("layers", "Shared playbooks", "Policies and procedures learned once can be reused across your organization."),
                        ("check", "Validated workflows", "Workflows proven in one team can be reused in another."),
-                       ("clock", "Faster deployments", "Each new agent starts from what Althais already knows about you."),
+                       ("clock", "Faster deployments", "Each new project starts from what Althais already knows about you."),
                        ("shield", "You stay in control", "Your data stays private to your organization, and people approve what matters.")]},
             {"type": "faq", "title": "Questions about the Value Loop", "groups": [("", [
-                ("What does compounding mean in practice?", "What Althais learns in one workflow, such as a payer's rules or a common cause of delay, is reused in the next. Each deployment starts further ahead than the last."),
+                ("What does compounding mean in practice?", "What Althais learns in one workflow, such as a policy or a common cause of delay, is reused in the next. Each deployment starts further ahead than the last."),
                 ("How soon does the loop start?", "With the first workflow. A pilot on real work is the first full pass through the loop."),
                 ("Do we stay in control?", "Yes. Your team decides what gets automated, which actions need approval, and who can see each source of data.")])]},
         ],
     },
     "/compare": {
         "key": "compare", "name": "Compare Althais",
-        "title": "Beyond traditional automation",
-        "sub": "Most tools were built to store records or automate one task. Althais understands the whole workflow, from the visit to the payment, and improves it over time.",
+        "title": "Beyond the traditional EMR",
+        "sub": "For healthcare teams. Most tools were built to store records or automate one task. Althais understands the whole workflow, from the visit to the payment, and improves it over time.",
         "hero": {"type": "doc", "title": "Side by side", "meta": "Typical setup",
                  "table": {"head": ["", "Althais", "Traditional"], "rows": [["Note to claim", "One flow", "Separate tools"], ["Checks", "Before it leaves", "After a denial"], ["Denials", "Appeal drafted", "Worked by hand"]]}},
         "sections": [
@@ -192,8 +271,8 @@ PAGES = {
     },
     "/roi-calculator": {
         "key": "roi", "name": "ROI Calculator",
-        "title": "Discover your operational potential",
-        "sub": "Enter your own numbers to see what denied claims and manual billing work cost your organization today, and what you could keep by cutting them.",
+        "title": "What are denied claims costing you?",
+        "sub": "For healthcare organizations. Enter your own numbers to see what denied claims and manual billing work cost your organization today, and what you could keep by cutting them.",
         "hero": {"type": "config", "title": "Your organization", "sub": "Your numbers",
                  "fields": [("Claims per month", "1,200", "select"), ("Average claim value", "$180", "select"), ("Current denial rate", "10%", "select")]},
         "sections": [
@@ -208,17 +287,17 @@ PAGES = {
     "/pricing": {
         "key": "pricing", "name": "Pricing",
         "title": "Priced around your volume",
-        "sub": _prc["lede"],
+        "sub": "Healthcare plans follow claim volume and provider count, not a flat per-seat fee. For every other business, pricing depends on what we build together, so talk to our team.",
         "hero": {"type": "findings", "title": "Every tier includes", "tag": "All plans", "rows": [(a, b) for a, b, _ in _prc["hero"][0]["rows"]]},
         "sections": [
-            {"type": "tiers", "title": "Choose your starting point", "sub": "Three tiers, from independent practices to full health systems.", "tiers": _prc["tiers"], "note": _prc["tiers_note"]},
+            {"type": "tiers", "title": "Choose your starting point", "sub": "Three healthcare tiers, from independent practices to full health systems.", "tiers": _prc["tiers"], "note": _prc["tiers_note"]},
             {"type": "matrix", "title": "Everything in each tier, side by side", "sub": "", "matrix": _prc["matrix"]},
-            {"type": "faq", "title": "Questions about pricing", "groups": [("", _prc["faq"])]},
+            {"type": "faq", "title": "Questions about pricing", "groups": [("", [("What if we're not in healthcare?", "Tell us what you want to build or improve. Pricing depends on your data, your systems and the work involved, so we quote it with you.")] + _prc["faq"])]},
         ],
     },
     "/case-studies": {
         "key": "cases", "name": "Case Studies",
-        "title": "Organizations putting Althais to work",
+        "title": "Healthcare organizations putting Althais to work",
         "sub": MP["/case-studies"]["lede"],
         "hero": {"type": "findings", "title": "Before and after", "tag": "One health system",
                  "rows": [(m, f"{b} → {a}") for m, b, a in MP["/case-studies"]["cases"][0]["stats"]]},
@@ -230,11 +309,11 @@ PAGES = {
     "/faq": {
         "key": "faq", "name": "FAQs",
         "title": "Questions, answered",
-        "sub": MP["/faq"]["lede"],
-        "hero": {"type": "sources", "title": "Ask Althais", "initial": "?", "chips": ["Getting started", "Coding and claims", "Security and pricing"],
-                 "prompt": "How long does implementation take?"},
+        "sub": "The things organizations ask most before getting started with Althais.",
+        "hero": {"type": "sources", "title": "Ask Althais", "initial": "?", "chips": ["About Althais", "Healthcare", "Security"],
+                 "prompt": "Who owns what we build?"},
         "sections": [
-            {"type": "faq", "title": "Everything people ask before getting started", "groups": MP["/faq"]["faq_groups"], "wide": True},
+            {"type": "faq", "title": "Everything people ask before getting started", "groups": [("About Althais", GENERAL_FAQ)] + [("Healthcare: " + g[0].lower(), g[1]) for g in MP["/faq"]["faq_groups"]], "wide": True},
         ],
     },
 
@@ -243,9 +322,9 @@ PAGES = {
     "/solutions/hospital-systems": _segment("/solutions/hospital-systems", "hospital-systems", "One standard, across every facility"),
     "/solutions/revenue-cycle-teams": _segment("/solutions/revenue-cycle-teams", "revenue-cycle-teams", "Your team, at full throughput"),
     "/solutions": {
-        "key": "solutions", "name": "All Solutions",
+        "key": "solutions", "name": "Healthcare",
         "title": "Built for every care setting",
-        "sub": MP["/solutions"]["lede"],
+        "sub": "Healthcare is where Althais began. From a three-provider practice to a multi-hospital system, Althais fits the way your organization codes, bills and operates.",
         "hero": {"type": "findings", "title": "Who it's for", "tag": "8 settings", "rows": [(c, "Built for") for c in MP["/solutions"]["hero"][0]["chips"][:5]]},
         "sections": [
             {"type": "links", "title": "Find your starting point", "sub": "Pick the setting closest to yours.", "links": [dict(l, href=_own(l["href"]), go="See how") for l in MP["/solutions"]["links_grid"]]},
@@ -277,7 +356,7 @@ PAGES = {
     "/resources": {
         "key": "resources", "name": "Resources",
         "title": "Guides, updates and insights",
-        "sub": MP["/resources"]["lede"],
+        "sub": "Our library starts with healthcare: coding changes, revenue cycle guides, and thinking on where AI helps in medical billing, and where it doesn't.",
         "hero": {"type": "list", "title": "Topics", "good": True, "items": [label for key, label in MP["/resources"]["categories"]][:5]},
         "sections": [
             {"type": "articles", "title": "Browse the library", "sub": "Want the full piece? Ask and we'll send it over.",
@@ -288,9 +367,9 @@ PAGES = {
 
     # ── Company ──────────────────────────────────────────────────────────────────
     "/about": {
-        "key": "about", "name": "Our Story", "template": "about_v2.html",
+        "key": "about", "name": "About", "template": "about_v2.html",
         "ctx": {"story": MP["/about"]["story"], "people": MP["/about"]["people"], "faq": MP["/about"]["faq"]},
-        "title": "Built by two people tired of denied claims",
+        "title": "Intelligence should belong to the businesses that use it",
         "sub": MP["/about"]["lede"],
         "hero": {"type": "doc", "title": "Why we're building Althais", "meta": "Our story",
                  "lines": [MP["/about"]["story"][1], MP["/about"]["story"][2]]},
@@ -304,10 +383,20 @@ PAGES = {
             {"type": "faq", "title": "Questions about Althais", "groups": [("", MP["/about"]["faq"])]},
         ],
     },
+    "/customers": {
+        "key": "customers", "name": "Customers", "light": True, "cream": True,   # plain cream background, black accents (static/landing/cream.css)
+        "title": "Meet our customers", "sub": "", "meta": "The organizations working with Althais.",
+        # To add a customer, add a line here: (logo file in static/landing/img/, name)
+        "logos": [("logo-permian.svg", "Permian Regional Medical Center"), ("logo-tarin.svg", "Tarin Health"), ("logo-hamilton.svg", "Hamilton Health Box")],
+        "light_ctas": [],
+        "light_end": ("Your organization could be next.", "Request a demo", "/demo"),
+        "hero": None,
+        "sections": [],
+    },
     "/careers": {
         "key": "careers", "name": "Careers", "light": True,
-        "title": "Help clinicians spend more time with patients",
-        "sub": "We're a small team rethinking how healthcare operates. If you're excited about building AI that solves real operational challenges, we'd love to hear from you.",
+        "title": "Help businesses own their intelligence",
+        "sub": "We're a small team building the infrastructure for businesses to create, optimize, and own their intelligence. If that's work you want to do, we'd love to hear from you.",
         "light_ctas": [("View roles", "#roles"), ("Email us", "mailto:contact@althais.com")],
         "light_end": ("Don't see your role?", "Email us", "mailto:contact@althais.com"),
         "hero": None,
@@ -315,8 +404,8 @@ PAGES = {
             {"type": "links", "id": "roles", "title": "Open roles", "sub": "Pick a role to read more and apply.",
              "links": [{"eyebrow": r["team"] + " · " + r["type"], "title": r["title"], "text": r["summary"], "href": "/careers/" + slug, "go": "View role and apply"}
                        for slug, r in ROLES.items()]},
-            {"type": "grid", "title": "Why Althais", "sub": "A small team, a real problem, and work that reaches patients.",
-             "items": [(ic, t, x) for ic, (t, x) in zip(["spark", "check", "users"], MP["/careers"]["grid"])]},
+            {"type": "grid", "title": "Why Althais", "sub": "A small team, a hard problem, and work businesses rely on.",
+             "items": [(ic, t, x) for ic, (t, x) in zip(["spark", "check", "users"], [("Work that matters", "Help organizations turn what they know into something they own."), ("Real ownership", "Ship things customers use the same week."), ("Built with customers", "Design alongside the people who do the work, from finance teams to clinicians.")])]},
             {"type": "faq", "title": "Questions about working here", "groups": [("", [
                 ("Do you have open roles?", "Yes. We're hiring a Software Engineer and a GTM Engineer; see the open roles above."),
                 ("How do I apply?", "Pick a role and fill out the short application. It goes straight to the founders."),

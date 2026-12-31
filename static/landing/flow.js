@@ -4,6 +4,7 @@
 (function () {
   var canvas = document.querySelector('[data-ref="flow"]');
   if (!canvas || !canvas.getContext) return;
+  if (document.querySelector('.page.suede')) return; // the suede homepage draws strands.js here instead
   var ctx = canvas.getContext('2d');
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var W = 0, H = 0, dpr = 1, parts = [], t = 0;
@@ -38,7 +39,7 @@
 
   // draw a few hundred steps at once so the panel opens with trails already formed; done on first view, not at page load
   var warmed = false;
-  function warm() { if (warmed) return; warmed = true; for (var k = 0; k < 260; k++) step(); }
+  function settle() { if (warmed) return; warmed = true; for (var k = 0; k < 260; k++) step(); }
 
   function step() {
     t += 16;
@@ -58,13 +59,13 @@
 
   var running = false, raf = 0;
   function loop() { step(); if (running) raf = requestAnimationFrame(loop); }
-  function start() { if (running || reduce) return; warm(); running = true; raf = requestAnimationFrame(loop); }
+  function start() { if (running || reduce) return; settle(); running = true; raf = requestAnimationFrame(loop); }
   function stop() { running = false; cancelAnimationFrame(raf); }
 
   size();
   var rt = 0;
-  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { size(); if (running || reduce) warm(); }, 150); });
-  if (reduce) { warm(); return; }
+  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { size(); if (running || reduce) settle(); }, 150); });
+  if (reduce) { settle(); return; }
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(function (es) { es[0].isIntersecting ? start() : stop(); }).observe(canvas);
   } else start();
