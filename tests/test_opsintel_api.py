@@ -121,7 +121,7 @@ def test_page_in_the_app(clinic):
     r = biller.get("/ops")
     assert r.status_code == 200 and "Intelligence" in r.text and "/static/ops/workforce.js" in r.text and "Run discovery" not in r.text   # discovery runs continuously
     for page in ("Home", "Discovery Agent", "AI Employees", "Approvals", "Organization", "Advanced Engineering", "Engineering", "Models",
-                 "Permissions and safety", "Ask Althais"):
+                 "Permissions and safety", "Ask Althais", "Operations", "Connections", "Library"):
         assert page in r.text
     assert "/static/ops/team.js" in r.text and biller.get("/static/ops/team.js").status_code == 200
     assert "/static/ops/platform.js" in r.text and biller.get("/static/ops/platform.js").status_code == 200

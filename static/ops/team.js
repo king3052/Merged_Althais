@@ -82,25 +82,19 @@
   async function home() {
     var H = await (window.HOMEP || j('/api/program/home'));
     if (H.staff) return staffHome(H);
-    var h = await j(Q('/api/ops/home')), M = {}, conn = h.onboarding.connected;
-    try { M = await j('/api/program/map'); } catch (x) {}
-    var tasks = (M.tasks || []).slice().sort(function (a, b) { return b.hours_month - a.hours_month; }), top = tasks.length ? tasks[0].hours_month || 1 : 1;
+    var h = await j(Q('/api/ops/home')), conn = h.onboarding.connected;
     var wait = H.waiting.map(function (w) { return hrow(w.href, w.n, w.title, w.sub); }).join('') +
       ((h.approvals.sensor || []).length ? hrow('#approvals', h.approvals.sensor.length, 'From Ops Agents', 'Actions a sensor proposed.') : '');
-    var su = H.setup, start = su ? '<div class=hm-start><div><b>' + (su.step === 1 ? 'Find out where the clinic’s time goes' : e(su.waiting_on_us ? su.title : 'Next: ' + su.title)) + '</b><span>' +
-      (su.waiting_on_us ? 'You’re done for now. We’ll confirm the signed agreement, then you can start.' : su.step === 1 ? 'Althais watches how the office works for a couple of weeks, then shows what to fix. Setup takes about ten minutes.' : 'Step ' + su.step + ' of ' + su.of + ' before Althais can start watching.') + '</span></div>' +
-      (su.can ? '<a class="btn' + (su.waiting_on_us ? ' ghost' : '') + '" href="#program">' + (su.step === 1 ? 'Start setup' : su.waiting_on_us ? 'See setup' : 'Continue setup') + '</a>' : '<span class="small muted">Your clinic’s admin does this.</span>') + '</div>' : '';
-    var X = h.metrics, nums = conn ? '<div class=pf-nums>' +
-      num('Could be saved or recovered', money(X.potential.value), plural(X.potential.problems, 'open problem') + ' · estimated', '#agent', X.potential.note) +
-      num('Actually paid', money(X.realized.value), X.realized.simulated ? money(X.realized.simulated) + ' in test mode, not counted' : 'by payers, after approved changes', '#impact', X.realized.note, 'green') +
-      num('Being fixed', X.resolving.value, X.resolving.resolved + ' resolved', '#workflows', '', 'purple') + '</div>' : '';
-    return '<div class=tm>' + header(e(hello()), e(watchLine(H.watching) || (ME.org || h.organization)) + (h.synthetic ? ' <span class=syn>SYNTHETIC DATA</span>' : ''), '') + start +
-      hsec('Waiting for you', '<div class=hm-list>' + (wait || '<div class=hm-ok><i></i>Nothing is waiting for you.</div>') + '</div>') + nums +
-      (tasks.length ? hsec('Where the time goes', '<div class=hm-list>' + tasks.slice(0, 4).map(function (t) {
-        return '<a class=hm-t href="#findings"><span><b>' + e(t.name) + '</b><small>' + t.runs_month.toLocaleString() + ' times a month, ' + t.median_min + ' min each</small></span><span class=b><i style="width:' + Math.max(3, Math.round(t.hours_month / top * 100)) + '%"></i></span><span class=h>' + t.hours_month + ' h/mo</span></a>';
-      }).join('') + '</div>', '<a href="#findings">See all ' + tasks.length + ' tasks and what to fix</a>') : '') +
-      hsec('What the agents are doing', ORB.list('mini'), '<a href="#employees">All agents</a>') + sensorSec(h.sensor) +
-      (conn && h.activity.length ? hsec('Recent activity', activity(h.activity.slice(0, 8))) : '') + '</div>';
+    var X = h.metrics, nums = conn ? [['Could be saved or recovered', money(X.potential.value), plural(X.potential.problems, 'open problem') + ', estimated', '#agent', X.potential.note],
+      ['Actually paid', money(X.realized.value), X.realized.simulated ? money(X.realized.simulated) + ' in test mode, not counted' : 'by payers', '#impact', X.realized.note],
+      ['Being fixed', X.resolving.value, X.resolving.resolved + ' resolved', '#workflows', '']] : [];
+    var on = watchLine(H.watching);
+    return OpsTabs.homePage((on || h.synthetic ? '<p class="tp-on muted">' + e(on) + (h.synthetic ? ' <span class=syn>SYNTHETIC DATA</span>' : '') + '</p>' : '') + (wait ? hsec('Waiting for you', '<div class=hm-list>' + wait + '</div>') : ''), nums);
+  }
+  // Operations shows these under the jobs: what a sensor sent, and what happened in the connected systems
+  async function feeds() {
+    var h = await j(Q('/api/ops/home'));
+    return sensorSec(h.sensor) + (h.onboarding.connected && h.activity.length ? hsec('In your connected systems', activity(h.activity.slice(0, 8))) : '');
   }
   function num(k, v, s, href, title, tone) { return '<a class="pf-num ' + (tone || '') + '" href="' + href + '" title="' + e(title || '') + '"><span class=k>' + k + '</span><span class=v>' + v + '</span><span class=s>' + e(s) + '</span></a>'; }
   function bpart(t, items, empty, warn) { return '<div class="tm-bp' + (warn && items.length ? ' warn' : '') + '"><div class=tm-k>' + t + '</div>' + (items.length ? list(items.map(e)) : none(empty)) + '</div>'; }
@@ -225,8 +219,9 @@
 
   // ══ AI Employees ═══════════════════════════════════════════════════════════════════════════════════════════
   async function employees(arg) {
-    if (arg && !STAFF) return employeeDetail(arg);
-    return header('Agents', STAFF ? 'What each agent is doing right now.' : 'What each agent is doing right now, from its own records. Open one to see its work.', '') + ORB.list() + (STAFF ? '' : work('Latest work'));
+    if (STAFF) return OpsList.show('agents', 'employees');
+    var h = await OpsTabs.agents(arg);                       // null: not one of the built agents, so a role on the connected systems
+    return h || employeeDetail(arg);
   }
   // the agents' work in the EHR (program.js draws it and keeps it live); the heading shows only when there is some
   function work(title) { return '<div id=pg-ehr data-title="' + title + '"></div>'; }
@@ -407,7 +402,7 @@
   async function busy(btn, fn) { if (btn) btn.disabled = true; try { await fn(); } catch (x) { alert(x.message); if (btn) btn.disabled = false; } }
   function vals(name) { return Array.prototype.slice.call(document.querySelectorAll('input[name=' + name + ']:checked')).map(function (x) { return x.value; }); }
   window.OpsTeam = {
-    home: home, agent: agent, opportunity: opportunity, employees: employees, approvals: approvals, onboarding: onboarding, settings: settings, roles: roles, organization: organization, advanced: advanced, inspect: inspect,
+feeds: feeds,     home: home, agent: agent, opportunity: opportunity, employees: employees, approvals: approvals, onboarding: onboarding, settings: settings, roles: roles, organization: organization, advanced: advanced, inspect: inspect,
     agentDo: function (a, b) { busy(b, async function () { await post('/api/ops/agent/' + a); route(); }); },
     answer: function (id, b) { var t = $('qa' + id).value.trim(); if (!t) { $('qa' + id).focus(); return; } busy(b, async function () { await post('/api/ops/questions/' + id + '/answer', { text: t }); route(); }); },
     qDismiss: function (id, b) { busy(b, async function () { await post('/api/ops/questions/' + id + '/dismiss'); route(); }); },

@@ -155,5 +155,5 @@ def test_another_clinic_never_sees_this_ones_status_and_viewers_get_the_staff_ve
 def test_the_orb_script_is_loaded_once(clinic):
     c, _ = clinic
     page = c.get("/ops").text
-    assert page.count("althais-orb.js") == 1 and page.count("orbs.js") == 1 and page.index("althais-orb.js") < page.index("orbs.js")
+    assert page.count("orbs.js") == 1 and "althais-orb.js" not in page        # plain icons in the app
     assert c.get("/static/ops/althais-orb.js").status_code == 200

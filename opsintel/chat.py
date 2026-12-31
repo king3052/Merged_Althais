@@ -42,6 +42,17 @@ DISCOVERY = "discovery"
 LIVE = ("open", "accepted")
 MAX_QUESTION = 2000
 LIST_LIMIT = 8
+CONV = re.compile(r"([a-z0-9_]{1,50})~([a-z0-9]{6,12})")         # "discovery~k3x9f2ab": one person's own conversation with that agent
+
+
+def agent_of(thread: str) -> str:
+    """The agent a conversation is with. Each agent has one main thread (its key), and people can start more."""
+    return thread.split("~", 1)[0]
+
+
+def _known(agents: dict, thread: str) -> bool:
+    return thread in agents or bool(CONV.fullmatch(thread)) and agent_of(thread) in agents
+
 
 SUGGESTIONS = ["What problems have you discovered?", "What evidence supports this finding?", "How much money could this save?",
                "What actions have you taken?", "What do you need from me?"]
@@ -86,6 +97,7 @@ def roster(db: Session, org: str) -> Dict[str, dict]:
 
 def _scope(db: Session, org: str, thread: str, states=LIVE) -> List[m.OpsFinding]:
     q = select(m.OpsFinding).where(m.OpsFinding.org_key == org, m.OpsFinding.state.in_(states))
+    thread = agent_of(thread)
     if thread != DISCOVERY:
         q = q.where(m.OpsFinding.agent_template == thread)
     return list(db.scalars(q.order_by(m.OpsFinding.score.desc())))
@@ -237,7 +249,8 @@ def _visible(org: str, thread: str, user: str):
 def message_view(r: m.OpsChatMessage) -> dict:
     b = m.unseal(r.body)
     return {"id": r.id, "role": r.role, "kind": r.kind, "text": b.get("text", ""), "refs": b.get("refs", []), "finding": r.finding_id or None,
-            "at": _iso(r.created_at), "source": b.get("source"), "model": b.get("model"), "general": b.get("general", False)}
+            "at": _iso(r.created_at), "source": b.get("source"), "model": b.get("model"), "general": b.get("general", False),
+            "blocks": b.get("blocks"), "used": b.get("used") or [], "sources": b.get("sources") or [], "mark": b.get("mark", "")}
 
 
 def _preview(text: str) -> str:
@@ -263,8 +276,7 @@ def threads(db: Session, org: str, user: str) -> dict:
 
 
 def history(db: Session, org: str, user: str, thread: str) -> Optional[dict]:
-    agents = roster(db, org)
-    if thread not in agents:
+    if not _known(roster(db, org), thread):
         return None
     sync_proactive(db, org)
     rows = db.scalars(_visible(org, thread, user).order_by(m.OpsChatMessage.created_at, m.OpsChatMessage.id)).all()
@@ -287,7 +299,7 @@ def history(db: Session, org: str, user: str, thread: str) -> Optional[dict]:
     if rows:
         _mark_read(db, org, user, thread, max(r.id for r in rows))
         db.commit()
-    return {"agent": roster(db, org)[thread], "messages": msgs, "findings": {str(k): v for k, v in fs.items()},
+    return {"agent": roster(db, org)[agent_of(thread)], "thread": thread, "messages": msgs, "findings": {str(k): v for k, v in fs.items()},
             "actions": {str(k): v for k, v in acts.items()}, "suggestions": SUGGESTIONS, "model_on": model_on(db, org)}
 
 
@@ -326,7 +338,7 @@ def _focus(db: Session, org: str, thread: str, user: str, q: str, scope: List[m.
         if fid in ids:
             return ids[fid]
         f = db.scalar(select(m.OpsFinding).where(m.OpsFinding.org_key == org, m.OpsFinding.id == fid))
-        if f is not None and (thread == DISCOVERY or f.agent_template == thread):
+        if f is not None and agent_of(thread) in (DISCOVERY, f.agent_template):
             return f
         return None
     last = db.scalar(_visible(org, thread, user).where(m.OpsChatMessage.finding_id > 0).order_by(m.OpsChatMessage.created_at.desc(), m.OpsChatMessage.id.desc()).limit(1))
@@ -400,6 +412,7 @@ def _a_money(db: Session, org: str, scope: List[m.OpsFinding], f: Optional[m.Ops
 
 
 def _my_actions(db: Session, org: str, thread: str, statuses) -> List[m.OpsAction]:
+    thread = agent_of(thread)
     if thread == DISCOVERY:
         return []
     ag = db.scalar(select(m.OpsAgent).where(m.OpsAgent.org_key == org, m.OpsAgent.template_key == thread))
@@ -411,7 +424,7 @@ def _my_actions(db: Session, org: str, thread: str, statuses) -> List[m.OpsActio
 
 def _a_actions(db: Session, org: str, thread: str, a: dict) -> Tuple[str, List[dict], int]:
     labels = {k: x.label for k, x in registry.all_actions().items()}
-    if thread == DISCOVERY:
+    if agent_of(thread) == DISCOVERY:
         runs = db.scalar(select(func.count(func.distinct(m.OpsFinding.discovery_run))).where(m.OpsFinding.org_key == org)) or 0
         return (f"I only read: I analyze the connected systems and record findings ({runs} discovery run{'s' if runs != 1 else ''} stored). "
                 "Each problem goes to the agent that fixes it; ask that agent what it has done."), [], 0
@@ -432,7 +445,7 @@ def _a_actions(db: Session, org: str, thread: str, a: dict) -> Tuple[str, List[d
 def _a_needs(db: Session, org: str, thread: str, scope: List[m.OpsFinding]) -> Tuple[str, List[dict], int]:
     from opsintel import autonomy
     pol = autonomy.get(db, org)
-    if thread == DISCOVERY:
+    if agent_of(thread) == DISCOVERY:
         if pol.mode == "observe":
             return ("Nothing from me. The organization is in Observe mode, so problems are investigated but no agent is developed. "
                     "An admin can change that in Permissions."), [], 0
@@ -487,10 +500,10 @@ def _a_watched(kind: str, q: str, rows: list) -> str:
 
 
 def answer_records(db: Session, org: str, thread: str, user: str, q: str) -> Tuple[str, List[dict], int]:
-    a = roster(db, org)[thread]
+    a = roster(db, org)[agent_of(thread)]
     scope = _scope(db, org, thread)
     kind = intent(q)
-    if thread == DISCOVERY and kind in ("problems", "evidence", "money", "needs") and not re.search(r"#\s*\d+", q):
+    if a["key"] == DISCOVERY and kind in ("problems", "evidence", "money", "needs") and not re.search(r"#\s*\d+", q):
         rows = _watched(db, org)
         mine = _a_watched(kind, q, rows) if rows else ""
         if mine and (not scope or kind == "needs"):
@@ -599,6 +612,7 @@ def _clean(text: str, sc) -> str:
 def facts(db: Session, org: str, thread: str) -> str:
     """What the model may know about the org: summaries only. No record ids, dates, evidence rows or notes."""
     from opsintel import autonomy, engine, modeling
+    thread = agent_of(thread)
     a = roster(db, org)[thread]
     pol = autonomy.get(db, org)
     out = [f"Autonomy mode: {pol.mode} ({ {'observe': 'investigate only, change nothing', 'supervised': 'develop and deploy agents; changes to connected systems need approval', 'autonomous': 'validated agents act inside the admin-set permissions'}[pol.mode] })."
@@ -690,7 +704,7 @@ def answer_model(db: Session, org: str, thread: str, user: str, q: str, before_i
     """Raises agent_model.ModelOff / UnsafePayload / BadAnswer or a network error; the caller falls back."""
     import agent_model
     import deid
-    a = roster(db, org)[thread]
+    a = roster(db, org)[agent_of(thread)]
     fx, hist = facts(db, org, thread), _history(db, org, thread, user, before_id)
     sc = deid.scrubber(q, hist)
     fields = {"agent_name": a["name"], "agent_about": a["purpose"], "facts": _clean(fx, sc), "history": _clean(hist, sc), "question": _clean(q, sc)}
@@ -707,9 +721,116 @@ def answer_model(db: Session, org: str, thread: str, user: str, q: str, before_i
             "prompt_version": meta.prompt_version, "general": not out.about_records, "scrubbed": bool(sc.found)}
 
 
+# ── what the page shows beside an answer: its figures as cards and a table, and what it was read from ───────────────
+
+def _shown(db: Session, org: str, thread: str, q: str, refs: List[dict], extra: dict) -> dict:
+    """{"blocks", "used", "sources"}. Everything here is read from the same rows as the answer's text."""
+    from clinic_program.models import WorkflowEvent
+    kind, disc = intent(q), agent_of(thread) == DISCOVERY
+    watched = _watched(db, org) if disc else []
+    scope = _scope(db, org, thread)
+    used, by_model = [], extra.get("source") == "model"
+    if by_model:
+        used.append({"name": extra.get("model") or "model", "kind": "model"})
+    if by_model and extra.get("general"):
+        return {"used": used}
+    if kind == "unknown" and not by_model:
+        return {}
+    if watched:
+        n = db.scalar(select(func.count(WorkflowEvent.id)).where(WorkflowEvent.org_key == org)) or 0
+        used.append({"name": f"Office work, {n:,} steps watched", "kind": "recording"})
+    for c in db.scalars(select(m.OpsConnector).where(m.OpsConnector.org_key == org).limit(6)):
+        used.append({"name": c.name, "kind": "made-up data" if c.synthetic else "connection"})
+    named = {r["finding"] for r in refs if "finding" in r}
+    about = bool(re.search(r"#\s*\d+|\bfinding\s+\d+", q, re.I))
+    ops = [f for f in scope if f.id in named] if named or about else scope if kind in ("problems", "money") else []
+    seen = [] if named or about or kind not in ("problems", "money", "needs") else [f for f in watched if kind != "needs" or f.status == "proposed"]
+    size = lambda f: f"{f.estimated_hours_per_month:g} hours a month" if f.estimated_hours_per_month else f"{_money(f.estimated_dollars)} a month" if f.estimated_dollars else "a delay"      # noqa: E731
+    sources = [{"title": f.title, "href": "#findings"} for f in seen] + [{"title": f"#{f.id} {f.title}", "href": "#discovery"} for f in ops]
+    if kind == "evidence" and watched and not sources:
+        words = set(re.findall(r"[a-z]{4,}", q.lower()))
+        top = max(watched, key=lambda f: (len(words & set(re.findall(r"[a-z]{4,}", f.title.lower()))), f.estimated_hours_per_month or 0))
+        sources = [{"title": top.title, "href": "#findings"}]
+    out = {"used": used, "sources": sources[:20]}
+    if by_model or named or about or kind not in ("problems", "money", "needs") or not (seen or ops):
+        return out
+    hours, dollars = sum(f.estimated_hours_per_month or 0 for f in seen), sum(f.impact_dollars or 0 for f in ops)
+    new = sum(f.status == "proposed" for f in seen)
+    stats = [{"v": str(len(seen) + len(ops)), "l": "Findings"}]
+    if hours:
+        stats.append({"v": f"{hours:,.0f}", "l": "Hours a month"})
+    if dollars:
+        stats.append({"v": _money(dollars), "l": "In the records analyzed"})
+    if seen:
+        stats += [{"v": str(new), "l": "To decide", "tone": "warn" if new else ""}, {"v": str(len(seen) - new), "l": "Confirmed", "tone": "ok"}]
+    word = {"proposed": "To decide", "confirmed": "Confirmed", "dispatched": "Being worked on"}
+    rows = [[f.title, size(f), word.get(f.status, f.status)] for f in seen] + [
+        [f"#{f.id} {f.title}", _money(f.impact_dollars) if f.impact_dollars else "no dollar figure", "Verified" if f.status == "verified" else "Pattern to check"] for f in ops]
+    out["blocks"] = {"stats": stats[:4], "table": {"name": "findings", "head": ["Finding", "Size", "Status"], "rows": rows[:50]},
+                     "next": [f.suggested_fix for f in seen if f.suggested_fix][:4],
+                     "note": "Hours are estimates from the work that was watched, and some findings overlap." if hours else ""}
+    return out
+
+
+# ── a person's conversations ──────────────────────────────────────────────────────────────────────────────
+
+def conversations(db: Session, org: str, user: str) -> List[dict]:
+    """Every conversation this person can open, newest first: the ones they started, and each agent's main thread once it has messages."""
+    C, agents = m.OpsChatMessage, roster(db, org)
+    out = []
+    for thread, first, last, n in db.execute(select(C.thread, func.min(C.id), func.max(C.created_at), func.count(C.id)).where(
+            C.org_key == org, C.user_email.in_(("", user))).group_by(C.thread)):
+        if not _known(agents, thread):
+            continue
+        a, title = agents[agent_of(thread)], ""
+        if "~" in thread:
+            b = m.unseal(db.scalar(select(C.body).where(C.org_key == org, C.id == first)))
+            title = b.get("title") or _preview(b.get("text", ""))[:80]
+        out.append({"id": thread, "agent": a["key"], "agent_name": a["name"], "title": title or a["name"], "main": "~" not in thread, "at": _iso(last), "messages": n})
+    return sorted(out, key=lambda x: x["at"], reverse=True)[:200]
+
+
+def _mine(db: Session, org: str, thread: str, user: str) -> List[m.OpsChatMessage]:
+    if not CONV.fullmatch(thread):
+        return []
+    return list(db.scalars(select(m.OpsChatMessage).where(m.OpsChatMessage.org_key == org, m.OpsChatMessage.thread == thread, m.OpsChatMessage.user_email == user)
+                           .order_by(m.OpsChatMessage.id)))
+
+
+def rename(db: Session, org: str, thread: str, user: str, title: str) -> bool:
+    rows = _mine(db, org, thread, user)
+    if not rows or not title.strip():
+        return False
+    rows[0].body = m.seal({**m.unseal(rows[0].body), "title": " ".join(title.split())[:80]})
+    db.commit()
+    return True
+
+
+def delete(db: Session, org: str, thread: str, user: str) -> bool:
+    rows = _mine(db, org, thread, user)
+    for r in rows:
+        db.delete(r)
+    if rows:
+        al.audit(db, org, user, "ops_chat_deleted", detail=f"their own conversation with {agent_of(thread)}: {len(rows)} messages")
+        db.commit()
+    return bool(rows)
+
+
+def mark(db: Session, org: str, thread: str, user: str, mid: int, value: str) -> bool:
+    """A person says an answer was good or bad ("" takes it back)."""
+    r = db.scalar(select(m.OpsChatMessage).where(m.OpsChatMessage.org_key == org, m.OpsChatMessage.thread == thread, m.OpsChatMessage.id == mid,
+                                                 m.OpsChatMessage.user_email == user, m.OpsChatMessage.role == "agent"))
+    if r is None or value not in ("up", "down", ""):
+        return False
+    r.body = m.seal({**m.unseal(r.body), "mark": value})
+    al.audit(db, org, user, "ops_chat_mark", detail=f"message {mid}: {value or 'cleared'}")
+    db.commit()
+    return True
+
+
 def ask(db: Session, org: str, thread: str, user: str, q: str) -> Optional[Tuple[dict, dict]]:
     """Store the question and the answer; return both as views. The question text is sealed, never audited."""
-    if thread not in roster(db, org):
+    if not _known(roster(db, org), thread):
         return None
     q = q.strip()[:MAX_QUESTION]
     qm = _post(db, org, thread, "user", "question", q, user=user)
@@ -729,6 +850,7 @@ def ask(db: Session, org: str, thread: str, user: str, q: str) -> Optional[Tuple
             extra = {"source": "records", "model_error": type(e).__name__}
     else:
         text, refs, fid = answer_records(db, org, thread, user, q)
+    extra.update(_shown(db, org, thread, q, refs, extra))
     am = _post(db, org, thread, "agent", "reply", text, user=user, finding_id=fid, refs=refs, extra=extra)
     al.audit(db, org, user, "ops_chat_ask", detail=f"thread {thread}: intent {intent(q)}; answered by {extra.get('model') or 'records'}"
              + (f" ({extra['prompt_version']})" if extra.get("prompt_version") else "") + (f"; model failed: {extra['model_error']}" if extra.get("model_error") else ""),

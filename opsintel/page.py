@@ -247,75 +247,6 @@ body.wf-open .wf-scrim{opacity:1;pointer-events:auto}body.wf-open .wf-drawer{tra
 .wf-tl b{font-weight:500;text-transform:capitalize}.wf-act{border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin-bottom:8px}
 .wf-mt td,.wf-mt th{padding:7px 8px;font-size:12.5px}
 @media (max-width:980px){.lanes,.wf-modes{grid-template-columns:1fr 1fr}}
-/* ── Chat ── */
-.view.full{max-width:none;height:100%;padding:0}
-.cb{position:relative;display:grid;grid-template-columns:minmax(260px,25%) minmax(0,1fr);height:100%;min-height:0}
-.cb.solo{grid-template-columns:minmax(0,1fr)}.cb.solo .cb-side{display:none}.cb-side{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);background:var(--card)}
-.cb-top{display:flex;align-items:center;justify-content:space-between;padding:20px 18px 6px}.cb-top b{font-size:19px;font-weight:600;letter-spacing:-.01em}
-.cb-tools{display:flex;gap:2px}.cb-ib{background:none;border:0;color:var(--ink);width:32px;height:32px;border-radius:8px;display:grid;place-items:center;padding:0}.cb-ib:hover{background:var(--hover)}
-.cb-search{padding:6px 14px 2px}.cb-search input{width:100%;height:34px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink);padding:0 11px;font:inherit;font-size:13.5px;outline:none}.cb-search input:focus{border-color:var(--ink2)}
-.cb-pins{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:14px 10px 10px}
-.cb-pin{display:flex;flex-direction:column;align-items:center;gap:7px;background:none;border:0;border-radius:12px;padding:8px 2px;color:var(--ink);min-width:0}
-.cb-pin:hover{background:var(--hover)}.cb-pin.on{background:var(--active)}
-.cb-pin-av{position:relative;display:block;line-height:0;transition:transform .15s}.cb-pin:hover .cb-pin-av{transform:translateY(-2px) rotate(-3deg)}
-.cb-pin-av .cb-unread{position:absolute;top:2px;right:0;border:2px solid var(--card)}
-.cb-pin-nm{font-size:13.5px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cb-list{flex:1;min-height:0;overflow:auto;padding:2px 8px 10px}
-.cb-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-radius:11px;padding:9px 10px;color:var(--ink)}
-.cb-row:hover{background:var(--hover)}.cb-row.on{background:var(--active)}.cb-row .cb-blob{flex:none}
-.cb-row-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
-.cb-row-top{display:flex;align-items:baseline;gap:8px}.cb-row-top b{font-weight:600;font-size:14.5px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cb-row-tm{font-size:12px;color:var(--muted);flex:none}
-.cb-row-pv{font-size:13.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cb-row-pv.un{color:var(--ink2)}
-.cb-unread{width:9px;height:9px;border-radius:50%;background:#3d7bf0;flex:none;display:block}
-.cb-ws{display:flex;align-items:center;gap:10px;padding:14px 20px;border-top:1px solid var(--line2);color:var(--ink2);font-size:14px}.cb-ws span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cb-empty{color:var(--muted);font-size:13px;padding:14px 10px}
-.cb-main{display:flex;flex-direction:column;min-height:0;min-width:0}
-.cb-head{display:flex;flex-direction:column;align-items:center;padding:16px 20px 8px;gap:2px}
-.cb-who{display:flex;align-items:center;gap:9px;background:none;border:0;border-radius:10px;padding:5px 10px;color:var(--ink)}.cb-who:hover{background:var(--hover)}.cb-who b{font-size:17px;font-weight:600}.cb-who svg:last-child{color:var(--muted)}
-.cb-sub{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
-.cb-st{width:7px;height:7px;border-radius:50%;background:var(--muted)}.cb-st.green{background:#3f8f5a}.cb-st.purple{background:#7c6ae0}.cb-st.red{background:var(--red)}
-.cb-scroll{flex:1;min-height:0;overflow:auto}
-.cb-msgs{max-width:760px;margin:0 auto;padding:8px 28px 18px;display:flex;flex-direction:column}
-.cb-time{align-self:center;color:var(--muted);font-size:13px;margin:18px 0 10px}
-.cb-msg{display:flex;flex-direction:column;max-width:82%;margin:4px 0}
-.cb-msg.them{align-self:flex-start;align-items:flex-start}.cb-msg.me{align-self:flex-end;align-items:flex-end}
-.cb-tag{font-size:11.5px;color:var(--muted);margin:6px 4px 3px;letter-spacing:.01em}
-.cb-bub{background:var(--hover);border-radius:18px;padding:11px 16px;font-size:14.5px;line-height:1.5;overflow-wrap:anywhere}
-.cb-msg.me .cb-bub{background:var(--active);border:1px solid var(--line)}
-.cb-msg.warn .cb-bub{background:var(--red-bg)}
-.cb-bub p{margin:0}.cb-bub p+p,.cb-bub ul+p,.cb-bub p+ul{margin-top:8px}.cb-bub ul{margin:0;padding-left:18px}.cb-bub li{margin:3px 0}
-.cb-bub b{font-weight:600}.cb-bub code{font:12.5px ui-monospace,Menlo,monospace;background:var(--panel);padding:1px 5px;border-radius:5px}
-.cb-bub a{color:var(--blue);text-decoration:underline;text-underline-offset:2px}
-.cb-caret{display:inline-block;width:7px;height:15px;margin-left:2px;vertical-align:-2px;background:var(--ink2);border-radius:1px;animation:cbblink 1s steps(2) infinite}
-@keyframes cbblink{50%{opacity:0}}
-.cb-loading{display:flex;gap:5px;padding:5px 2px}.cb-loading span{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:cbdot 1.2s infinite ease-in-out}
-.cb-loading span:nth-child(2){animation-delay:.15s}.cb-loading span:nth-child(3){animation-delay:.3s}
-.cb-msgs>.cb-loading{align-self:center;margin-top:40px}
-@keyframes cbdot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
-.cb-refs{display:flex;flex-direction:column;gap:6px;margin:7px 0 2px;width:100%}
-.cb-src{font-size:11.5px;color:var(--muted);margin:4px 4px 0}
-.cb-ref{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:12px;padding:6px 7px 6px 12px;background:var(--panel);font-size:13px;max-width:560px}
-.cb-ref a{color:var(--muted);flex:none}.cb-ref a:hover{color:var(--ink)}
-.cb-ref-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cb-chip{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:4px 12px;font-size:13px;white-space:nowrap}.cb-chip:hover{background:var(--hover)}
-.cb-chip.ok{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}.cb-chip.ok:hover{opacity:.9}.cb-chip:disabled{opacity:.5}
-.cb-state{font-size:12px;border-radius:999px;padding:2px 10px;background:var(--gray-bg);color:var(--muted)}.cb-state.s-accepted,.cb-state.s-resolved,.cb-state.s-active,.cb-state.s-monitoring,.cb-state.s-done,.cb-state.s-approved{background:var(--green-bg);color:var(--green)}.cb-state.s-requires_attention,.cb-state.s-awaiting_approval{background:var(--red-bg);color:var(--red)}.cb-state.s-developing,.cb-state.s-validating,.cb-state.s-training,.cb-state.s-deploying,.cb-state.s-improving{background:var(--purple-bg);color:var(--purple)}.cb-state.s-investigating{background:var(--blue-bg);color:var(--blue)}
-.cb-intro{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;margin:12vh auto 0;max-width:420px}.cb-intro b{font-size:18px;font-weight:600}.cb-intro p{margin:0;color:var(--muted);font-size:14px}
-.cb-foot{padding:6px 28px 14px;max-width:816px;width:100%;margin:0 auto}
-.cb-sugg{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:10px}
-.cb-comp{display:flex;align-items:flex-end;gap:6px;border:1px solid var(--line);border-radius:26px;background:var(--panel);padding:7px 8px 7px 8px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 6px 20px -12px rgba(0,0,0,.18)}
-.cb-comp:focus-within{border-color:var(--ink2)}
-.cb-comp textarea{flex:1;border:0;outline:0;resize:none;background:none;color:var(--ink);font:inherit;font-size:15px;line-height:22px;padding:5px 2px;max-height:160px}
-.cb-comp textarea::placeholder{color:var(--muted)}
-.cb-att{color:var(--ink2);flex:none}.cb-send{flex:none;width:34px;height:34px;border:0;border-radius:50%;background:none;color:var(--ink);display:grid;place-items:center;padding:0}.cb-send:disabled{color:var(--muted);cursor:default}.cb-send:not(:disabled):hover{background:var(--hover)}
-.cb-note{text-align:center;color:var(--muted);font-size:11.5px;margin-top:8px}
-.cb-err{color:var(--red)}
-.cb-menu{position:absolute;z-index:20;min-width:240px;max-width:360px;max-height:360px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 12px 32px -12px rgba(0,0,0,.28)}
-.cb-menu-h{font-size:12px;color:var(--muted);padding:6px 9px 4px}.cb-menu-l{font-size:13px;color:var(--muted);padding:8px 9px}
-.cb-menu button{display:flex;align-items:center;gap:9px;width:100%;background:none;border:0;border-radius:8px;padding:6px 9px;text-align:left;color:var(--ink);font-size:13.5px}
-.cb-menu button:hover{background:var(--hover)}.cb-menu button span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cb-menu button em{font-style:normal;color:var(--muted);font-size:12px}.cb-menu button b{font-weight:500;color:var(--muted)}
-@media (max-width:980px){.cb{grid-template-columns:1fr}.cb-side{display:none}.cb-msgs,.cb-foot{padding-left:14px;padding-right:14px}}
 
 /* ── platform ───────────────────────────────────────────── */
 .crumb{display:inline-block;color:var(--muted);font-size:13.5px;margin:-8px 0 14px}.crumb:hover{color:var(--ink)}
@@ -524,10 +455,10 @@ svg.focus .pf-mn:not(.on){opacity:.28}svg.focus .pf-me:not(.on){opacity:.08}svg.
 .empty,.tm-none{border:1px solid var(--line);border-radius:12px;padding:18px 20px;text-align:left;color:var(--muted);font-size:14px;margin:0 0 14px;background:var(--panel)}.panel .tm-none,.panel .empty{border:0;padding:4px 0;margin:0;background:none}
 .btn{height:36px;padding:0 14px;font-size:14px}.btn.sm{height:32px;padding:0 12px;font-size:13px}
 .view input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),.view select,.view textarea{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);min-height:36px;padding:0 10px;height:auto}
-.view textarea{padding:8px 10px}.view .cb-comp textarea{border:0;min-height:0;padding:5px 2px;background:none;font-size:15px}.view .iw-search input{width:270px}
+.view textarea{padding:8px 10px}.view .iw-search input{width:270px}
 .view input::placeholder,.view textarea::placeholder{color:var(--muted)}.view input[type=checkbox],.view input[type=radio]{accent-color:var(--ink)}
 .view input[type=file]{font:inherit;font-size:13px;color:var(--muted)}.view input[type=file]::file-selector-button{font:inherit;font-size:13px;font-weight:500;height:32px;padding:0 12px;margin-right:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);cursor:pointer}
-.view :focus-visible{outline:2px solid var(--blue);outline-offset:2px}.view .cb-comp textarea:focus-visible{outline:0}
+.view :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .tbl td,.tbl th,.pg-t td,.pg-t th{padding:10px 12px}.btn+.syn{margin-left:4px}
 .head>div:first-child{flex:1 1 auto;min-width:0}.nav .ng+.ng{margin-top:14px}.nav .ng .sec{margin-top:0}
 .panel.dm,.panel:has(>.pf-ph){padding:0}.panel>.pf-ph{padding:14px 20px}.panel>.pf-ph>b{flex:none;font-size:15px}.panel>.tm-pb{padding:12px 20px 16px}.panel.dm .dm-w p{max-width:760px}
@@ -588,17 +519,26 @@ svg.focus .pf-mn:not(.on){opacity:.28}svg.focus .pf-me:not(.on){opacity:.08}svg.
  .oa-ff{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.oa-ff .btn.sm{flex:none;min-width:44px}
  #oa-feed{max-height:none}
 }
-</style><script src="/static/ops/graph.js" defer></script><script src="/static/ops/intelligence.js" defer></script><script src="/static/ops/chat.js" defer></script><script src="/static/ops/workforce.js" defer></script><script src="/static/ops/platform.js" defer></script><script src="/static/ops/observe.js" defer></script><script src="/static/ops/agents.js" defer></script><script src="/static/ops/althais-orb.js" defer></script><script src="/static/ops/orbs.js" defer></script><script src="/static/ops/people.js" defer></script><script src="/static/ops/program.js" defer></script><script src="/static/ops/team.js" defer></script><script src="/static/ops/pwa.js" defer></script></head><body>
+</style><link rel=stylesheet href="/static/ops/look.css?v=8"><link rel=stylesheet href="/static/ops/dash.css?v=3"><link rel=stylesheet href="/static/ops/tabs.css?v=11"><script src="/static/ops/graph.js" defer></script><script src="/static/ops/intelligence.js" defer></script><script src="/static/ops/chat.js?v=2" defer></script><script src="/static/ops/workforce.js" defer></script><script src="/static/ops/platform.js" defer></script><script src="/static/ops/observe.js" defer></script><script src="/static/ops/agents.js" defer></script><script src="/static/ops/orbs.js?v=2" defer></script><script src="/static/ops/people.js" defer></script><script src="/static/ops/program.js" defer></script><script src="/static/ops/dash.js?v=7" defer></script><script src="/static/ops/lists.js?v=4" defer></script><script src="/static/ops/tabs.js?v=8" defer></script><script src="/static/ops/places.js?v=6" defer></script><script src="/static/ops/team.js?v=9" defer></script><script src="/static/ops/pwa.js" defer></script></head><body>
 <div class=app id=app>
 <aside class=side>
   <div class=brand><a class=logo href="#command" aria-label="Althais"><i aria-hidden=true></i><span>ALTHAIS</span></a><button class=icon-btn id=collapse title="Collapse sidebar" aria-label="Collapse sidebar">
   <svg width=18 height=18 viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7><rect x=3.5 y=4.5 width=17 height=15 rx=2 /><path d="M9.5 4.5v15"/></svg></button></div>
-  <div class=wsw><button id=wsbtn onclick="toggleWS()" aria-haspopup=listbox><span class=o id=wsorg></span><span class=w id=wsname>All workspaces</span><svg width=14 height=14 viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2><path d="m7 10 5 5 5-5"/></svg></button><div class=wsm id=wsmenu hidden></div></div>
+  <div id=side-ws></div>
   <nav class=nav id=nav></nav>
-  <div class=foot id=foot></div>
-  <div class=mini id=mini></div>
+  <a class=side-doc href="/faq" target=_blank rel=noopener><svg width=17 height=17 viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round aria-hidden=true><path d="M12 6.5C10 5 7 4.8 3.5 5v13.5c3.5-.2 6.5 0 8.5 1.5 2-1.5 5-1.7 8.5-1.5V5C17 4.8 14 5 12 6.5zM12 6.5V20"/></svg><span class=lbl>Help</span><svg width=14 height=14 viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.8 stroke-linecap=round stroke-linejoin=round aria-hidden=true class=ex><path d="M14 5h5v5M19 5l-8 8M17 14v4a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V8.5A1.5 1.5 0 0 1 6 7h4"/></svg></a>
+  <div id=side-acct></div>
+  <div class=mini id=mini hidden></div>
 </aside>
+<div class=col>
+<header class=top>
+  <span class=tb-org><svg width=16 height=16 viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round aria-hidden=true><path d="M5 20.5V5a1.5 1.5 0 0 1 1.5-1.5h7A1.5 1.5 0 0 1 15 5v15.5M15 10h3a1.5 1.5 0 0 1 1.5 1.5v9M3.5 20.5h17M8.5 8h3M8.5 12h3M8.5 16h3"/></svg><span id=tborg></span></span>
+  <span class=tb-sl aria-hidden=true>/</span><div id=top-ws><div class=wsw><button id=wsbtn onclick="toggleWS()" aria-haspopup=listbox><span class=o id=wsorg></span><span class=w id=wsname>All workspaces</span><svg width=14 height=14 viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2><path d="m7 10 5 5 5-5"/></svg></button><div class=wsm id=wsmenu hidden></div></div></div>
+  <div class=tb-pg id=tbpg></div>
+  <div class=tb-acct><button class=tb-av id=acctbtn aria-haspopup=true aria-expanded=false aria-label="Your account"></button><div class=tb-menu id=acctmenu hidden><div id=acct><div class=foot id=foot></div></div></div></div>
+</header>
 <main class=main><div class=view id=view></div></main>
+</div>
 </div>
 <script>
 const ME=__ME__;
@@ -625,18 +565,18 @@ const I={vbc:'<path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-
 const ico=(k,s=18)=>`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.7 stroke-linecap=round stroke-linejoin=round>${I[k]}</svg>`;
 const ROLE_NAME={admin:'Manager',biller:'Billing',provider:'Provider',front_desk:'Front desk',viewer:'View only'}[ME.role]||ME.role;
 const STAFF=!['biller','admin'].includes(ME.role);          // front desk, providers, viewers: Home, the agents and the tools they may use
-const NAV=(STAFF?[['',[['command','Home'],['employees','Agents']]],
- ['Tools',[...(ME.role==='provider'?[['trials','Trial matching']]:[]),...(ME.role!=='viewer'?[['autofill','Autofill']]:[])]],['',[['settings','Settings']]]]
-:[['',[['command','Home'],['ask','Ask Althais']]],
- // the order the work happens in: what was watched, what it found, what a person approved, what the agents did
- ['Your office',[...(ADMIN?[['program','Watch your clinic']]:[]),['findings','Findings'],['approvals','Approvals'],['employees','Agents']]],
- ['Tools',[['trials','Trial matching'],['autofill','Autofill'],['vbc','Value-based care'],['modelengine','Models'],...(ME.test_site?[['start','Try the tools']]:[])]],
- ['',[['settings','Settings']]]]).filter(g=>g[1].length);
+const NAV=(STAFF?[['',[['command','Home']]],['Project',[['employees','Agents']]],
+ ['Deployments',[...(ME.role==='provider'?[['trials','Trial matching']]:[]),...(ME.role!=='viewer'?[['autofill','Autofill']]:[])]]]
+:[['',[['command','Home']]],
+ ['Project',[['employees','Agents'],['environments','Environments'],['datasets','Datasets'],['modelengine','Models'],['library','Library'],['connections','Connections'],['network','Network']]],
+ ['Deployments',[['apps','Apps'],['inference','Inference']]],
+ ['Runs',[['training','Training'],['evals','Evals'],['operations','Operations']]],
+ ['Analysis',[['ask','Ask Althais'],['reports','Reports']]]]).filter(g=>g[1].length);
 // Pages reached from another page: their title, and the page they belong to (which stays lit in the menu, and gets a way back)
-const HIDDEN={account:['Your account','settings'],people:['People and roles','settings'],agent:['Discovery Agent','employees'],roles:['AI Employees','settings'],program:['Watch your clinic','command'],integrations:['Integrations','settings'],governance:['Permissions and safety','settings'],
- app:['App and notifications','settings'],impact:['Impact','settings'],organization:['Organization','settings'],workflows:['Workflows','settings'],advanced:['Advanced Engineering','settings'],
- taskmining:['Task mining','advanced'],console:['Engineering console','advanced'],discovery:['Discovery pipeline','advanced'],engineering:['Engineering sessions','advanced'],models:['Models','advanced'],
- workforce:['Developed agents','advanced'],observation:['Observation','advanced'],intelligence:['Graph explorer','advanced'],onboarding:['Set up Althais','settings'],start:['Try the tools','settings'],opportunity:['Opportunity','agent']};
+const HIDDEN={settings:['Settings',''],findings:['Findings','reports'],approvals:['Approvals','reports'],trials:['Trial matching','apps'],autofill:['Autofill','apps'],vbc:['Value-based care','apps'],run:['Training run','training'],runs:['All runs','training'],account:['Your account','settings'],people:['People and roles','settings'],agent:['Discovery Agent','employees'],roles:['AI Employees','settings'],program:['Watch your clinic','environments'],integrations:['Integrations','connections'],governance:['Permissions and safety','settings'],
+ app:['App and notifications','settings'],impact:['Impact','reports'],organization:['Organization','reports'],workflows:['Workflows','reports'],advanced:['Advanced Engineering','settings'],
+ taskmining:['Task mining','apps'],console:['Engineering console','advanced'],discovery:['Discovery pipeline','advanced'],engineering:['Engineering sessions','advanced'],models:['Models','advanced'],
+ workforce:['Developed agents','advanced'],observation:['Observation','advanced'],intelligence:['Graph explorer','advanced'],onboarding:['Set up Althais','settings'],start:['Try the tools','apps'],opportunity:['Opportunity','agent']};
 NAV.forEach(g=>g[1].forEach(([k])=>delete HIDDEN[k]));
 const lit=k=>{while(HIDDEN[k])k=HIDDEN[k][1];return k};          // the menu item a page belongs to
 const STAFF_OK=['command','employees','trials','autofill','settings','app','account'];
@@ -650,11 +590,17 @@ Object.assign(I,{command:'<rect x=3.5 y=3.5 width=7 height=7 rx=1.5 /><rect x=13
 Object.assign(I,{start:'<path d="M8 5.5v13l10-6.5z"/>',trials:'<path d="M9.5 3.5h5M10.5 3.5v5.2L5.3 18a1.8 1.8 0 0 0 1.6 2.5h10.2a1.8 1.8 0 0 0 1.6-2.5l-5.2-9.3V3.5"/><path d="M7.5 14.5h9"/>',
  autofill:'<rect x=3.5 y=5.5 width=17 height=13 rx=2 /><path d="M7 10h6M7 14h10"/><path d="m15.5 8.5 1.5 1.5 3-3"/>',
  taskmining:'<path d="M3.5 12h3l2.5-6 4 12 2.5-6h5"/>'});
-I.modelengine=I.models;
+I.modelengine=I.models;Object.assign(I,{network:'<circle cx=5.5 cy=12 r=2.3 /><circle cx=18.5 cy=5.5 r=2.3 /><circle cx=18.5 cy=18.5 r=2.3 /><path d="M7.6 11 16.4 6.5M7.6 13l8.8 4.5"/>',library:'<path d="M5 4.5h4v15H5zM10.5 4.5h4v15h-4zM16 5.5l3.200-.8 2.300 14-3.200.8z"/>',connections:'<path d="M9.5 14.5 14.5 9.5M11 6.5l1.500-1.500a4.200 4.200 0 0 1 6 6L17 12.500M13 17.500 11.500 19a4.200 4.200 0 0 1-6-6L7 11.500"/>',operations:'<path d="M3 12h3.500l2.500-6.500 4.500 13 2.500-6.500h5"/>'});
+Object.assign(I,{employees:'<rect x=4.5 y=9 width=15 height=10.5 rx=2.5 /><path d="M12 9V5h-3M2.5 13v2.5M21.5 13v2.5M9.5 13v2.5M14.5 13v2.5"/>',environments:'<circle cx=12 cy=12 r=2.5 /><circle cx=18.5 cy=6 r=1.7 /><circle cx=5.5 cy=18 r=1.7 /><path d="M16 4.9A8.5 8.5 0 0 0 4.5 15.8M19.9 8.8A8.5 8.5 0 0 1 8 19.5"/>',
+ datasets:'<ellipse cx=12 cy=6 rx=7.5 ry=2.8 /><path d="M4.5 6v12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V6M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/>',
+ apps:'<path d="M9.5 14.5 7 12c1.5-4.5 5-8 12.5-8 0 7.5-3.5 11-8 12.5zM7 12H3.5L6 8.5h2.5M12 17v3.5l3.5-2.5v-2.5M6.5 15.5c-1.5.8-2 2.5-2 4 1.5 0 3.2-.5 4-2"/>',
+ inference:'<rect x=4 y=4.5 width=16 height=6.5 rx=1.7 /><rect x=4 y=13 width=16 height=6.5 rx=1.7 /><path d="M7.5 7.8h.01M7.5 16.3h.01"/>',
+ training:'<path d="M4 4v16h16M7.5 14.5c1.5-5 3-6.5 4.5-4s3 1 4.5-3.5"/>',evals:'<circle cx=12 cy=12 r=8.5 /><circle cx=12 cy=12 r=5 /><circle cx=12 cy=12 r=1.5 />',
+ ask:'<path d="M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2H8.5l-4 3.5z"/>',reports:'<path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5zM14 3.5v5h5M8.5 12.5h7M8.5 16h7"/>'});
 const TOOLS={start:'/try',trials:'/trials',autofill:'/autofill',taskmining:'/observe',modelengine:'/models'};
 function darkNow(){const t=document.documentElement.getAttribute('data-theme');return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches}
 function skin(f){try{const d=f.contentDocument;if(!d||!d.documentElement)return;const h=d.documentElement;
- if(!d.getElementById('ops-embed')){const l=d.createElement('link');l.id='ops-embed';l.rel='stylesheet';l.href='/static/ops/embed.css?v=2';(d.head||h).appendChild(l)}
+ if(!d.getElementById('ops-embed')){const l=d.createElement('link');l.id='ops-embed';l.rel='stylesheet';l.href='/static/ops/embed.css?v=3';(d.head||h).appendChild(l)}
  h.classList.add('in-ops');h.classList.toggle('dark',darkNow())}catch(x){}}
 // what the framed tools say at the top: the same header as every other page (embed.css hides the page's own)
 const TOOL_LEAD={trials:'Which patients may qualify for a trial or a medicine program. A person confirms every match.',autofill:'Type a patient\'s details once. Althais fills them into your EHR, payer portals and spreadsheets.',
@@ -665,7 +611,7 @@ window.WS='';window.WSLIST=[];
 try{window.WS=localStorage.getItem('althais-ws')||''}catch(x){}
 async function loadWS(){if(STAFF){window.WSLIST=[];drawWS(ME.org);return}try{const r=await j('/api/ops/workspaces');window.WSLIST=r.workspaces;const con=r.workspaces.filter(w=>w.connected);
  if(window.WS&&!con.some(w=>w.key===window.WS))window.WS='';if(!window.WS&&con.length)window.WS=con[0].key;drawWS(r.organization)}catch(x){}}
-function drawWS(org){if(org)$('wsorg').textContent=org;document.querySelector('.wsw').classList.toggle('one',window.WSLIST.filter(w=>w.connected).length<2);const w=window.WSLIST.find(x=>x.key===window.WS);$('wsname').textContent=w?w.label:'All workspaces';
+function drawWS(org){if(org)$('wsorg').textContent=$('tborg').textContent=org;document.querySelector('.wsw').classList.toggle('one',window.WSLIST.filter(w=>w.connected).length<2);const w=window.WSLIST.find(x=>x.key===window.WS);$('wsname').textContent=w?w.label:'All workspaces';
  $('wsmenu').innerHTML=window.WSLIST.map(x=>`<button class="${x.key===window.WS?'on':''}" ${x.connected?'':'disabled'} onclick="setWS('${e(x.key)}')"><b>${e(x.label)}</b><span>${x.connected?x.open+' open problems':'not connected'}</span></button>`).join('')+`<a href="#integrations" onclick="toggleWS(false)">Connect a system…</a>`}
 function toggleWS(on){const m=$('wsmenu');m.hidden=on===false?true:!m.hidden}
 function setWS(k){window.WS=k;try{localStorage.setItem('althais-ws',k)}catch(x){}toggleWS(false);PAGES={};drawWS();route()}
@@ -677,7 +623,17 @@ function setTheme(t){try{localStorage.setItem('althais-ops-theme',t)}catch(x){}
  if(t==='system')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t);drawTheme();if($('mini'))drawMini()}
 function drawTheme(){const cur=theme();$('theme').innerHTML=THEMES.map(([k,i,l])=>`<button class="${k===cur?'on':''}" onclick="setTheme('${k}')" title="${l} mode" aria-pressed="${k===cur}">${ico(i,14)}${l}</button>`).join('')}
 $('foot').insertAdjacentHTML('beforebegin','<div class=theme id=theme role=group aria-label="Color theme"></div>');drawTheme();
-$('foot').innerHTML=`<b>${e(ME.org||'')}</b>${e(ME.name)} · ${e(ROLE_NAME)}<br><a href="/logout">Sign out</a>`;
+$('foot').innerHTML=`<b>${e(ME.name)}</b>${e(ROLE_NAME)} · ${e(ME.org||'')}<span class=ft-l><a href="#settings">Settings</a><a href="#account">Your account</a><a href="/logout">Sign out</a></span>`;
+$('tborg').textContent=ME.org||'';
+$('acctbtn').textContent=(ME.name||'?').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
+function acctMenu(on){$('acctmenu').hidden=!on;$('acctbtn').setAttribute('aria-expanded',!!on)}
+$('acctbtn').onclick=()=>acctMenu($('acctmenu').hidden);
+document.addEventListener('click',ev=>{if(!ev.target.closest('.tb-acct')||ev.target.closest('#foot a'))acctMenu(false)});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!$('acctmenu').hidden){acctMenu(false);$('acctbtn').focus()}});
+// On a phone there is no bar at the top of the page: the workspace switch and the account block live in the drawer
+const PHONE=matchMedia('(max-width:980px)');
+function place(){const p=PHONE.matches;$(p?'side-ws':'top-ws').appendChild(document.querySelector('.wsw'));if(p)$('side-ws').appendChild($('tbpg'));else $('top-ws').after($('tbpg'));(p?$('side-acct'):$('acctmenu')).appendChild($('acct'))}
+PHONE.addEventListener('change',place);place();
 function setCollapsed(on){$('app').classList.toggle('collapsed',on);if(on&&window.drawMini)drawMini();const b=$('collapse');b.title=b.ariaLabel=on?'Expand sidebar':'Collapse sidebar';try{localStorage.setItem('althais-ops-side',on?'1':'')}catch(x){}}
 $('collapse').onclick=()=>setCollapsed(!$('app').classList.contains('collapsed'));
 try{if(localStorage.getItem('althais-ops-side'))setCollapsed(true)}catch(x){}
@@ -686,7 +642,7 @@ function drawMini(){const t=theme(),ic=t==='dark'?'moon':t==='light'?'sun':'moni
  $('mini').innerHTML=`<button onclick="nextTheme()" title="Theme: ${t} (click to change)">${ico(ic,17)}</button><a href="/logout" title="Sign out">${ico('signout',17)}</a><span class=av title="${e(ME.name)} · ${e(ROLE_NAME)}">${e((ME.name||'?').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase())}</span>`}
 drawMini();
 window.BADGE=window.BADGE||{};
-async function refreshChrome(active){active=lit(active);navHTML(active);try{const h=await (window.HOMEP=j('/api/program/home'));BADGE={findings:(h.findings_new||0)||'',approvals:h.approvals||''};navHTML(lit((location.hash.slice(1)||'command').split('/')[0]))}catch(x){}}
+async function refreshChrome(active){active=lit(active);navHTML(active);try{const h=await (window.HOMEP=j('/api/program/home'));BADGE={findings:(h.findings_new||0)||'',approvals:h.approvals||'',reports:(h.findings_new||0)+(h.approvals||0)||''};navHTML(lit((location.hash.slice(1)||'command').split('/')[0]))}catch(x){}}
 // The clinic's AI teammates (teammates.py): who's doing what, and everything waiting for a person. Shown on the Command Center.
 function teamPanel(tm,ny){if(!tm||!tm.team)return'';
  const cards=tm.team.map(t=>{const bits=[t.found?`${t.found} found`:'',t.needs_yes?`${t.needs_yes} waiting for a yes`:'',t.sent_waiting?`${t.sent_waiting} sent`:'',
@@ -707,7 +663,7 @@ async function althais(b){b.disabled=true;try{const r=await post('/api/ops/conne
  await post(`/api/ops/connectors/${r.connector.id}/sync`);await post('/api/ops/discover');route()}catch(x){alert(x.message);b.disabled=false}}
 function header(title,lead,btn){return `<div class=head><div><h1>${title}</h1>${lead?`<p class=lead>${lead}</p>`:''}</div>${btn||''}</div>`}
 // The path every fix takes, on each page of it, with where things stand right now (GET /api/program/home)
-const PATH=['program','findings','approvals','employees'],ON_PATH={command:'',program:'program',findings:'findings',approvals:'approvals',employees:'employees',agent:'employees'};
+const PATH=['program','findings','approvals','employees'],ON_PATH={program:'program',findings:'findings',approvals:'approvals',employees:'employees',agent:'employees'};
 function pathHTML(H,here){const w=H.watching,p=w.progress,n=H.findings_new||0,a=H.approvals||0,J=H.jobs||{going:0,done:0,stopped:0,waiting:0},all=J.going+J.done+J.stopped,su=H.setup;
  const st={program:w.on&&p?[`Day ${p.day} of ${p.of}`,'live']:w.status==='paused'?['Paused','']:su?[su.step===1?'Not started':`Setup: step ${su.step} of ${su.of}`,'todo']:w.status==='complete'?['Finished','ok']:[w.status==='active'?'Starts soon':'Not started',''],
   findings:n?[`${n} to look at`,'todo']:H.findings?['All answered','ok']:['Nothing yet',''],
@@ -718,10 +674,10 @@ function pathHTML(H,here){const w=H.watching,p=w.progress,n=H.findings_new||0,a=
   return k==='program'&&!ADMIN?`<span${c}>${t}</span>`:`<a href="#${k}"${c}>${t}</a>`}).join('')}</nav>`}
 // now: what just changed here, shown before the server's own numbers are in
 async function drawPath(now){if(!document.querySelector('nav.path'))return;try{if(now)paintPath(Object.assign({},await window.HOMEP,now))}catch(z){}try{paintPath(await (window.HOMEP=j('/api/program/home')))}catch(z){}}
-function paintPath(H){BADGE={findings:H.findings_new||'',approvals:H.approvals||''};const k=(location.hash.slice(1)||'command').split('/')[0];navHTML(lit(ALIAS[k]||k));const y=document.querySelector('nav.path');if(y)y.outerHTML=pathHTML(H,ON_PATH[k])}
+function paintPath(H){BADGE={findings:H.findings_new||'',approvals:H.approvals||'',reports:(H.findings_new||0)+(H.approvals||0)||''};const k=(location.hash.slice(1)||'command').split('/')[0];navHTML(lit(ALIAS[k]||k));const y=document.querySelector('nav.path');if(y)y.outerHTML=pathHTML(H,ON_PATH[k])}
 async function vIntelligence(){return header('Graph explorer','How Althais understands, engineers, executes and keeps improving this organization&#39;s operations: its intelligence architecture, knowledge graph, business process, where value is lost, and which agents and models act where.','')+'<div class=iw id=intel></div>'}
-async function vAsk(){return '<div class=cb id=chat></div>'}
-const VIEWS={account:()=>OpsPeople.account(),people:()=>OpsPeople.people(),start:()=>toolView('start'),trials:()=>toolView('trials'),autofill:()=>toolView('autofill'),taskmining:()=>toolView('taskmining'),modelengine:()=>`<iframe class="toolframe whole" id=toolframe title="${e(TITLES.modelengine)}" src="${TOOLS.modelengine}"></iframe>`,
+async function vAsk(){return '<div class=ak id=chat></div>'}
+const VIEWS={operations:()=>OpsTabs.operations(),connections:()=>OpsTabs.connections(),library:()=>OpsTabs.library(),environments:()=>OpsPlaces.environments(),datasets:()=>OpsPlaces.datasets(),network:()=>OpsPlaces.network(),apps:()=>OpsList.show('apps'),inference:()=>OpsList.show('inference'),training:()=>OpsList.training(),runs:()=>OpsList.show('training','runs'),evals:()=>OpsList.show('evals'),reports:()=>OpsList.show('reports'),run:a=>OpsList.run(a),account:()=>OpsPeople.account(),people:()=>OpsPeople.people(),start:()=>toolView('start'),trials:()=>toolView('trials'),autofill:()=>toolView('autofill'),taskmining:()=>toolView('taskmining'),modelengine:()=>`<iframe class="toolframe whole" id=toolframe title="${e(TITLES.modelengine)}" src="${TOOLS.modelengine}"></iframe>`,
  command:()=>OpsTeam.home(),agent:a=>OpsTeam.agent(a),employees:a=>OpsTeam.employees(a),approvals:a=>OpsTeam.approvals(a),onboarding:a=>OpsTeam.onboarding(a),
  organization:()=>OpsTeam.organization(),opportunity:a=>OpsTeam.opportunity(a),advanced:()=>OpsTeam.advanced(),settings:()=>OpsTeam.settings(),roles:()=>OpsTeam.roles(),console:()=>PF.command(),
  discovery:a=>PF.discovery(a),ask:vAsk,engineering:a=>PF.engineering(a),models:a=>PF.models(a),workforce:()=>OpsWF.agents(),
@@ -731,18 +687,21 @@ const TITLES=Object.assign(Object.fromEntries(NAV.flatMap(g=>g[1])),Object.fromE
 let ROUTE_N=0,PAGES={};
 // A click on the menu answers at once: the page as it was last seen (kept in this tab's memory only), or its title and grey bars,
 // until the fresh one is in. It can't be clicked meanwhile (inert), so nobody approves something from an old copy.
+const FULL=['ask','modelengine'];               // fill the whole page, with no title of their own
 const FRAMED=k=>!!TOOLS[k]||k==='ask'||k==='intelligence';
-const crumb=key=>{const up=HIDDEN[key]?HIDDEN[key][1]:'';return up?`<a class=crumb href="#${up}">← ${e(TITLES[up]||'Back')}</a>`:''};
-function waiting(key){const v=$('view');v.innerHTML=PAGES[location.hash||'#command']||crumb(key)+header(e(TITLES[key]||''),'','')+'<div class=wait role=status aria-label="Loading"><i></i><i></i><i></i></div>';v.inert=true}
+// Where this page is: its group in the menu, the pages above it, then itself
+const crumb=key=>{if(FULL.includes(key)||key==='run'||key==='command')return'';const up=[];let k=key;while(HIDDEN[k]){k=HIDDEN[k][1];if(k)up.unshift(`<a href="#${k}">${e(TITLES[k]||'Back')}</a>`)}
+ const g=(NAV.find(g=>g[1].some(x=>x[0]===k))||[''])[0];return `<nav class=crumb aria-label="Where you are">${(g?[`<span>${e(g)}</span>`]:[]).concat(up,`<b>${e(TITLES[key]||'')}</b>`).join('<i aria-hidden=true>›</i>')}</nav>`};
+function waiting(key){const v=$('view');if(key==='employees'&&$('ag-m')&&location.hash.includes('/')){$('ag-m').style.opacity=.5;v.inert=true;return}v.innerHTML=PAGES[location.hash||'#command']||crumb(key)+header(e(TITLES[key]||''),'','')+'<div class=wait role=status aria-label="Loading"><i></i><i></i><i></i></div>';v.inert=true}
 // Messages from the app, instead of the browser's own alert box
 window.alert=t=>{const d=document.createElement('div');d.className='toast';d.setAttribute('role','alert');d.textContent=String(t);document.body.appendChild(d);setTimeout(()=>d.remove(),Math.max(4000,String(t).length*70))};
 async function route(moved){let [k,arg]=(location.hash.slice(1)||'command').split('/');if(ALIAS[k]){location.replace('#'+ALIAS[k]+(arg?'/'+arg:''));return}
  const key=VIEWS[k]&&(!STAFF||STAFF_OK.includes(k))?k:'command',n=++ROUTE_N;refreshChrome(key);document.title=(TITLES[key]||'Althais')+' · Althais';
- $('view').classList.toggle('wide',['intelligence','engineering','console'].includes(key));$('view').classList.toggle('full',key==='ask'||key==='modelengine');$('view').classList.toggle('tool',!!TOOLS[key]&&key!=='modelengine');
+ $('view').classList.toggle('wide',['intelligence','engineering','console'].includes(key));$('view').classList.toggle('full',FULL.includes(key));$('view').classList.toggle('tool',!!TOOLS[key]&&key!=='modelengine');
  const at=location.hash||'#command';if(moved&&!FRAMED(key))waiting(key);
  try{const html=await VIEWS[key](arg);if(n!==ROUTE_N)return;let bar='';if(!STAFF&&key in ON_PATH){try{bar=pathHTML(await window.HOMEP,ON_PATH[key])}catch(x){}if(n!==ROUTE_N)return}
-  $('view').innerHTML=crumb(key)+html;if(bar){const hd=$('view').querySelector('.head');if(hd)hd.insertAdjacentHTML('afterend',bar)}$('view').inert=false;if(!FRAMED(key))PAGES[at]=$('view').innerHTML;if($('pg-ehr'))OpsProgram.ehr();if(window.ORB)ORB.refresh();
-  if(key==='intelligence'&&window.OpsIntel)OpsIntel.mount($('intel'),window.WS);if(key==='ask'&&window.OpsChat)OpsChat.mount($('chat'),arg);
+  $('view').innerHTML=(html.includes('<nav class=crumb')?'':crumb(key))+html;if(bar){const hd=$('view').querySelector('.head');if(hd)hd.insertAdjacentHTML('afterend',bar)}$('view').inert=false;if(!FRAMED(key))PAGES[at]=$('view').innerHTML;if($('dash'))OpsDash.mount();if($('pg-ehr'))OpsProgram.ehr();if(window.ORB)ORB.refresh();
+  OpsTabs.mount(key);if(key==='network')OpsPlaces.draw();if(key==='intelligence'&&window.OpsIntel)OpsIntel.mount($('intel'),window.WS);if(key==='ask'&&window.OpsChat)OpsChat.mount($('chat'),arg);
   if(TOOLS[key]){const f=$('toolframe');f.addEventListener('load',()=>skin(f));skin(f)}}
  catch(x){if(n===ROUTE_N){$('view').inert=false;$('view').innerHTML=header(TITLES[key]||'','','')+'<div class="empty err">'+e(x.message)+'</div>'}}}
 window.addEventListener('hashchange',()=>{route(true);document.querySelector('.main').scrollTop=0});

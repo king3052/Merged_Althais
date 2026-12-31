@@ -42,17 +42,19 @@ def test_every_page_has_the_same_header_and_no_link_is_dead(server, monkeypatch,
         pg.goto(server + "/ops")
         pg.wait_for_selector("#nav a")
         menu = pg.evaluate("[...document.querySelectorAll('#nav a')].map(a => [a.hash.slice(1), a.title])")
-        assert [k for k, _ in menu] == (["command", "ask", "program", "findings", "approvals", "employees", "trials", "autofill", "vbc", "modelengine", "settings"] if role == "admin" else
-                                        ["command", "employees", "autofill", "settings"])
+        assert [k for k, _ in menu] == (["command", "employees", "environments", "datasets", "modelengine", "library", "connections", "network", "apps", "inference", "training", "evals", "operations", "ask", "reports"] if role == "admin" else
+                                        ["command", "employees", "autofill"])
+        assert role != "admin" or pg.locator("#nav .sec").all_inner_texts() == ["Project", "Deployments", "Runs", "Analysis"]
+        assert pg.locator("#acctmenu a[href='#settings']").count() == 1                              # Settings is under the person's initials
         alias = pg.evaluate("ALIAS")
-        titles, todo, seen, server_links = dict(menu), [k for k, _ in menu], {}, set()
+        titles, todo, seen, server_links = dict(menu), [k for k, _ in menu] + ["settings"], {}, set()
         while todo:                                                   # every page reachable by a link, from any page
             k = todo.pop(0)
             k = alias.get(k, k)
             if k in seen:
                 continue
             pg.evaluate("k => { document.querySelector('#view').innerHTML = ''; location.hash === '#' + k ? route() : location.hash = k }", k)
-            pg.wait_for_selector("#view h1, #view .cb, #view .whole", timeout=15000)
+            pg.wait_for_selector("#view h1, #view .whole", timeout=15000)
             early = pg.evaluate(HEAD)                                 # the title may be up before the page is
             pg.wait_for_function("!document.querySelector('#view').inert")
             assert not early or k == "command" or early[1:3] == pg.evaluate(HEAD)[1:3], (k, early)              # and doesn't move when it comes in
@@ -68,9 +70,9 @@ def test_every_page_has_the_same_header_and_no_link_is_dead(server, monkeypatch,
             assert c.get(h).status_code < 400, h
         shown = {k: v for k, v in seen.items() if v}
         assert len(shown) >= (25 if role == "admin" else 5), sorted(shown)
-        assert {(v[1], v[3], v[4]) for v in shown.values()} == {(289, "28px", "500")}, shown
-        assert {v[2] for k, v in shown.items() if k in titles} == {45}                                       # menu pages; Ask and Models are chats that fill the page
-        assert len({v[2] for k, v in shown.items() if k not in titles}) <= 2 and all(76 <= v[2] <= 79 for k, v in shown.items() if k not in titles), shown   # with a way back
+        assert {(v[1], v[3], v[4]) for v in shown.values()} == {(232, "24px", "600")}, shown
+        assert {v[2] for k, v in shown.items() if k in titles and k not in ("ask", "command")} == {106}                                       # menu pages; Ask and Models are chats that fill the page
+        assert len({v[2] for k, v in shown.items() if k not in titles}) <= 2 and all(v[2] == 106 for k, v in shown.items() if k not in titles), shown   # with a way back
         for k, t in titles.items():
             assert k in ("command", "ask", "modelengine") or shown[k][0] == t, (k, shown[k], t)                              # the title is the name you clicked
         names = pg.evaluate("TITLES")
@@ -102,18 +104,21 @@ def test_the_path_follows_the_work_and_a_confirmed_card_stays_put(server, monkey
         assert path(pg)[1] == "5 to look at"
         pg.get_by_role("button", name="Check the next day's appointments").click()
         pg.get_by_role("button", name="Approve 8 appointments").wait_for()
-        assert path(pg)[2] == "8 waiting for a yes" and pg.locator("#nav a[href='#approvals'] .badge").inner_text() == "8"
+        assert path(pg)[2] == "8 waiting for a yes" and pg.locator("#nav a[href='#reports'] .badge").inner_text() == "13"
         pg.locator("nav.path a[href='#approvals']").click()                                     # the same work, on the page named for it
         pg.locator("h1", has_text="Approvals").wait_for()
         pg.get_by_role("button", name="Approve 8 appointments").click()
         pg.wait_for_function("() => /Working: 0 of 8/.test(document.querySelector('nav.path').innerText)")
-        assert path(pg)[2] == "Nothing waiting" and pg.locator("#nav a[href='#approvals'] .badge").count() == 0
+        assert path(pg)[2] == "Nothing waiting" and pg.locator("#nav a[href='#reports'] .badge").inner_text() == "5"
         with al.tenant(org) as db:
             for i, r in enumerate(db.scalars(select(openemr.EhrJob).where(openemr.EhrJob.org_key == org).order_by(openemr.EhrJob.id))):
                 r.status, r.escalation = ("stopped", "The payer says this coverage has ended.") if i == 3 else ("done", "")
             db.commit()
         pg.wait_for_function("() => /7 done, 1 needs a person/.test(document.querySelector('nav.path').innerText)", timeout=10000)      # by itself
         pg.locator("nav.path a[href='#employees']").click()
+        pg.locator(".tp-as a", has_text="Insurance check").click()
+        pg.locator(".tp-ah2 h2", has_text="Insurance check").wait_for()
+        pg.get_by_role("button", name="Executions").click()
         pg.get_by_text("Latest work").wait_for()
         assert "7 checked, 1 need a person" in pg.locator("#pg-ehr").inner_text()
         assert not errors, errors
