@@ -762,7 +762,7 @@ def chat_threads(request: Request, db=Depends(_db)):
     u, org, bad = _who(request, db)
     if bad:
         return bad
-    return chat.threads(db, org, u.email)
+    return {**chat.threads(db, org, u.email), "conversations": chat.conversations(db, org, u.email)}
 
 
 @router.get("/api/ops/chat/{thread}")
@@ -772,6 +772,34 @@ def chat_history(thread: str, request: Request, db=Depends(_db)):
         return bad
     h = chat.history(db, org, u.email, thread)
     return h if h is not None else JSONResponse({"error": "No such agent."}, status_code=404)
+
+
+@router.put("/api/ops/chat/{thread}")
+async def chat_rename(thread: str, request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    ok = chat.rename(db, org, thread, u.email, str((await _body(request)).get("title", "")))
+    return {"ok": True} if ok else JSONResponse({"error": "That conversation can't be renamed."}, status_code=404)
+
+
+@router.delete("/api/ops/chat/{thread}")
+def chat_delete(thread: str, request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    return {"ok": True} if chat.delete(db, org, thread, u.email) else JSONResponse({"error": "That conversation can't be deleted."}, status_code=404)
+
+
+@router.post("/api/ops/chat/{thread}/mark")
+async def chat_mark(thread: str, request: Request, db=Depends(_db)):
+    u, org, bad = _who(request, db)
+    if bad:
+        return bad
+    b = await _body(request)
+    mid = b.get("id") if isinstance(b.get("id"), int) else 0
+    ok = chat.mark(db, org, thread, u.email, mid, str(b.get("mark", "")))
+    return {"ok": True} if ok else JSONResponse({"error": "No such answer."}, status_code=404)
 
 
 @router.post("/api/ops/chat/{thread}")

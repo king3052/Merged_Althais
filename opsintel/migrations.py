@@ -98,6 +98,12 @@ def _push(conn) -> None:
     m.enable_rls(conn)
 
 
+def _library(conn) -> None:
+    """Additive: the Library page's saved prompts."""
+    Base.metadata.create_all(conn, tables=[Base.metadata.tables["ops_library"]])
+    m.enable_rls(conn)
+
+
 STEPS: List[Step] = [
     (1, "create ops tables", _create_tables),
     (2, "row-level security on ops tables", _rls),
@@ -111,6 +117,7 @@ STEPS: List[Step] = [
     (10, "Ops Agents sensor: tokens and ingested items", _sensor),
     (11, "Ops Agents sensor: hourly ingest rollup", _sensor_rollups),
     (12, "installable app: Web Push subscriptions; sensor offline notice", _push),
+    (13, "library: saved prompts", _library),
 ]
 
 

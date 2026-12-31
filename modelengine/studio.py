@@ -24,6 +24,7 @@ MAX_TEXT, KEEP_ROWS = 6000, 5000
 
 NOT = r"(?:do(?:n'?t| not)|never|without|no need to)\s+(?:\w+\s+)?"
 INTENTS = [                                                  # first match wins; `needs` a model unless marked
+    ("explain", r"\b(step|try|trial)s?\s*#?\d+\b|\bwhat happened\b|^why did\b|\b(best|worst|lowest|highest) (step|try|score|loss)\b|\bsummar\w+\b"),
     ("undeploy", r"\b(un-?deploy|take (it|this|that|the model) (offline|down)|stop (using|serving))\b"),
     ("finetune", r"\bfine[- ]?tun\w*\b|\btrain (a|the) (small )?(language model|llm)\b"),
     ("stop", r"\b(stop|cancel|abort|halt)\b"),
@@ -51,7 +52,7 @@ def intent(text: str, has_model: bool, running: bool) -> str:
         if re.search("(?i)" + pat, t):
             if name == "stop" and not running:
                 continue
-            if not has_model and name not in ("stop", "results", "retrain", "data"):
+            if not has_model and name not in ("explain", "stop", "results", "retrain", "data"):
                 continue
             return name
     return "build" if BUILD.search(t) else ""
@@ -302,10 +303,10 @@ def answer(c: Chat, text: str, files, sample: str, mode: str) -> None:
     if what == "data":
         c.say("Attach the file with the paperclip, or drop it on this page. I'll check it, add it to what this model learned from, and train again.")
         return None
-    if not has and what not in ("stop", "results"):
+    if not has and what not in ("explain", "stop", "results"):
         c.say("There's no model in this session yet." + (" One is being built now." if busy else " Say \"train the model\" to start."))
         return None
-    do = {"test": lambda: test(c, TRY.match(text).group(1)), "stop": lambda: stop(c), "mistakes": lambda: mistakes(c, text), "api": lambda: api(c, text), "export": lambda: export(c, text), "deploy": lambda: deploy(c, text),
+    do = {"test": lambda: test(c, TRY.match(text).group(1)), "stop": lambda: stop(c), "explain": lambda: explain(c, text), "mistakes": lambda: mistakes(c, text), "api": lambda: api(c, text), "export": lambda: export(c, text), "deploy": lambda: deploy(c, text),
           "undeploy": lambda: undeploy(c), "results": lambda: results(c), "smaller": lambda: smaller(c, text), "accurate": lambda: accurate(c, text), "retrain": lambda: again(c), "finetune": lambda: finetune(c)}.get(what)
     if do:
         if what in ("stop", "export", "deploy", "undeploy", "smaller", "accurate", "retrain", "finetune"):
@@ -663,6 +664,60 @@ def results(c: Chat) -> None:
         c.blocks.append({"t": "versions", "models": [v.id for v in vs]})
     if not r and not vs:
         c.say("Nothing has been built yet.")
+
+
+SETTINGS = {"algo": "method", "word_ngrams": "words read together", "chars": "parts of words", "C": "C", "alpha": "smoothing", "balanced": "favors rare categories"}
+
+
+def _set(v) -> str:
+    return {"nb": "counting words", "logreg": "weighing words"}.get(v) or ("yes" if v is True else "no" if v is False else f"{v:.3g}" if isinstance(v, float) else str(v))
+
+
+def explain(c: Chat, text: str) -> None:
+    """What happened in training, or at one step of it, from what the training recorded. It says what changed, and never guesses at a cause."""
+    r = c.db.scalar(select(m.Run).where(m.Run.org_key == c.org, m.Run.workload_id == c.s.workload_id, m.Run.status != "queued").order_by(m.Run.id.desc()))
+    rep = m.unseal(r.sealed) if r else {}
+    runs = [{"what": t["what"], "tries": True, "p": [[f["step"], f["score"]] for f in t["frames"]], "f": {f["step"]: f for f in t["frames"]}, "val": t.get("val")} if t.get("kind") == "tries"
+            else {"what": t["what"], "tries": False, "p": t["steps"], "f": {f["step"]: f for f in t["frames"]}, "val": t.get("val")} for t in (rep.get("trace") or {}).values()]
+    runs = [x for x in runs or [{"what": v["what"], "tries": False, "p": v["points"], "f": {}, "val": None} for v in (rep.get("losses") or {}).values()] if x["p"]]
+    if not runs:
+        return c.say("No steps were recorded for this training yet." if r else "Nothing has been trained in this session yet.")
+    ask = re.search(r"(?i)\b(?:step|try|trial)s?\s*#?(\d+)\b", text)
+    n, right = int(ask.group(1)) if ask else None, {e.id: m.unseal(e.sealed) for e in c.db.scalars(select(m.Example).where(m.Example.org_key == c.org, m.Example.id.in_([x["val"] for x in runs if x["val"]])))}
+    c.step("read_training", "Read the training record", ("Training", f"run_{r.id:04d}"), ("Steps recorded", sum(len(x["p"]) for x in runs)), ("Models trained", len(runs)))
+    if n is not None and not any(n in dict(x["p"]) for x in runs):
+        every = runs[0]["p"][1][0] - runs[0]["p"][0][0] if len(runs[0]["p"]) > 1 else 1
+        return c.say(f"Step {n} wasn't recorded. This training has steps {runs[0]['p'][0][0]} to {max(x['p'][-1][0] for x in runs)}" + (f", kept every {every} steps." if every > 1 else "."))
+    lines, table = [], []
+    for x in runs:
+        p, word = x["p"], "score" if x["tries"] else "loss"
+        order = sorted(p, key=lambda q: -q[1] if x["tries"] else q[1])
+        best, worst = order[0], order[-1]
+        if n is None:
+            lines.append(f"- The {x['what']} went from a {word} of **{p[0][1]:.3f}** at step {p[0][0]} to **{p[-1][1]:.3f}** at step {p[-1][0]}. Its best was **{best[1]:.3f}** at step {best[0]}, and its worst {worst[1]:.3f} at step {worst[0]}.")
+            table += [[f"step {a}", x["what"], f"{b:.3f}", k] for (a, b), k in ((best, "best"), (worst, "worst"))]
+            continue
+        i = next((i for i, q in enumerate(p) if q[0] == n), None)
+        if i is None:
+            continue
+        v, was, f = p[i][1], p[i - 1] if i else None, x["f"].get(n) or {}
+        place = 1 + sum((q[1] > v) if x["tries"] else (q[1] < v) for q in p)
+        lines.append(f"- The {x['what']} had a {word} of **{v:.3f}**, " + ("its best" if place == 1 else "its worst" if v == worst[1] else f"number {place}") + f" of {len(p)} steps" + (f". That is **{abs(v - was[1]):.3f} {'higher' if v > was[1] else 'lower'}** than step {was[0]}." if was and abs(v - was[1]) >= .0005 else f", the same as step {was[0]}." if was else "."))
+        if x["tries"] and was:
+            a, b = (x["f"].get(was[0]) or {}).get("params") or {}, f.get("params") or {}
+            diff = [f"{SETTINGS[k]} from {_set(a[k]) if k in a else 'not used'} to {_set(b[k]) if k in b else 'not used'}" for k in SETTINGS if a.get(k) != b.get(k)]
+            lines.append("- What changed from the step before: " + ("; ".join(diff) if diff else "none of its settings") + ".")
+        y = (right.get(x["val"]) or {}).get("y")
+        if f.get("probs") and y:
+            k, s = f["probs"][0]
+            lines.append(f"- On the example it is checked with, it answered \"{k}\" with **{s:.0%}** confidence, which is {'right' if k == y else f'wrong. The answer is {chr(34)}{y}{chr(34)}'}.")
+        elif f.get("o") is not None and y:
+            lines.append("- Its answer on the example it is checked with was " + ("right." if f["o"].strip() == y.strip() else "not right yet."))
+        table += [[f"step {a}", x["what"], f"{b:.3f}", "this step" if a == n else ""] for a, b in p[max(0, i - 2):i + 3]]
+    c.say((f"Here is what the record shows for step {n}." if n is not None else "Here is how the training went.") + "\n" + "\n".join(lines) + (f"\nTraining stopped after {rep['seconds']:.0f} seconds. {rep['stopped']}" if n is None and rep.get("stopped") and rep.get("seconds") else ""))
+    if n is not None and any(x["tries"] for x in runs):
+        c.say("Each step is one try with different settings, scored on training examples it hadn't seen in that try. One low try does no harm: the model is built from the best one.")
+    c.blocks.append({"t": "table", "title": f"Steps around step {n}" if n is not None else "Best and worst steps", "cols": ["Step", "Model", "Loss" if not runs[0]["tries"] else "Score", ""], "rows": table, "run": r.id})
 
 
 def mistakes(c: Chat, text: str) -> None:

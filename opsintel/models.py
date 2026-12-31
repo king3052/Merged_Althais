@@ -631,6 +631,17 @@ class OpsPushSubscription(Base):
     failures: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class OpsLibraryItem(Base):
+    """A prompt someone at the organization saved to use again (opsintel/tabs.py, the Library page). The text is sealed."""
+    __tablename__ = "ops_library"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_key: Mapped[str] = mapped_column(String(255), index=True)
+    sealed: Mapped[str] = mapped_column(Text, default="")                  # {"name", "category", "text"}
+    created_by: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now, onupdate=now)
+
+
 class OpsSchemaMigration(Base):
     __tablename__ = "ops_schema_migrations"
     version: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -643,7 +654,7 @@ TENANT_TABLES = ("ops_connectors", "ops_sync_runs", "ops_entities", "ops_events"
                  "ops_actions", "ops_jobs", "ops_models", "ops_training_runs",
                  "ops_obs_policies", "ops_obs_invites", "ops_obs_enrollments", "ops_obs_events",
                  "ops_org_profiles", "ops_agent_runs", "ops_investigations", "ops_questions", "ops_knowledge", "ops_employees",
-                 "ops_sensor_items", "ops_sensor_rollups", "ops_push_subscriptions")
+                 "ops_sensor_items", "ops_sensor_rollups", "ops_push_subscriptions", "ops_library")
 
 
 def enable_rls(conn) -> bool:

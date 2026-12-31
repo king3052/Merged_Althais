@@ -59,7 +59,7 @@ def _blocks(d, kind):
     ("Use this additional dataset.", True, "data"), ("Show me where the model makes mistakes.", True, "mistakes"), ("Retrain the model.", True, "retrain"),
     ("Deploy this version.", True, "deploy"), ("deploy version 2", True, "deploy"), ("Export the model.", True, "export"), ("How accurate is it?", True, "results"),
     ("Take the model offline", True, "undeploy"), ("Fine-tune a language model on this data", True, "finetune"), ("retrain but don't deploy it", True, "retrain"), ("classify: my refund is late", True, "test"),
-    ("Show me how to call the API", True, "api"), ("the weather is nice", True, "")])
+    ("Show me how to call the API", True, "api"), ("the weather is nice", True, ""), ("Why did rollouts fail on step 8?", True, "explain"), ("what happened?", False, "explain"), ("Why did it stop?", True, "explain")])
 def test_what_a_message_means(text, has, want):
     assert studio.intent(text, has, False) == want
 
@@ -133,6 +133,14 @@ def test_from_a_sentence_to_a_model_in_use_and_every_follow_up(org):  # noqa: F8
         d = _build(c, _send(c, "Train a smaller version but don't deploy it", sid))
         two = d["models"][str(_blocks(d, "result")[-1]["model"])]
         assert two["what"] == "word-pattern classifier" and two["id"] != x["id"] and d["active"] == x["id"] and d["opts"]["deploy"] is False
+    # a question about a step is answered from what that training recorded
+    d = _send(c, "Why did step 3 do worse?", sid)
+    tb, run = _blocks(d, "table")[-1], c.get(f"/api/engine/studio/{sid}/runs/{max(map(int, d['runs']))}").json()
+    kept = {(t["what"], f["step"]): f"{f['score']:.3f}" for t in run["traces"].values() for f in t["frames"]}
+    assert "step 3" in _said(d) and "What changed from the step before" in _said(d) and tb["run"] == run["id"]
+    assert tb["rows"] and all(kept[(w, int(n.split()[1]))] == v for n, w, v, _ in tb["rows"]) and any(q == "this step" for *_, q in tb["rows"])
+    assert "wasn't recorded" in _said(_send(c, "What happened on step 999?", sid))
+    assert "best was" in _said(_send(c, "Summarize this training", sid))
     d = _send(c, "how accurate is it?", sid)
     assert _blocks(d, "versions")
     d = _send(c, "Export the model", sid)

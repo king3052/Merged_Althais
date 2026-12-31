@@ -111,6 +111,8 @@ import agent_rollout  # how far the agents may go at each clinic; the hand-off; 
 app.include_router(agent_rollout.router)
 from opsintel import api as opsintel_api   # operational intelligence: connectors, graph, discovery (docs/OPS_PLATFORM.md)
 app.include_router(opsintel_api.router)
+from opsintel import tabs as opsintel_tabs     # what the Home, Operations, Library and Agents pages read
+app.include_router(opsintel_tabs.router)
 from opsintel import observe_api, freight_app   # observation (docs/AUTONOMOUS_PLATFORM_PLAN.md) + the SYNTHETIC freight app it observes
 app.include_router(observe_api.router)
 app.include_router(freight_app.router)

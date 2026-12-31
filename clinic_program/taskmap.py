@@ -37,10 +37,27 @@ def _where(runs: List[dict], by_session: Dict, path: List[str]) -> List[dict]:
     return [dict(_screen(s), seconds=round(mining.median(spent[i]) / 1000) if spent[i] else 0) for i, s in enumerate(path)]
 
 
+def _by_day(events: List[dict], runs: List[dict], shift, keys: List[str]) -> List[dict]:
+    """Each working day that was watched: steps, pieces of work, hours, and the hours of each task in `keys` (same order). Counts only."""
+    per: Dict[object, dict] = defaultdict(lambda: {"steps": 0, "runs": 0, "ms": 0, "tasks": [0] * len(keys)})
+    at = {k: i for i, k in enumerate(keys)}
+    for e in events:
+        per[mining._day(e["ts"], shift)]["steps"] += 1
+    for r in runs:
+        d = per[mining._day(r["start"], shift)]
+        d["runs"] += 1
+        d["ms"] += r["ms"]
+        if r["task_key"] in at:
+            d["tasks"][at[r["task_key"]]] += r["ms"]
+    usual = mining.median([d["steps"] for d in per.values()]) if per else 0      # the same working days mining.observed_days counts
+    return [{"day": str(k), "steps": d["steps"], "runs": d["runs"], "hours": round(d["ms"] / 3_600_000, 2), "tasks": [round(x / 3_600_000, 2) for x in d["tasks"]]}
+            for k, d in sorted(per.items()) if d["steps"] >= usual * 0.1]
+
+
 def build(events: List[dict], findings: List[dict]) -> dict:
     """events as observation.events() returns them; findings as findings.ranked() returns them."""
     if not events:
-        return {"steps": 0, "days": 0, "people": 0, "apps": [], "runs": 0, "tasks": [], "stages": [], "findings": 0}
+        return {"steps": 0, "days": 0, "people": 0, "apps": [], "runs": 0, "tasks": [], "stages": [], "by_day": [], "findings": 0}
     ts, days = mining.tasks(events), mining.observed_days(events)
     by_staff: Dict[str, List[dict]] = defaultdict(list)
     for e in sorted(events, key=lambda e: e["ts"]):
@@ -79,7 +96,7 @@ def build(events: List[dict], findings: List[dict]) -> dict:
         line.append({"id": sid, "label": label, "tasks": len(mine), "hours_month": round(sum(t["hours_month"] for t in mine)),
                      "problems": sum(1 for f in findings if f.get("stage") == sid and f["finding_type"] not in discover.OPPORTUNITIES)})
     return {"steps": len(events), "days": days, "stages": line, "people": len(by_staff), "apps": sorted({a for t in out for a in t["apps"]}), "runs": len(ts), "tasks": out,
-            "findings": len(findings)}
+            "by_day": _by_day(events, ts, getattr(days, "shift", 0), [t["key"] for t in out]), "findings": len(findings)}
 
 
 _CACHE: Dict[str, tuple] = {}

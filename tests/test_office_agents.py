@@ -49,6 +49,9 @@ def test_the_map_counts_the_work_and_names_no_one(clinic):
     assert abs(sum(p["seconds"] for p in t["path"]) / 60 - t["median_min"]) < 0.8
     assert t["flags"][0]["label"] == "Agent could do it"
     assert not any(synthetic.ref(n) in json.dumps(m) for n, _ in synthetic.OFFICE_STAFF)
+    days = m["by_day"]                                                            # the Home chart: the same work, day by day
+    assert len(days) == m["days"] and sum(x["runs"] for x in days) == m["runs"] and sum(x["steps"] for x in days) == m["steps"]
+    assert all(len(x["tasks"]) == len(m["tasks"]) and sum(x["tasks"]) <= x["hours"] + 0.05 for x in days) and days == sorted(days, key=lambda x: x["day"])
     d = c.get("/api/program").json()
     assert d["has_claims"] is False and d["findings"][0]["id"] == t["flags"][0]["finding"]
 
